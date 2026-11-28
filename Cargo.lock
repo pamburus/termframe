@@ -3530,7 +3530,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.10.4-alpha.3"
+version = "0.10.4-alpha.4"
 dependencies = [
  "allsorts",
  "anyhow",

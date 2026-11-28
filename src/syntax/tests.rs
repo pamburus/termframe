@@ -20,8 +20,12 @@ fn test_theme_from_str() {
 
 #[test]
 fn test_theme_parse_error() {
-    let result = Theme::parse("nonexistent-theme-12345");
-    assert!(result.is_err());
+    let error = Theme::parse("no-such-theme").unwrap_err();
+    let error = anyhow::anyhow!(error);
+    assert_eq!(
+        format!("{error:#}"),
+        "failed to parse theme 'no-such-theme': unknown theme: no_such_theme"
+    );
 }
 
 #[test]

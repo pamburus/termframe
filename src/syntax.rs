@@ -61,7 +61,7 @@ pub struct ThemeParseError {
 
 impl fmt::Display for ThemeParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "failed to parse theme '{}': {}", self.name, self.source)
+        write!(f, "failed to parse theme '{}'", self.name)
     }
 }
 

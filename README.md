@@ -31,6 +31,16 @@ PNG images: [sample-dark.png](https://github.com/user-attachments/assets/5fe3fcf
 
 ## Installation
 
+### Cargo Binstall
+
+Install a prebuilt binary from [GitHub Releases](https://github.com/pamburus/termframe/releases) using [Cargo Binstall](https://github.com/cargo-bins/cargo-binstall). Set `VERSION` to the release number without the leading `v`.
+
+```sh
+cargo binstall --git https://github.com/pamburus/termframe.git --version VERSION --strategies crate-meta-data termframe
+```
+
+Prebuilt binaries are available for x86-64 and ARM64 on Linux (GNU and musl), macOS, and Windows. Cargo Binstall detects your target automatically. Use `--targets` to select a specific build, such as `x86_64-unknown-linux-musl`.
+
 ### macOS
 
 * Install using [homebrew](https://brew.sh) on macOS

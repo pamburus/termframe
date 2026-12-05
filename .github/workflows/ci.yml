@@ -81,6 +81,48 @@ jobs:
       - name: Run executable
         run: cargo run --locked
 
+      - name: Install Cargo Binstall
+        uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
+        with:
+          version: "1.29.0"
+
+      - name: Install and run a GitHub release with Cargo Binstall
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$(cargo binstall -V)" == "1.29.0" ]]
+          # Read the candidate manifest while fetching binaries from a published release.
+          checkout="$(git rev-parse --show-toplevel)"
+          source="file:///${checkout#/}"
+          version=0.10.3
+          targets=(auto)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            targets=(x86_64-unknown-linux-gnu x86_64-unknown-linux-musl)
+          fi
+          for target in "${targets[@]}"; do
+            root="$RUNNER_TEMP/termframe-binstall-$target"
+            args=(--no-confirm --root "$root")
+            if [[ "$target" != auto ]]; then
+              args+=(--targets "$target")
+            fi
+            cargo binstall --git "$source" --version "$version" --strategies crate-meta-data termframe "${args[@]}"
+            binary="$root/bin/termframe"
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              binary+=.exe
+            fi
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              headers="$(readelf --program-headers --wide "$binary")"
+              if [[ "$target" == *-gnu ]]; then
+                [[ "$headers" == *ld-linux-x86-64.so.2* ]]
+              else
+                [[ "$headers" != *INTERP* ]]
+              fi
+            fi
+            actual="$("$binary" --version)"
+            echo "$actual"
+            [[ "$actual" == "termframe $version" ]]
+          done
+
   # Builds the release targets that use cross, the way the release workflow does
   cross-build:
     name: cross-build (${{ matrix.target }})

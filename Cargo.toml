@@ -1,14 +1,48 @@
 [package]
 name = "termframe"
-version = "0.10.4-alpha.4"
+version = "0.10.4-alpha.5"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
 license = "MIT"
+repository = "https://github.com/pamburus/termframe"
 keywords = ["cli", "screenshot", "svg", "terminal"]
 categories = ["command-line-utilities"]
 build = "build/build.rs"
 default-run = "termframe"
+
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-x86_64-gnu.tar.gz"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-x86_64-musl.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-arm64-gnu.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-arm64-musl.tar.gz"
+
+[package.metadata.binstall.overrides.x86_64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-macos-x86_64.tar.gz"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-macos-arm64.tar.gz"
+
+[package.metadata.binstall.overrides.universal-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-macos.tar.gz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-windows.zip"
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-windows-arm64.zip"
+pkg-fmt = "zip"
 
 [workspace]
 resolver = "2"

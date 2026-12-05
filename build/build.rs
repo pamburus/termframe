@@ -28,7 +28,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use sha2::{Digest, Sha256};
-use ureq::tls;
+#[path = "../src/ureqmw/proxy.rs"]
+mod proxy;
 
 const ASSETS_DIR: &str = "assets";
 const JSON_SCHEMA_DIR: &str = "schema/json";
@@ -242,12 +243,12 @@ fn fetch_and_hash_url(url: &str, attempt: u32) -> Result<Hash> {
     let agent = {
         ureq::Agent::config_builder()
             .timeout_global(Some(timeout))
-            .tls_config(tls_config())
+            .tls_config(proxy::tls_config())
             .build()
             .new_agent()
     };
 
-    let result = agent.get(url).call();
+    let result = proxy::get(&agent, url);
     let elapsed = start.elapsed();
 
     match result {
@@ -269,20 +270,6 @@ fn fetch_and_hash_url(url: &str, attempt: u32) -> Result<Hash> {
             Err(anyhow!("{}", e))
         }
     }
-}
-
-// On Windows, use native-tls to avoid ring/clang requirement
-#[cfg(target_os = "windows")]
-fn tls_config() -> tls::TlsConfig {
-    tls::TlsConfig::builder()
-        .provider(tls::TlsProvider::NativeTls)
-        .root_certs(tls::RootCerts::PlatformVerifier)
-        .build()
-}
-
-#[cfg(not(target_os = "windows"))]
-fn tls_config() -> tls::TlsConfig {
-    tls::TlsConfig::builder().build()
 }
 
 /// Computes the SHA256 hash of a text file.

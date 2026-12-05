@@ -1,9 +1,5 @@
 // std imports
-use std::{
-    path::{Path, PathBuf},
-    sync::LazyLock,
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
 
 // third-party imports
 use allsorts::{
@@ -15,15 +11,12 @@ use allsorts::{
     tag,
 };
 use anyhow::anyhow;
-use exponential_backoff::Backoff;
 use url::Url;
 
 // local imports
 use crate::fontformat::FontFormat;
 
-// retry loop backoff configuration
-static BACKOFF: LazyLock<Backoff> =
-    LazyLock::new(|| Backoff::new(8, Duration::from_secs(1), Some(Duration::from_secs(15))));
+mod download;
 
 /// Represents a font file with its location and data.
 #[allow(dead_code)]
@@ -49,48 +42,6 @@ impl FontFile {
     pub fn load_file(path: PathBuf) -> Result<Self> {
         let bytes = std::fs::read(&path)?;
         Self::load_bytes(&bytes, Location::File(path))
-    }
-
-    /// Load a font file from a URL.
-    pub fn load_url(url: Url) -> Result<Self> {
-        Self::load_url_with_agent(url, &ureq::Agent::new_with_defaults())
-    }
-
-    /// Load a font file from a URL using a specific agent.
-    pub fn load_url_with_agent(url: Url, agent: &ureq::Agent) -> Result<Self> {
-        match url.scheme() {
-            "file" => Self::load_file(
-                url.to_file_path()
-                    .map_err(|()| anyhow!("invalid file URL {url}"))?,
-            ),
-            _ => {
-                let attempt = || agent.get(url.as_ref()).call()?.body_mut().read_to_vec();
-
-                let mut result = Err(ureq::Error::Other(
-                    anyhow!("Backoff loop malfunction").into(),
-                ));
-
-                for delay in BACKOFF.iter() {
-                    result = attempt();
-                    match &result {
-                        Ok(_) => break,
-                        Err(e) if !is_transient(e) => break,
-                        Err(e) => match delay {
-                            Some(delay) => {
-                                log::debug!("Retry in {delay:?} due to {e:?}");
-                                std::thread::sleep(delay)
-                            }
-                            None => {
-                                log::debug!("Retry limit exceeded");
-                                break;
-                            }
-                        },
-                    }
-                }
-
-                Self::load_bytes(&result?, Location::Url(url))
-            }
-        }
     }
 
     /// Load a font file from raw bytes.
@@ -146,21 +97,6 @@ impl FontFile {
             family,
         })
     }
-}
-
-/// Checks whether a failed font download may succeed if retried.
-fn is_transient(e: &ureq::Error) -> bool {
-    use ureq::Error;
-
-    matches!(
-        e,
-        Error::StatusCode(429 | 500 | 502..=504)
-            | Error::Io(_)
-            | Error::Timeout(_)
-            | Error::HostNotFound
-            | Error::ConnectionFailed
-            | Error::Protocol(_)
-    )
 }
 
 /// Represents the location of a font file, either a file path or a URL.

@@ -1,3 +1,17 @@
+# A fresh run prepares the version on release-prep-<run ID>, stages the notes
+# and binaries, and commits their Nix hashes. It pushes the version tag before
+# opening a draft. Publication fills in missing or changed assets, publishes
+# the draft, merges the tagged commit into the target branch, distributes stable
+# releases, and deletes the temporary branch last.
+#
+# Re-run all jobs checks the temporary branch first. A matching version tag
+# resumes publication from the staged artifacts. Without a tag, preparation
+# starts again. Re-run failed jobs can restart finalization alone, so that job
+# checks for a tag created since preparation. A conflicting tag stops the run.
+# Before publication, check that the tag merges into the current target branch.
+# If a later branch update causes a conflict, merge the tag manually and rerun.
+# After distribution succeeds, either retry mode needs only branch cleanup.
+# Once cleanup succeeds, a full rerun has nothing left to do.
 name: Release
 
 on:
@@ -31,12 +45,39 @@ jobs:
     name: Prepare Release
     runs-on: ubuntu-26.04
     outputs:
-      version: ${{ steps.prepare.outputs.version }}
-      release-tag: ${{ steps.create-release.outputs.release-tag }}
-      temp-branch: ${{ steps.create-temp-branch.outputs.branch }}
+      completed: ${{ steps.release-status.outputs.completed }}
+      cleaned: ${{ steps.release-status.outputs.cleaned }}
+      version: ${{ steps.check-tag.outputs.version || steps.prepare.outputs.version }}
+      temp-branch: ${{ steps.check-tag.outputs.branch }}
+      resume: ${{ steps.check-tag.outputs.resume }}
 
     steps:
+      - &check-release-status
+        name: Check whether this run already finalized a release
+        id: release-status
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous_jobs=$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY:?}/actions/runs/${GITHUB_RUN_ID:?}/jobs?filter=all&per_page=100" | \
+            jq -cs --argjson attempt "${GITHUB_RUN_ATTEMPT:?}" '
+              [.[].jobs[] | select(.run_attempt < $attempt)]
+            ')
+          if jq -e 'any(.[]; .name == "Finalize Release" and (.conclusion == "success" or
+              any(.steps[]?; .name == "Trigger publish workflow to distribute release" and .conclusion == "success")))' \
+            <<< "${previous_jobs:?}" > /dev/null; then
+            echo "Release publication and distribution already finished."
+            echo "completed=true" >> "${GITHUB_OUTPUT:?}"
+          fi
+          if jq -e 'any(.[]; .name == "Clean up release branch" and .conclusion == "success")' \
+            <<< "${previous_jobs:?}" > /dev/null; then
+            echo "Nothing to do."
+            echo "cleaned=true" >> "${GITHUB_OUTPUT:?}"
+          fi
+
       - name: Check if running on allowed branch
+        if: steps.release-status.outputs.completed != 'true'
         run: |
           if [[ "${{ github.ref_name }}" == "main" || "${{ github.ref_name }}" == "release/"* ]]; then
             echo "✅ Running on allowed branch: ${{ github.ref_name }}"
@@ -47,97 +88,115 @@ jobs:
           fi
 
       - name: Checkout repository
+        if: steps.release-status.outputs.completed != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ github.token }}
           fetch-depth: 0
           fetch-tags: true
 
-      # Removes leftovers of previous cancelled or failed runs. Draft releases have no tag until
-      # they are published, so a draft whose tag exists is left alone as a safety measure.
-      - name: Clean up leftovers of previous runs
+      - name: Check for this run's tagged release
+        if: steps.release-status.outputs.completed != 'true'
+        id: check-tag
         run: |
-          gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' | \
-            { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+' || true; } | \
-            while read -r tag; do
-              if git ls-remote --exit-code --tags origin "refs/tags/${tag:?}" > /dev/null; then
-                echo "Keeping draft release ${tag:?}, its tag exists"
-              else
-                echo "Deleting draft release ${tag:?}"
-                gh release delete "${tag:?}" --yes
+          branch="release-prep-${GITHUB_RUN_ID:?}"
+          ref="refs/remotes/origin/${branch}"
+          echo "branch=${branch}" >> "${GITHUB_OUTPUT:?}"
+          if git show-ref --verify --quiet "${ref}"; then
+            version=$(git show "${ref}:Cargo.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["package"]["version"])')
+            tag="refs/tags/v${version:?}"
+            if git show-ref --verify --quiet "${tag}"; then
+              release_sha=$(git rev-parse "${ref}")
+              if [[ "$(git rev-parse "${tag}")" != "${release_sha}" ]]; then
+                echo "::error::${tag} does not match this run's release commit"
+                exit 1
               fi
-            done
-          git ls-remote --heads origin 'refs/heads/release-prep-*' | cut -f2 | \
-            while read -r ref; do
-              echo "Deleting branch ${ref:?}"
-              git push origin --delete "${ref:?}"
-            done
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Create temporary branch
-        id: create-temp-branch
-        run: |
-          TEMP_BRANCH="release-prep-$(date +%s)"
-          git checkout -b "${TEMP_BRANCH:?}"
-          echo "branch=${TEMP_BRANCH:?}" >> $GITHUB_OUTPUT
+              echo "Resuming release v${version} at ${release_sha}"
+              echo "version=${version}" >> "${GITHUB_OUTPUT:?}"
+              echo "resume=true" >> "${GITHUB_OUTPUT:?}"
+            fi
+          fi
 
       - name: Prepare release
+        if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
         id: prepare
         uses: ./.github/actions/prepare-release
         with:
           release-type: ${{ github.event.inputs.release-type }}
           github-token: ${{ github.token }}
 
-      - name: Create draft release
-        id: create-release
-        run: |
-          VERSION=${{ steps.prepare.outputs.version }}
-
-          # Check if version is a pre-release (contains hyphen)
-          if [[ "${VERSION}" == *-* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-          else
-            PRERELEASE_FLAG=""
-          fi
-
-          gh release create "v${VERSION:?}" \
-            --title "v${VERSION:?}" \
-            --notes-file RELEASE_NOTES.md \
-            --draft \
-            ${PRERELEASE_FLAG}
-          echo "release-tag=v${VERSION:?}" >> $GITHUB_OUTPUT
+      # Remove old untagged drafts. Tagged drafts and other runs' branches can
+      # still be needed for recovery.
+      - name: Clean up leftovers before preparing a new tag
+        if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TEMP_BRANCH: ${{ steps.check-tag.outputs.branch }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/v${{ steps.prepare.outputs.version }}"; then
+            echo "::error::Release tag already exists"
+            exit 1
+          fi
+          gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' | \
+            { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+' || true; } | \
+            while read -r tag; do
+              remote_ref=$(git ls-remote --tags origin "refs/tags/${tag:?}")
+              if [[ -n "${remote_ref}" ]]; then
+                echo "Keeping draft release ${tag:?}, its tag exists"
+              else
+                echo "Deleting draft release ${tag:?}"
+                gh release delete "${tag:?}" --yes
+              fi
+            done
+          if git show-ref --verify --quiet "refs/remotes/origin/${TEMP_BRANCH:?}"; then
+            git push origin --delete "refs/heads/${TEMP_BRANCH:?}"
+          fi
+
+      - name: Stage release notes
+        if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: RELEASE_NOTES.md
+          if-no-files-found: error
+          overwrite: true
 
       - name: Commit version update
+        if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
         run: |
+          git checkout -b "${{ steps.check-tag.outputs.branch }}"
           git config --local user.name "missionis[bot]"
           git config --local user.email "234988995+missionis[bot]@users.noreply.github.com"
           git add Cargo.toml Cargo.lock
           git add -u "*.toml" || true
           git commit -m "chore(release): bump version to ${{ steps.prepare.outputs.version }}"
-          git push origin "refs/heads/${{ steps.create-temp-branch.outputs.branch }}"
+          git push origin "refs/heads/${{ steps.check-tag.outputs.branch }}"
 
   build:
-    name: Build and Upload Binaries
+    name: Build and Stage Binaries
     needs: prepare-release
+    if: needs.prepare-release.outputs.completed != 'true' && needs.prepare-release.outputs.resume != 'true'
     uses: ./.github/workflows/build.yml
     with:
-      release: ${{ needs.prepare-release.outputs.release-tag }}
       ref: ${{ needs.prepare-release.outputs.temp-branch }}
     permissions:
-      contents: write
-      issues: read
+      contents: read
       actions: read
 
   finalize-release:
     name: Finalize Release
     runs-on: ubuntu-26.04
     needs: [prepare-release, build]
+    if: >-
+      !cancelled() && needs.prepare-release.result == 'success' &&
+      (needs.build.result == 'success' ||
+        (needs.prepare-release.outputs.resume == 'true' && needs.build.result == 'skipped'))
 
     steps:
+      - *check-release-status
+
       - name: Generate GitHub App Token
+        if: steps.release-status.outputs.completed != 'true'
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -147,30 +206,89 @@ jobs:
           repositories: ${{ github.event.repository.name }},action-hub
 
       - name: Checkout repository
+        if: steps.release-status.outputs.completed != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.generate-token.outputs.token }}
           ref: ${{ needs.prepare-release.outputs.temp-branch }}
           fetch-depth: 0
 
+      # Re-run failed jobs can restart finalization with the original preparation outputs.
+      - name: Recover tag when retrying finalization alone
+        if: github.run_attempt != '1' && steps.release-status.outputs.completed != 'true' && needs.prepare-release.outputs.resume != 'true'
+        id: existing-tag
+        env:
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/v${VERSION:?}"; then
+            if [[ "$(git rev-parse "refs/tags/v${VERSION:?}")" != "$(git rev-parse HEAD)" ]]; then
+              echo "::error::Release tag does not match this run's release commit"
+              exit 1
+            fi
+            echo "reused=true" >> "${GITHUB_OUTPUT:?}"
+          fi
+
+      - name: Download release binaries
+        if: steps.release-status.outputs.completed != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          pattern: release-binary-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release-binaries
+
+      - name: Verify staged release binaries
+        if: steps.release-status.outputs.completed != 'true'
+        run: |
+          cd "${RUNNER_TEMP:?}/release-binaries"
+          shopt -s nullglob dotglob
+          archives=(*)
+
+          # Keep this list in sync with the packaging matrix in build.yml.
+          expected=(
+            termframe-linux-{x86_64,arm64}-{gnu,musl}.tar.gz
+            termframe-macos{,-x86_64,-arm64}.tar.gz
+            termframe-windows{,-arm64}.zip
+          )
+          if (( ${#archives[@]} != ${#expected[@]} )); then
+            echo "::error::Expected ${#expected[@]} release archives, found ${#archives[@]}"
+            exit 1
+          fi
+          for archive in "${expected[@]}"; do
+            if [[ ! -f "${archive}" ]]; then
+              echo "::error::Missing release archive ${archive}"
+              exit 1
+            fi
+          done
+
+      - name: Download release notes
+        if: steps.release-status.outputs.completed != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes
+
       - name: Install Nix
+        if: &needs-tag steps.release-status.outputs.completed != 'true' && needs.prepare-release.outputs.resume != 'true' && steps.existing-tag.outputs.reused != 'true'
         uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: Generate Nix binary hashes file
+        if: *needs-tag
         run: |
           VERSION=${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG=${{ needs.prepare-release.outputs.release-tag }}
 
           # Install nixfmt for pretty formatting
           nix profile add nixpkgs#nixfmt
 
-          # Get filtered assets and convert hex hashes to SRI format
-          gh release view "${RELEASE_TAG:?}" --json assets --jq '.assets
-            | map(select(.name | test("^${{ github.event.repository.name }}-(linux-(x86_64|arm64)-musl|macos-(x86_64|arm64))\\.tar\\.gz$")))
-            | .[] | .name + ":" + (.digest | ltrimstr("sha256:"))' | \
-            while IFS=':' read -r name hex; do
-              echo "${name:?}:sha256-$(echo -n "${hex:?}" | xxd -r -p | base64)"
-            done > /tmp/assets-sri.txt
+          # Hash the same staged archives that will be uploaded to the release.
+          for platform in linux-{x86_64,arm64}-musl macos-{x86_64,arm64}; do
+            name="${{ github.event.repository.name }}-${platform}.tar.gz"
+            hex=$(sha256sum "${RUNNER_TEMP:?}/release-binaries/${name:?}" | cut -d' ' -f1)
+            echo "${name:?}:sha256-$(echo -n "${hex:?}" | xxd -r -p | base64)"
+          done > /tmp/assets-sri.txt
 
           # Convert SRI hashes to JSON format
           jq -R -s --arg version "${VERSION:?}" '
@@ -183,10 +301,9 @@ jobs:
           # Convert JSON to Nix and format
           nix eval --impure --expr 'builtins.fromJSON (builtins.readFile "/tmp/hashes.json")' | \
             nixfmt > nix/binary-hashes.nix
-        env:
-          GH_TOKEN: ${{ github.token }}
 
-      - name: Commit hash updates and create final tag
+      - name: Commit hash updates
+        if: *needs-tag
         run: |
           VERSION=${{ needs.prepare-release.outputs.version }}
 
@@ -194,52 +311,154 @@ jobs:
           git config --local user.email "234988995+missionis[bot]@users.noreply.github.com"
 
           git add nix/binary-hashes.nix
-          git commit -m "build(nix): update binary hashes for v${VERSION:?}"
+          if ! git diff --cached --quiet; then
+            git commit -m "build(nix): update binary hashes for v${VERSION:?}"
+          fi
 
           # Push the commit to remote branch
           git push origin "refs/heads/${{ needs.prepare-release.outputs.temp-branch }}"
 
-          # Create final tag pointing to commit with all changes
-          git tag "v${VERSION:?}"
-
-      - name: Merge into the target branch and publish release
+      - name: Push the release tag
+        if: *needs-tag
+        env:
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
-          VERSION=${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG=${{ needs.prepare-release.outputs.release-tag }}
-          TEMP_BRANCH=${{ needs.prepare-release.outputs.temp-branch }}
-          TARGET_BRANCH=${{ github.ref_name }}
-
-          # Merge the temporary branch into the target branch
-          git checkout -B "${TARGET_BRANCH:?}" "origin/${TARGET_BRANCH:?}"
-          git merge "refs/heads/${TEMP_BRANCH:?}"
-          git push origin "refs/heads/${TARGET_BRANCH:?}"
-
-          # Push the release tag
+          git tag "v${VERSION:?}" HEAD
           git push origin "refs/tags/v${VERSION:?}"
 
-          # Check if release is marked as pre-release and publish accordingly
-          IS_PRERELEASE=$(gh release view "${RELEASE_TAG:?}" --json isPrerelease --jq '.isPrerelease')
+      - name: Verify staged archives against the tagged Nix hashes
+        if: >-
+          steps.release-status.outputs.completed != 'true' &&
+          (needs.prepare-release.outputs.resume == 'true' || steps.existing-tag.outputs.reused == 'true')
+        env:
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+        run: |
+          # Both resume paths verified that the checkout is the tagged commit.
+          for platform in linux-{x86_64,arm64}-musl macos-{x86_64,arm64}; do
+            name="${REPOSITORY_NAME:?}-${platform}.tar.gz"
+            hex=$(sha256sum "${RUNNER_TEMP:?}/release-binaries/${name}" | cut -d' ' -f1)
+            sri="sha256-$(printf '%s' "${hex:?}" | xxd -r -p | base64)"
+            if ! grep -Fqx "    \"${name}\" = \"${sri}\";" nix/binary-hashes.nix; then
+              echo "::error::Staged archive ${name} does not match the tagged Nix hash"
+              exit 1
+            fi
+          done
 
-          # Update latest tag if it exists and release is not a pre-release
-          if [[ "${IS_PRERELEASE:?}" == "false" ]] && [ "$(git tag -l latest --merged HEAD)" = latest ]; then
-            gh release edit "${RELEASE_TAG:?}" --tag "v${VERSION:?}" --draft=false --latest
-            git tag -f latest HEAD
-            git push -f origin refs/tags/latest
-          else
-            gh release edit "${RELEASE_TAG:?}" --tag "v${VERSION:?}" --draft=false
+      - name: Find or create the draft
+        if: steps.release-status.outputs.completed != 'true'
+        env: &release-env
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          RELEASE_TAG: v${{ needs.prepare-release.outputs.version }}
+        run: |
+          if ! gh release view "${RELEASE_TAG:?}" --json tagName > /dev/null; then
+            release_flags=(--verify-tag --draft)
+            if [[ "${RELEASE_TAG}" == *-* ]]; then
+              release_flags+=(--prerelease)
+            fi
+            gh release create "${RELEASE_TAG}" \
+              --title "${RELEASE_TAG}" \
+              --notes-file "${RUNNER_TEMP:?}/release-notes/RELEASE_NOTES.md" \
+              "${release_flags[@]}"
           fi
 
-          # Delete the temporary branch
-          git push origin --delete "refs/heads/${TEMP_BRANCH:?}" || true
+      - name: Verify and attach binaries
+        if: steps.release-status.outputs.completed != 'true'
+        env: *release-env
+        run: |
+          release=$(gh release view "${RELEASE_TAG:?}" --json isDraft,assets)
+          is_draft=$(jq -r '.isDraft' <<< "${release:?}")
+          actual=$(jq -c '.assets | map({name, digest}) | sort_by(.name)' <<< "${release}")
+          expected=$(cd "${RUNNER_TEMP:?}/release-binaries" && sha256sum -- * | \
+            jq -Rn -c '[inputs | split("  ") | {name: .[1], digest: ("sha256:" + .[0])}] | sort_by(.name)')
+          if [[ "${is_draft}" == "true" ]]; then
+            unexpected=$(jq -r --argjson expected "${expected}" '(map(.name) - ($expected | map(.name)))[]' <<< "${actual}")
+            if [[ -n "${unexpected}" ]]; then
+              echo "::error::Unexpected draft assets: ${unexpected}"
+              exit 1
+            fi
+            pending=$(jq -r --argjson actual "${actual:?}" '(. - $actual)[].name' <<< "${expected:?}")
+            if [[ -n "${pending}" ]]; then
+              mapfile -t archives <<< "${pending}"
+              gh release upload "${RELEASE_TAG:?}" "${archives[@]/#/${RUNNER_TEMP:?}/release-binaries/}" --clobber
+            fi
+          elif [[ "${actual}" != "${expected}" ]]; then
+            echo "::error::Published assets for ${RELEASE_TAG:?} differ from the staged archives"
+            exit 1
+          fi
+
+      - name: Publish the release and update Latest
+        if: steps.release-status.outputs.completed != 'true'
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          RELEASE_TAG: v${{ needs.prepare-release.outputs.version }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          release=$(gh release view "${RELEASE_TAG:?}" --json isDraft,isPrerelease)
+          is_draft=$(jq -r '.isDraft' <<< "${release:?}")
+          IS_PRERELEASE=$(jq -r '.isPrerelease' <<< "${release}")
+          publish_flags=(--draft=false --notes-file "${RUNNER_TEMP:?}/release-notes/RELEASE_NOTES.md")
+          update_latest=false
+          release_sha=$(git rev-parse "refs/tags/${RELEASE_TAG:?}^{commit}")
+          if [[ "${IS_PRERELEASE:?}" == "false" ]]; then
+            latest_sha=$(git rev-parse --verify refs/tags/latest 2>/dev/null || true)
+            latest_release_tag=$(gh api graphql \
+              -f query='query($owner: String!, $name: String!) {
+                repository(owner: $owner, name: $name) { latestRelease { tagName } }
+              }' \
+              -f owner="${GITHUB_REPOSITORY%%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
+              --jq '.data.repository.latestRelease.tagName // empty')
+
+            if [[ -n "${latest_release_tag}" ]] && \
+              ! git merge-base --is-ancestor "refs/tags/${latest_release_tag:?}" "${release_sha:?}"; then
+              publish_flags+=(--latest=false)
+            elif [[ -n "${latest_sha}" ]]; then
+              if git merge-base --is-ancestor "${latest_sha:?}" "${release_sha:?}"; then
+                publish_flags+=(--latest)
+                update_latest=true
+              else
+                publish_flags+=(--latest=false)
+              fi
+            fi
+          fi
+          if [[ "${is_draft}" == "true" ]]; then
+            target="refs/remotes/origin/${TARGET_BRANCH:?}"
+            git fetch origin "refs/heads/${TARGET_BRANCH}:${target}"
+            if ! git merge-tree --write-tree "${target}" "${release_sha}"; then
+              echo "::error::${RELEASE_TAG} conflicts with ${TARGET_BRANCH}. Resolve the conflicting target changes without merging the unpublished tag, then rerun."
+              exit 1
+            fi
+            gh release edit "${RELEASE_TAG:?}" "${publish_flags[@]}"
+          fi
+          if [[ "${update_latest}" == "true" && "${latest_sha}" != "${release_sha}" ]]; then
+            git push --force-with-lease="refs/tags/latest:${latest_sha:?}" origin "${release_sha:?}:refs/tags/latest"
+          fi
+
+      - name: Merge the published release into the target branch
+        if: steps.release-status.outputs.completed != 'true'
+        env:
+          RELEASE_TAG: v${{ needs.prepare-release.outputs.version }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          git fetch origin "refs/heads/${TARGET_BRANCH:?}:refs/remotes/origin/${TARGET_BRANCH:?}"
+          target="refs/remotes/origin/${TARGET_BRANCH:?}"
+          release="refs/tags/${RELEASE_TAG:?}"
+          if git merge-base --is-ancestor "${release}" "${target}"; then
+            echo "Target branch already contains ${RELEASE_TAG}"
+          else
+            git checkout -B "${TARGET_BRANCH}" "${target}"
+            if ! git -c user.name='missionis[bot]' \
+              -c user.email='234988995+missionis[bot]@users.noreply.github.com' merge --no-edit "${release}"; then
+              echo "::error::${RELEASE_TAG} is public. Manually merge the tag into ${TARGET_BRANCH}, resolve version conflicts against the target's intended version, push, and rerun to finish distribution"
+              exit 1
+            fi
+            git push origin "refs/heads/${TARGET_BRANCH}"
+          fi
 
       - name: Trigger publish workflow to distribute release
+        if: steps.release-status.outputs.completed != 'true'
         run: |
           VERSION=${{ needs.prepare-release.outputs.version }}
-          RELEASE_TAG=${{ needs.prepare-release.outputs.release-tag }}
-
-          IS_PRERELEASE=$(gh release view "${RELEASE_TAG:?}" --json isPrerelease --jq '.isPrerelease')
+          IS_PRERELEASE=$(gh release view "v${VERSION:?}" --json isPrerelease --jq '.isPrerelease')
 
           if [[ "${IS_PRERELEASE:?}" == "false" ]]; then
             gh workflow run publish.yml \
@@ -248,3 +467,22 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+
+  cleanup:
+    name: Clean up release branch
+    runs-on: ubuntu-26.04
+    needs: [prepare-release, finalize-release]
+    if: >-
+      !cancelled() && needs.prepare-release.result == 'success' &&
+      needs.prepare-release.outputs.cleaned != 'true' &&
+      (needs.finalize-release.result == 'success' || needs.prepare-release.outputs.completed == 'true')
+    steps:
+      - name: Delete temporary branch if present
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="heads/release-prep-${GITHUB_RUN_ID:?}"
+          refs=$(gh api "repos/${GITHUB_REPOSITORY:?}/git/matching-refs/${ref}")
+          if jq -e --arg ref "refs/${ref}" 'any(.[]; .ref == $ref)' <<< "${refs}" > /dev/null; then
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/${ref}"
+          fi

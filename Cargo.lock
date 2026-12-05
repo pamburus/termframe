@@ -3497,7 +3497,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.10.4-alpha.5"
+version = "0.11.0-alpha.1"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3546,6 +3546,7 @@ dependencies = [
  "toml",
  "unicode-width 0.2.3",
  "ureq",
+ "ureq-proto",
  "url",
  "wild",
  "yaml-peg",

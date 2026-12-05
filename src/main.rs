@@ -73,24 +73,21 @@ impl AppInfoProvider for AppInfo {
 
 /// Represents the application
 struct App {
-    ua: Option<ureq::Agent>,
+    font_http: Option<(ureq::Agent, ureqmw::cache::CacheMiddleware)>,
 }
 
 impl App {
     /// Creates a new instance of the application
     fn new() -> Self {
-        let mut ua = None;
-        if let Some(dirs) = app_dirs() {
-            ua = Some(
-                ureq::Agent::config_builder()
-                    .middleware(ureqmw::cache::new(&dirs.cache_dir))
-                    .tls_config(tls_config())
-                    .build()
-                    .into(),
-            );
-        }
+        let font_http = app_dirs().map(|dirs| {
+            let agent = ureq::Agent::config_builder()
+                .tls_config(ureqmw::proxy::tls_config())
+                .build()
+                .new_agent();
+            (agent, ureqmw::cache::new(&dirs.cache_dir))
+        });
 
-        Self { ua }
+        Self { font_http }
     }
 
     /// Runs the application
@@ -432,8 +429,10 @@ impl App {
         match location {
             font::Location::File(path) => Ok(FontFile::load_file(path)?),
             font::Location::Url(url) => {
-                if let Some(ua) = &self.ua {
-                    Ok(FontFile::load_url_with_agent(url, ua)?)
+                if let Some((agent, cache)) = &self.font_http {
+                    Ok(FontFile::load_url_with(url, |url| {
+                        cache.get_or_fetch(url, || ureqmw::proxy::get(agent, url))
+                    })?)
                 } else {
                     Ok(FontFile::load_url(url)?)
                 }
@@ -545,20 +544,6 @@ fn list_assets(items: impl IntoIterator<Item = (String, ItemInfo)>) -> Result<()
 }
 
 /// Bootstraps the application settings
-// On Windows, use native-tls to avoid ring/clang requirement
-#[cfg(target_os = "windows")]
-fn tls_config() -> ureq::tls::TlsConfig {
-    ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::NativeTls)
-        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-        .build()
-}
-
-#[cfg(not(target_os = "windows"))]
-fn tls_config() -> ureq::tls::TlsConfig {
-    ureq::tls::TlsConfig::builder().build()
-}
-
 fn bootstrap() -> Result<Settings> {
     if std::env::var(TERMFRAME_DEBUG_LOG).is_ok() {
         logger::Builder::from_env(TERMFRAME_DEBUG_LOG)

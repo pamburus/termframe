@@ -1,6 +1,6 @@
 use url::Url;
 
-use crate::font::{FontFile, Location, is_transient};
+use crate::font::{FontFile, Location, download::is_transient};
 use crate::fontformat::FontFormat;
 
 #[test]
@@ -86,6 +86,107 @@ fn test_font_file_load_invalid_url_fails_immediately() {
         err.downcast_ref::<ureq::Error>(),
         Some(ureq::Error::Http(_))
     ));
+}
+
+#[test]
+fn test_font_file_load_uses_supplied_agent_config() {
+    use ureq::{
+        Error, Proxy,
+        unversioned::{
+            resolver::DefaultResolver,
+            transport::{ConnectionDetails, Connector},
+        },
+    };
+
+    const CHILD: &str = "TERMFRAME_TEST_SUPPLIED_AGENT_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "font::tests::test_font_file_load_uses_supplied_agent_config",
+            ])
+            .env(CHILD, "1")
+            .env("HTTPS_PROXY", "http://environment-proxy:8080")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        return;
+    }
+
+    #[derive(Debug)]
+    struct CheckProxy;
+
+    impl Connector for CheckProxy {
+        type Out = ();
+
+        fn connect(
+            &self,
+            details: &ConnectionDetails<'_>,
+            _: Option<()>,
+        ) -> Result<Option<()>, Error> {
+            assert_eq!(details.config.proxy().unwrap().host(), "caller-proxy");
+            Err(Error::StatusCode(418))
+        }
+    }
+
+    let config = ureq::Agent::config_builder()
+        .proxy(Some(Proxy::new("http://caller-proxy:8080").unwrap()))
+        .build();
+    let agent = ureq::Agent::with_parts(config, CheckProxy, DefaultResolver::default());
+    let url = Url::parse("https://example.test/font.ttf").unwrap();
+    let err = FontFile::load_url_with_agent(url, &agent).err().unwrap();
+    assert!(matches!(
+        err.downcast_ref::<Error>(),
+        Some(Error::StatusCode(418))
+    ));
+
+    // A malformed first redirect should retain ureq's retryable protocol error.
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use ureq::{
+        Body, SendBody,
+        http::{Request, Response},
+        middleware::MiddlewareNext,
+    };
+
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let fetch_count = Arc::clone(&attempts);
+    let agent = ureq::Agent::config_builder()
+        .middleware(move |_: Request<SendBody>, _: MiddlewareNext| {
+            if fetch_count.fetch_add(1, Ordering::Relaxed) == 0 {
+                Ok(Response::builder()
+                    .status(302)
+                    .body(Body::builder().data([]))
+                    .unwrap())
+            } else {
+                Ok(Response::new(Body::builder().data(b"font")))
+            }
+        })
+        .build()
+        .new_agent();
+    let url = Url::parse("https://example.test/font.ttf").unwrap();
+    let font = FontFile::load_url_with(url, |url| crate::ureqmw::proxy::get(&agent, url)).unwrap();
+    assert_eq!(font.data(), b"font");
+    assert_eq!(attempts.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn test_font_download_returns_last_error_when_retries_are_exhausted() {
+    use std::time::Duration;
+
+    use exponential_backoff::Backoff;
+    use ureq::Error;
+
+    let backoff = Backoff::new(1, Duration::ZERO, None);
+    let result = crate::font::download::retry_download(&backoff, || Err(Error::StatusCode(503)));
+    assert!(matches!(result, Err(Error::StatusCode(503))));
 }
 
 #[test]

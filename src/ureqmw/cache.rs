@@ -9,7 +9,7 @@ use std::{
 use serde_json::{Map, Value};
 use ureq::{
     Body, Error, SendBody,
-    http::{Request, Response},
+    http::{Request, Response, Uri},
     middleware::{Middleware, MiddlewareNext},
 };
 
@@ -80,17 +80,14 @@ impl CacheMiddleware {
         cache.commit().ok()?;
         Some(())
     }
-}
 
-impl Middleware for CacheMiddleware {
-    /// Handles the middleware logic for caching HTTP responses.
-    fn handle(
+    pub(crate) fn get_or_fetch(
         &self,
-        request: Request<SendBody>,
-        next: MiddlewareNext,
-    ) -> Result<Response<Body>, ureq::Error> {
-        let key = request.uri().to_string();
-
+        key: &str,
+        fetch: impl FnOnce() -> Result<Response<Body>>,
+    ) -> Result<Response<Body>> {
+        let uri = key.parse::<Uri>().map_err(ureq::http::Error::from)?;
+        let key = uri.to_string();
         let locker = self.lockers.locker(key.clone());
         let _guard = locker.lock();
 
@@ -101,7 +98,7 @@ impl Middleware for CacheMiddleware {
 
         log::debug!("item not found in cache: {key}");
 
-        let mut response = next.handle(request)?;
+        let mut response = fetch()?;
         if response.status() != 200 {
             return Ok(response);
         }
@@ -136,6 +133,13 @@ impl Middleware for CacheMiddleware {
         let response = Response::from_parts(response.into_parts().0, bb.data(data));
 
         Ok(response)
+    }
+}
+
+impl Middleware for CacheMiddleware {
+    fn handle(&self, request: Request<SendBody>, next: MiddlewareNext) -> Result<Response<Body>> {
+        let key = request.uri().to_string();
+        self.get_or_fetch(&key, || next.handle(request))
     }
 }
 
@@ -191,3 +195,6 @@ impl Deref for Locker<'_> {
         &self.lock
     }
 }
+
+#[cfg(test)]
+mod tests;

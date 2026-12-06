@@ -70,7 +70,7 @@ jobs:
             echo "Release publication and distribution already finished."
             echo "completed=true" >> "${GITHUB_OUTPUT:?}"
           fi
-          if jq -e 'any(.[]; .name == "Clean up release branch" and .conclusion == "success")' \
+          if jq -e 'any(.[]; .name == "Clean Up" and .conclusion == "success")' \
             <<< "${previous_jobs:?}" > /dev/null; then
             echo "Nothing to do."
             echo "cleaned=true" >> "${GITHUB_OUTPUT:?}"
@@ -469,7 +469,7 @@ jobs:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
 
   cleanup:
-    name: Clean up release branch
+    name: Clean Up
     runs-on: ubuntu-26.04
     needs: [prepare-release, finalize-release]
     if: >-

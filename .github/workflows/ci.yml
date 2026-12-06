@@ -260,6 +260,9 @@ jobs:
           release-type: patch
           github-token: ${{ github.token }}
 
+      - name: Test release note generation
+        run: build/ci/test-release-notes.sh
+
   # Release targets that the test and cross-build jobs do not compile
   target-build:
     name: target-build (${{ matrix.target }})

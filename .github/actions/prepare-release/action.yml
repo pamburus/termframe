@@ -6,7 +6,7 @@ inputs:
     description: "Release type"
     required: true
   github-token:
-    description: "Token for reading commit authors and contributors"
+    description: "Token for reading releases, commit authors, and contributors"
     required: true
 
 outputs:
@@ -68,11 +68,7 @@ runs:
         VERSION: ${{ steps.update-version.outputs.version }}
         GITHUB_REPO: ${{ github.repository }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: |
-        PREVIOUS_TAG=$(git tag -l "v*.*.*" --merged HEAD --sort=-version:refname | head -1 || echo "")
-        git-cliff --tag "v${VERSION:?}" --output RELEASE_NOTES.md --verbose "${PREVIOUS_TAG:?}..HEAD"
-        # The footer is the last part of the template, so it proves the whole template rendered
-        grep -q 'Full Changelog' RELEASE_NOTES.md
+      run: build/ci/generate-release-notes.sh
 
     - name: Update schema references in TOML files
       shell: bash -euxo pipefail {0}

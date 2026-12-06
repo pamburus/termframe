@@ -167,7 +167,7 @@ body = """
     {% endif %}
 {%- endif %}
 
-**Full Changelog**: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ previous.version }}...{{ version }}
+**Full Changelog**: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/{% if previous.version %}compare/{{ previous.version }}...{{ version }}{% else %}commits/{{ version }}{% endif %}
 """
 trim = true
 footer = ""

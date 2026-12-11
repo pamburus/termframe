@@ -3,6 +3,7 @@ use std::{
     borrow::Cow,
     collections::HashMap,
     io::{self, IsTerminal, stdout},
+    path::Path,
     process,
     rc::Rc,
 };
@@ -21,8 +22,11 @@ use rayon::prelude::*;
 
 // local imports
 use config::{
-    Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
-    winstyle::WindowStyleConfig,
+    Load, Patch, Settings, app_dirs,
+    load::ItemInfo,
+    mode::Mode,
+    theme::ThemeConfig,
+    winstyle::{Window, WindowStyleConfig},
 };
 use error::{AppInfoProvider, Result, UsageRequest, UsageResponse};
 use font::FontFile;
@@ -35,6 +39,7 @@ use theme::{AdaptiveTheme, Theme};
 
 // private modules
 mod appdirs;
+mod cast;
 mod cli;
 mod command;
 mod config;
@@ -138,6 +143,10 @@ impl App {
             Rc::new(Theme::from_config(cfg.theme.resolve(mode)))
         };
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
+
+        if let Some(path) = &opt.cast {
+            return self.render_cast(path, &settings, &opt, theme, window, mode);
+        }
 
         let mut terminal = Terminal::new(term::Options {
             cols: Some(
@@ -246,6 +255,57 @@ impl App {
         let renderer = SvgRenderer::new(options);
         renderer.render(terminal.surface(), &mut output)?;
 
+        Ok(())
+    }
+
+    /// Renders an animated SVG from an asciicast v2 recording.
+    ///
+    /// The recording is replayed into a terminal sized from the recording
+    /// header. The surface is captured once per stable screen: a screen is
+    /// stable when the recording pauses for at least the frame interval, so
+    /// progressive output coalesces into one frame. Frames are paced by the
+    /// recorded timestamps with idle gaps clamped, then combined into a single
+    /// CSS-animated SVG.
+    fn render_cast(
+        &self,
+        path: &str,
+        settings: &Rc<Settings>,
+        opt: &cli::Opt,
+        theme: Rc<Theme>,
+        window: Window,
+        mode: Mode,
+    ) -> Result<()> {
+        use std::io::Write;
+
+        let path = Path::new(path);
+        let animated = cast::render_path(
+            path,
+            settings,
+            theme,
+            window,
+            mode,
+            opt.title.clone().or_else(|| cast::default_title(path)),
+            std::time::Duration::from_millis(opt.frame_interval.max(1)),
+            std::time::Duration::from_millis(opt.max_idle),
+            opt.skip_frames,
+            |capture| {
+                self.make_font_options(
+                    settings,
+                    cast::capture_chars(capture).chars().filter(|c| *c != '\n'),
+                )
+                .map_err(anyhow::Error::from)
+            },
+        )?;
+
+        let output = opt
+            .output
+            .as_deref()
+            .and_then(|s| (!matches!(s, "-" | "")).then_some(s));
+        if let Some(output) = output {
+            std::fs::write(output, animated)?;
+        } else {
+            stdout().write_all(animated.as_bytes())?;
+        }
         Ok(())
     }
 

@@ -227,6 +227,39 @@ pub struct Opt {
     #[arg(long, short = 'o', overrides_with = "output", value_name = "FILE")]
     pub output: Option<String>,
 
+    /// Render an animated SVG from an asciicast v2 recording instead of running a command.
+    ///
+    /// The recording is replayed into the terminal and each captured screen is
+    /// rendered with the same font, theme and window style, then combined into
+    /// a single CSS-animated SVG.
+    #[arg(
+        long,
+        value_name = "FILE",
+        help_heading = "CAST",
+        conflicts_with_all = ["command", "args", "width", "height"]
+    )]
+    pub cast: Option<String>,
+
+    /// Minimum pause between output events that marks a stable screen.
+    ///
+    /// Shorter pauses are coalesced into one frame. Smaller values capture
+    /// more intermediate states and produce larger SVGs.
+    #[arg(long, default_value_t = 80, value_name = "MS", help_heading = "CAST")]
+    pub frame_interval: u64,
+
+    /// Clamp pauses between frames to this many milliseconds.
+    ///
+    /// Long pauses, such as application startup, are shortened instead of
+    /// dominating the animation.
+    #[arg(long, default_value_t = 1000, value_name = "MS", help_heading = "CAST")]
+    pub max_idle: u64,
+
+    /// Skip the first N captured frames.
+    ///
+    /// Useful when a recording starts with a splash screen or startup output.
+    #[arg(long, default_value_t = 0, value_name = "N", help_heading = "CAST")]
+    pub skip_frames: usize,
+
     /// Command timeout.
     #[arg(
         long,

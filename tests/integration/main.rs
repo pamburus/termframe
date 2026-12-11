@@ -5,6 +5,7 @@
 
 mod support;
 
+mod cast;
 mod errors;
 mod fonts;
 mod help;

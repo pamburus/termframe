@@ -34,6 +34,88 @@ pub struct SvgRenderer {
     options: Options,
 }
 
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct RenderedSvg {
+    pub(crate) document: Document,
+    pub(crate) size: (f32, f32),
+}
+
+const ANIMATION_CLIP: &str = "cast-window-interior";
+
+/// Window layers painted below and above the animated terminal.
+pub struct AnimationWindow {
+    transform: String,
+    backdrop: element::Use,
+    border: element::Use,
+    terminal_top: f32,
+}
+
+impl AnimationWindow {
+    /// Vertical origin of the terminal inside the clipped window.
+    pub fn terminal_top(&self) -> f32 {
+        self.terminal_top
+    }
+
+    /// Opens the static window and its clipped terminal area.
+    pub fn open(&self) -> String {
+        format!(
+            "<g transform=\"{}\">{}<g clip-path=\"{}\">",
+            self.transform,
+            self.backdrop,
+            url(ANIMATION_CLIP)
+        )
+    }
+
+    /// Closes the terminal area and paints the border above it.
+    pub fn close(&self) -> String {
+        format!("</g>{}</g>", self.border)
+    }
+}
+
+/// SVG groups shared by the frames of one animation.
+#[derive(Default)]
+pub struct SharedArtwork {
+    groups: IndexSet<String>,
+    definitions: element::Definitions,
+    crossfade: bool,
+    window: Option<AnimationWindow>,
+}
+
+impl SharedArtwork {
+    /// Creates shared artwork for a cut or crossfade animation.
+    pub fn new(crossfade: bool) -> Self {
+        Self {
+            crossfade,
+            ..Self::default()
+        }
+    }
+
+    fn reference(&mut self, group: element::Group) -> element::Use {
+        let (index, inserted) = self.groups.insert_full(group.to_string());
+        let id = id(&format!("a{index:x}"));
+        if inserted {
+            self.definitions.append(group.set("id", id.as_str()));
+        }
+        element::Use::new().set("href", format!("#{id}"))
+    }
+
+    /// Returns the shared definitions and any static window layers.
+    pub fn finish(self) -> (Option<element::Definitions>, Option<AnimationWindow>) {
+        (
+            (!self.groups.is_empty()).then_some(self.definitions),
+            self.window,
+        )
+    }
+}
+
+impl RenderedSvg {
+    pub(crate) fn into_document(self) -> Document {
+        self.document
+            .set("width", self.size.0)
+            .set("height", self.size.1)
+    }
+}
+
 impl SvgRenderer {
     /// Creates a new `SvgRenderer` with the given options.
     pub fn new(options: Options) -> Self {
@@ -42,6 +124,17 @@ impl SvgRenderer {
 
     /// Renders the given terminal surface to the specified target as an SVG.
     pub fn render(&self, surface: &Surface, target: &mut dyn std::io::Write) -> Result<()> {
+        let rendered = self.render_frame(surface, None)?;
+        let doc = rendered.into_document().to_string();
+        Ok(target.write_all(resolve_ids(&doc).as_bytes())?)
+    }
+
+    /// Animated frames scope palette variables and share font faces across the document.
+    pub(crate) fn render_frame(
+        &self,
+        surface: &Surface,
+        mut frame: Option<(&str, &mut HashSet<usize>, &mut SharedArtwork)>,
+    ) -> Result<RenderedSvg> {
         let opt = &self.options;
         let cfg = &opt.settings;
 
@@ -328,7 +421,11 @@ impl SvgRenderer {
             }
 
             sl = sl.add(tl);
-            group = group.add(sl);
+            group = if let Some((_, _, artwork)) = &mut frame {
+                group.add(artwork.reference(element::Group::new().add(sl)))
+            } else {
+                group.add(sl)
+            };
         }
 
         for ch in unresolved {
@@ -349,59 +446,87 @@ impl SvgRenderer {
 
         let class = "terminal";
         let mut screen = element::SVG::new()
-            .set("width", format!("{width}"))
-            .set("height", format!("{height}"))
             .set("font-size", opt.font.size.r2p(fp))
             .set("font-family", font_family_list);
-        if !cfg.window.enabled {
-            screen = screen.add(background)
+        if !cfg.window.enabled
+            && !frame
+                .as_ref()
+                .is_some_and(|(_, _, artwork)| artwork.crossfade)
+        {
+            screen = screen.add(background);
         }
         screen = screen.add(content).set("class", class);
 
-        let mut doc = if cfg.window.enabled {
-            let mut screen = screen.set("y", opt.window.header.height.r2p(fp));
+        let mut rendered = if cfg.window.enabled {
+            let mut screen = screen
+                .set("width", width)
+                .set("height", height)
+                .set("y", opt.window.header.height.r2p(fp));
             screen.unassign("xmlns");
 
-            make_window(opt, width, height, screen)
+            make_window(
+                opt,
+                width,
+                height,
+                screen,
+                frame.as_mut().map(|(_, _, artwork)| &mut **artwork),
+            )
         } else {
-            screen
+            RenderedSvg {
+                document: screen,
+                size: (width, height),
+            }
         };
 
         let mut ss = Default::default();
 
-        let palette = palette.template(class);
+        let palette = match &frame {
+            Some((scope, _, _)) => palette.template(&format!("{scope} .{class}")),
+            None => palette.template(class),
+        };
         if !palette.vars.is_empty() {
             ss = palette.render()?;
         }
 
-        let faces = collect_font_faces(opt, used_font_faces)?;
-        if !faces.is_empty() {
-            if !ss.is_empty() {
-                ss += "\n";
+        let animated = frame.is_some();
+        if let Some((_, shared, _)) = frame {
+            shared.extend(used_font_faces);
+        } else {
+            let faces = collect_font_faces(&opt.font, used_font_faces)?;
+            if !faces.is_empty() {
+                if !ss.is_empty() {
+                    ss += "\n";
+                }
+                ss += &faces.join("\n");
             }
-            ss += &faces.join("\n");
         }
 
-        let style = element::Style::new(ss);
-        doc = doc.add(style);
-
-        // Give the ids a prefix unique to this document, so that documents placed in the same page,
-        // such as dark and light variants, do not refer to each other's elements.
-        let doc = doc.to_string();
-        debug_assert!(
-            doc.chars()
-                .all(|c| is_xml_char(c) || ID_PREFIX.starts_with(c)),
-            "text written without dropping the characters XML does not allow"
-        );
-        let prefix = format!("tf{:08x}-", fnv1a(doc.as_bytes()) as u32);
-        for (i, part) in doc.split(ID_PREFIX).enumerate() {
-            if i != 0 {
-                target.write_all(prefix.as_bytes())?;
-            }
-            target.write_all(part.as_bytes())?;
+        if !animated || !ss.is_empty() {
+            rendered.document = rendered.document.add(element::Style::new(ss));
         }
-        Ok(())
+        Ok(rendered)
     }
+}
+
+/// Returns the document with its ids given a prefix unique to it, so that documents placed in the
+/// same page, such as dark and light variants, do not refer to each other's elements.
+pub(crate) fn resolve_ids(doc: &str) -> String {
+    debug_assert!(
+        doc.chars()
+            .all(|c| is_xml_char(c) || ID_PREFIX.starts_with(c)),
+        "text written without dropping the characters XML does not allow"
+    );
+    let prefix = format!("tf{:08x}-", fnv1a(doc.as_bytes()) as u32);
+    debug_assert_eq!(prefix.len(), RESOLVED_PREFIX_LEN);
+    doc.replace(ID_PREFIX, &prefix)
+}
+
+/// Length of the prefix that [`resolve_ids`] gives the ids.
+const RESOLVED_PREFIX_LEN: usize = "tf00000000-".len();
+
+/// Returns the length the text will have once [`resolve_ids`] has given its ids their prefix.
+pub fn resolved_len(text: &str) -> usize {
+    text.len() + text.matches(ID_PREFIX).count() * (RESOLVED_PREFIX_LEN - ID_PREFIX.len())
 }
 
 /// Placeholder for the prefix of element ids, replaced once the whole document is known.
@@ -411,7 +536,7 @@ impl SvgRenderer {
 const ID_PREFIX: &str = "\u{1}";
 
 /// Returns the id of an element with the given name.
-fn id(name: &str) -> String {
+pub(crate) fn id(name: &str) -> String {
     format!("{ID_PREFIX}{name}")
 }
 
@@ -858,13 +983,30 @@ fn trim_text_to_width(text: &str, available_width: f32, char_width: f32, ellipsi
 }
 
 /// Returns the opacity of the default background, or `None` if it is fully opaque.
-fn background_opacity(cfg: &Settings) -> Option<f32> {
+pub(crate) fn background_opacity(cfg: &Settings) -> Option<f32> {
     let opacity = cfg.rendering.background_opacity.f32();
     (opacity < 1.0).then(|| opacity.max(0.0).r2p(cfg.rendering.svg.precision))
 }
 
 /// Creates an SVG representation of a window with the given options.
-fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> element::SVG {
+fn make_window(
+    opt: &Options,
+    width: f32,
+    height: f32,
+    screen: element::SVG,
+    mut artwork: Option<&mut SharedArtwork>,
+) -> RenderedSvg {
+    // Within a cast, the window options are fixed and only its background can
+    // change. Give each background variant its own shadow and clip IDs.
+    let scope = if artwork.is_some() {
+        format!(
+            "cast-window-{}-",
+            opt.bg().to_css_hex().to_string().trim_start_matches('#')
+        )
+    } else {
+        String::new()
+    };
+    let scoped_id = |name: &str| id(&format!("{scope}{name}"));
     let cfg = &opt.settings;
     let fp = cfg.rendering.svg.precision; // floating point precision
     let margin = cfg
@@ -876,10 +1018,23 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
     let height = (height + opt.window.header.height).r2p(fp);
     let border = &opt.window.border;
 
-    let mut window = element::Group::new().set(
-        "transform",
-        format!("translate({mx},{my})", mx = margin.left, my = margin.top),
+    let transform = format!("translate({mx},{my})", mx = margin.left, my = margin.top);
+    let size = (
+        (width + margin.left + margin.right).r2p(fp),
+        (height + margin.top + margin.bottom).r2p(fp),
     );
+    let crossfade = artwork.as_ref().is_some_and(|artwork| artwork.crossfade);
+    if artwork
+        .as_ref()
+        .is_some_and(|artwork| artwork.window.is_some())
+    {
+        return RenderedSvg {
+            document: screen,
+            size,
+        };
+    }
+
+    let mut window = element::Group::new();
 
     let bg_opacity = background_opacity(cfg);
 
@@ -898,9 +1053,10 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         let shadow = &opt.window.shadow;
         let (x, y) = (shadow.x.r2p(fp), shadow.y.r2p(fp));
         let blur = shadow.blur.r2p(fp);
+        let shadow_id = scoped_id("shadow");
         let region = blur_region([x, y, x + width, y + height], blur, fp);
         let (sx, sy, sw, sh) = region;
-        window = window.add(blur_filter(region, blur).set("id", id("shadow")));
+        window = window.add(blur_filter(region, blur).set("id", shadow_id.as_str()));
         let mut shadow_rect = body()
             .set("x", x)
             .set("y", y)
@@ -908,13 +1064,14 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
                 "fill",
                 shadow.color.resolve(opt.mode).to_css_hex().to_string(),
             )
-            .set("filter", url("shadow"));
+            .set("filter", format!("url(#{shadow_id})"));
         // Keep the shadow outside the window, so that it does not show through
         // the window body when the background is not fully opaque.
         if bg_opacity.is_some() {
+            let mask_id = scoped_id("shadow-mask");
             window = window.add(
                 element::Mask::new()
-                    .set("id", id("shadow-mask"))
+                    .set("id", mask_id.as_str())
                     .set("maskUnits", "userSpaceOnUse")
                     .set("x", sx)
                     .set("y", sy)
@@ -930,22 +1087,27 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
                     )
                     .add(body().set("fill", "black")),
             );
-            shadow_rect = shadow_rect.set("mask", url("shadow-mask"));
+            shadow_rect = shadow_rect.set("mask", format!("url(#{mask_id})"));
         }
         window = window.add(shadow_rect);
     }
+
+    let header_id = scoped_id("header");
 
     // background
     let mut background = body().set("fill", opt.bg().to_css_hex().to_string());
     if let Some(opacity) = bg_opacity {
         background = background.set("fill-opacity", opacity);
     }
+    if crossfade {
+        background = background.set("clip-path", format!("url(#{header_id})"));
+    }
     window = window.add(background);
 
     // header
     let header = &opt.window.header;
     window = window.add(
-        element::ClipPath::new().set("id", id("header")).add(
+        element::ClipPath::new().set("id", header_id.as_str()).add(
             element::Rectangle::new()
                 .set("width", width)
                 .set("height", header.height.r2p(fp)),
@@ -956,7 +1118,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         .set("ry", radius)
         .set("width", width)
         .set("height", 2.0 * header.height.r2p(fp))
-        .set("clip-path", url("header"));
+        .set("clip-path", format!("url(#{header_id})"));
     // Keep the title bar on an opaque background, so that a translucent header color
     // looks the same whatever the background opacity is.
     if bg_opacity.is_some() {
@@ -970,19 +1132,26 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         "fill",
         header.color.resolve(opt.mode).to_css_hex().to_string(),
     ));
-    if let Some(border) = &header.border {
-        window = window.add(
-            element::Line::new()
-                .set("x1", "0")
-                .set("x2", width)
-                .set("y1", header.height.r2p(fp))
-                .set("y2", header.height.r2p(fp))
-                .set(
-                    "stroke",
-                    border.color.resolve(opt.mode).to_css_hex().to_string(),
-                )
-                .set("stroke-width", border.width.r2p(fp)),
-        );
+    let divider = header.border.as_ref().map(|border| {
+        element::Line::new()
+            .set("x1", "0")
+            .set("x2", width)
+            .set("y1", header.height.r2p(fp))
+            .set("y2", header.height.r2p(fp))
+            .set(
+                "stroke",
+                border.color.resolve(opt.mode).to_css_hex().to_string(),
+            )
+            .set("stroke-width", border.width.r2p(fp))
+    });
+    let mut overlay = element::Group::new();
+    if let Some(divider) = divider {
+        if crossfade {
+            // The divider straddles the terminal's top edge.
+            overlay = overlay.add(divider);
+        } else {
+            window = window.add(divider);
+        }
     }
 
     let hh2 = (opt.window.header.height / 2.0).r2p(fp);
@@ -1026,57 +1195,72 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
     }
 
     // buttons
-    window = window.add(make_buttons(opt, width));
+    window = window.add(make_buttons(opt, width, &scope));
 
-    // screen
-    window = window.add(screen);
-
-    // frame border
+    // Frame border stays above the terminal content.
     let gap = border.width + border.gap.unwrap_or_default();
-    window = window
-        .add(
-            element::Rectangle::new()
-                .set("width", (width + 0.0).r2p(fp))
-                .set("height", (height + 0.0).r2p(fp))
-                .set("fill", "none")
-                .set(
-                    "stroke",
-                    border
-                        .colors
-                        .outer
-                        .resolve(opt.mode)
-                        .to_css_hex()
-                        .to_string(),
-                )
-                .set("stroke-width", border.width.r2p(fp))
-                .set("rx", (border.radius + 0.0).r2p(fp))
-                .set("ry", (border.radius + 0.0).r2p(fp)),
+    let outer = element::Rectangle::new()
+        .set("width", (width + 0.0).r2p(fp))
+        .set("height", (height + 0.0).r2p(fp))
+        .set("fill", "none")
+        .set(
+            "stroke",
+            border
+                .colors
+                .outer
+                .resolve(opt.mode)
+                .to_css_hex()
+                .to_string(),
         )
-        .add(
-            element::Rectangle::new()
-                .set("width", (width - gap * 2.0).r2p(fp))
-                .set("height", (height - gap * 2.0).r2p(fp))
-                .set("x", gap.r2p(fp))
-                .set("y", gap.r2p(fp))
-                .set("fill", "none")
-                .set(
-                    "stroke",
-                    border
-                        .colors
-                        .inner
-                        .resolve(opt.mode)
-                        .to_css_hex()
-                        .to_string(),
-                )
-                .set("stroke-width", border.width.r2p(fp))
-                .set("rx", (border.radius - gap).r2p(fp))
-                .set("ry", (border.radius - gap).r2p(fp)),
-        );
+        .set("stroke-width", border.width.r2p(fp))
+        .set("rx", (border.radius + 0.0).r2p(fp))
+        .set("ry", (border.radius + 0.0).r2p(fp));
+    let inner = element::Rectangle::new()
+        .set("width", (width - gap * 2.0).r2p(fp))
+        .set("height", (height - gap * 2.0).r2p(fp))
+        .set("x", gap.r2p(fp))
+        .set("y", gap.r2p(fp))
+        .set("fill", "none")
+        .set(
+            "stroke",
+            border
+                .colors
+                .inner
+                .resolve(opt.mode)
+                .to_css_hex()
+                .to_string(),
+        )
+        .set("stroke-width", border.width.r2p(fp))
+        .set("rx", (border.radius - gap).r2p(fp))
+        .set("ry", (border.radius - gap).r2p(fp));
+    let window = if let Some(artwork) = &mut artwork {
+        let backdrop = artwork.reference(window);
+        let border = artwork.reference(overlay.add(outer).add(inner));
+        if crossfade {
+            artwork.definitions.append(
+                element::ClipPath::new()
+                    .set("id", id(ANIMATION_CLIP))
+                    .add(body()),
+            );
+            artwork.window = Some(AnimationWindow {
+                transform,
+                backdrop,
+                border,
+                terminal_top: header.height.r2p(fp),
+            });
+            return RenderedSvg {
+                document: screen,
+                size,
+            };
+        }
+        element::Group::new().add(backdrop).add(screen).add(border)
+    } else {
+        window.add(screen).add(outer).add(inner)
+    }
+    .set("transform", transform);
 
-    Document::new()
-        .set("width", (width + margin.left + margin.right).r2p(fp))
-        .set("height", (height + margin.top + margin.bottom).r2p(fp))
-        .add(window)
+    let document = Document::new().add(window);
+    RenderedSvg { document, size }
 }
 
 /// Creates the window buttons for the SVG representation.
@@ -1089,7 +1273,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
 /// # Returns
 ///
 /// A `Group` element containing the window buttons.
-fn make_buttons(opt: &Options, width: f32) -> element::Group {
+fn make_buttons(opt: &Options, width: f32, scope: &str) -> element::Group {
     let cfg = &opt.window.buttons;
     let fp = opt.settings.rendering.svg.precision; // floating point precision
 
@@ -1100,7 +1284,10 @@ fn make_buttons(opt: &Options, width: f32) -> element::Group {
     let y = (opt.window.header.height / 2.0).r2p(fp);
 
     let mut group = element::Group::new();
-    let mut shared = HashSet::new();
+    let mut shared = SharedNames {
+        scope: scope.to_owned(),
+        names: HashSet::new(),
+    };
 
     // The shapes of a button centered at (x, y), grown by `grow` on every side,
     // or shrunk down to nothing at most, with their bounds as drawn.
@@ -1226,7 +1413,7 @@ fn append_button<N: svg::Node + Clone>(
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
     center: (f32, f32),
-    shared: &mut HashSet<String>,
+    shared: &mut SharedNames,
     group: &mut element::Group,
 ) {
     let (node, bounds) = shape(center.0, center.1, 0.0);
@@ -1240,7 +1427,7 @@ fn append_button_shadow<N: svg::Node>(
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
     center: (f32, f32),
-    shared: &mut HashSet<String>,
+    shared: &mut SharedNames,
     group: &mut element::Group,
 ) {
     let fp = opt.settings.rendering.svg.precision; // floating point precision
@@ -1309,7 +1496,7 @@ fn append_button_shape<N: svg::Node + Clone>(
     cfg: &WindowButton,
     shape: N,
     bounds: [f32; 4],
-    shared: &mut HashSet<String>,
+    shared: &mut SharedNames,
     group: &mut element::Group,
 ) {
     let fp = opt.settings.rendering.svg.precision; // floating point precision
@@ -1356,7 +1543,7 @@ fn blurred_ellipse(
     cfg: &BlurredEllipse,
     bounds: [f32; 4],
     fp: u8,
-    shared: &mut HashSet<String>,
+    shared: &mut SharedNames,
     group: &mut element::Group,
 ) -> Option<element::Ellipse> {
     let [left, top, right, bottom] = bounds;
@@ -1424,6 +1611,13 @@ fn relative_blur_filter(
     filter.add(element::FilterEffectGaussianBlur::new().set("stdDeviation", blur))
 }
 
+/// Names of the definitions that the window buttons already hold.
+struct SharedNames {
+    /// Prefix of every name, unique to the window it is in among the windows of one document.
+    scope: String,
+    names: HashSet<String>,
+}
+
 /// Appends `definition` to `group` named by `prefix` and a hash of its content, unless `shared` says
 /// it is there already, and returns the name to pass to [`url`].
 ///
@@ -1431,17 +1625,18 @@ fn relative_blur_filter(
 fn append_shared<N>(
     prefix: &str,
     definition: N,
-    shared: &mut HashSet<String>,
+    shared: &mut SharedNames,
     group: &mut element::Group,
 ) -> String
 where
     N: svg::Node,
 {
     let name = format!(
-        "{prefix}-{:08x}",
+        "{}{prefix}-{:08x}",
+        shared.scope,
         fnv1a(definition.to_string().as_bytes()) as u32
     );
-    if shared.insert(name.clone()) {
+    if shared.names.insert(name.clone()) {
         let mut definition = definition;
         definition.assign("id", id(&name));
         group.append(definition);
@@ -1466,15 +1661,17 @@ fn set_button_stroke<N: svg::Node>(opt: &Options, cfg: &WindowButton, node: &mut
 ///
 /// # Arguments
 ///
-/// * `opt` - A reference to the `Options` struct containing configuration settings.
+/// * `font` - Font options shared by the document.
 /// * `used_font_faces` - A `HashSet` containing the indices of the used font faces.
 ///
 /// # Returns
 ///
 /// A `Result` containing a vector of strings representing the font faces.
-fn collect_font_faces(opt: &Options, used_font_faces: HashSet<usize>) -> Result<Vec<String>> {
-    let faces = &opt
-        .font
+pub(crate) fn collect_font_faces(
+    font: &super::FontOptions,
+    used_font_faces: HashSet<usize>,
+) -> Result<Vec<String>> {
+    let faces = &font
         .faces
         .iter()
         .enumerate()

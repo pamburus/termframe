@@ -561,3 +561,9 @@ pub trait Patch {
 
 #[cfg(test)]
 mod tests;
+
+/// Default recording samples per second.
+pub const DEFAULT_FPS: f64 = 20.0;
+
+/// Highest supported recording sampling rate.
+pub const MAX_SAMPLE_FPS: f64 = 120.0;

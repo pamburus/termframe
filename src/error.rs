@@ -3,6 +3,7 @@ use std::{
     borrow::Cow,
     fmt, io,
     num::{ParseFloatError, ParseIntError, TryFromIntError},
+    path::PathBuf,
 };
 
 // third-party imports
@@ -77,6 +78,15 @@ pub enum Error {
     /// Other errors
     #[error(transparent)]
     Other(#[from] anyhow::Error),
+
+    /// A live recording that could not be turned into an SVG, saved so that it can be rendered again
+    #[error("{error:#}")]
+    RecordingSaved {
+        /// Why the SVG could not be produced
+        error: Box<Error>,
+        /// Where the recording was saved
+        path: PathBuf,
+    },
 }
 
 impl Error {
@@ -101,6 +111,18 @@ impl Error {
                     .map(|usage| format!("use {usage} to list available window styles"));
                 Tips {
                     did_you_mean,
+                    usage,
+                }
+            }
+            Error::RecordingSaved { path, .. } => {
+                let usage = usage(app, UsageRequest::RenderCast(path.clone())).map(|usage| {
+                    format!(
+                        "the recording was saved to {}; use {usage} to render it again",
+                        path.display()
+                    )
+                });
+                Tips {
+                    did_you_mean: None,
                     usage,
                 }
             }
@@ -164,6 +186,7 @@ pub trait AppInfoProvider {
 pub enum UsageRequest {
     ListThemes,
     ListWindowStyles,
+    RenderCast(PathBuf),
 }
 
 /// Type alias for usage response.

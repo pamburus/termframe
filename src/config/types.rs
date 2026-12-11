@@ -151,3 +151,6 @@ impl MulAssign<f32> for Number {
         *self = Self::Float(*self * rhs);
     }
 }
+
+#[cfg(test)]
+mod tests;

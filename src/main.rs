@@ -3,6 +3,7 @@ use std::{
     borrow::Cow,
     collections::HashMap,
     io::{self, IsTerminal, stdout},
+    path::Path,
     process,
     rc::Rc,
 };
@@ -24,7 +25,7 @@ use config::{
     Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
     winstyle::WindowStyleConfig,
 };
-use error::{AppInfoProvider, Result, UsageRequest, UsageResponse};
+use error::{AppInfoProvider, Error, Result, UsageRequest, UsageResponse};
 use font::FontFile;
 use fontformat::FontFormat;
 use render::{CharSet, CharSetFn, svg::SvgRenderer};
@@ -35,6 +36,7 @@ use theme::{AdaptiveTheme, Theme};
 
 // private modules
 mod appdirs;
+mod cast;
 mod cli;
 mod command;
 mod config;
@@ -67,6 +69,12 @@ impl AppInfoProvider for AppInfo {
         match request {
             UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
             UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
+            UsageRequest::RenderCast(path) => Some((
+                "--cast".into(),
+                shell_escape::escape(path.to_string_lossy().into_owned().into())
+                    .into_owned()
+                    .into(),
+            )),
         }
     }
 }
@@ -138,6 +146,74 @@ impl App {
             Rc::new(Theme::from_config(cfg.theme.resolve(mode)))
         };
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
+
+        if opt.record || opt.cast.is_some() {
+            let output = Self::output_path(opt.output.as_deref().map(Path::new));
+            let (recording, title, recorded) = if let Some(path) = opt.cast.as_deref() {
+                let path = Path::new(path);
+                // Writing the SVG truncates the output first, so it must not be the recording being read,
+                // whether that is named by its path or given on stdin.
+                // Only regular files are opened for the comparison: opening a named pipe blocks.
+                let is_file = |path: &Path| std::fs::metadata(path).is_ok_and(|m| m.is_file());
+                let input = || {
+                    if path == Path::new("-") {
+                        same_file::Handle::stdin().ok()
+                    } else {
+                        is_file(path)
+                            .then(|| same_file::Handle::from_path(path).ok())
+                            .flatten()
+                    }
+                };
+                if let Some(output) = output
+                    && is_file(output)
+                    && let Some(input) = input()
+                    && same_file::Handle::from_path(output).is_ok_and(|output| output == input)
+                {
+                    return Err(anyhow::anyhow!(
+                        "the output {} is the cast being rendered; choose another output file",
+                        output.display()
+                    )
+                    .into());
+                }
+                let title = (path != Path::new("-"))
+                    .then(|| cast::default_title(path))
+                    .flatten();
+                (cast::parse_file(path), title, None)
+            } else {
+                let command = command::to_title(opt.command.as_deref(), &opt.args);
+                let cast::Recorded { recording, cast } = cast::record(command.as_deref(), output)?;
+                (recording, command, Some(cast))
+            };
+            let options = cast::RenderOptions {
+                settings,
+                theme,
+                window,
+                mode,
+                title: opt.title.or(title),
+                max_idle: opt.max_idle,
+                crossfade: opt.crossfade / opt.fps,
+            };
+            let result = recording.map_err(Into::into).and_then(|recording| {
+                self.render_cast(&recording, &options, opt.fps, opt.start_at, output)
+            });
+            // A live session cannot be repeated, so keep it when it could not be turned into an SVG.
+            let Err(error) = result else {
+                return result;
+            };
+            let Some(cast) = recorded.filter(|cast| !cast.is_empty()) else {
+                return Err(error);
+            };
+            return match cast::save_cast(&cast) {
+                Ok(path) => Err(Error::RecordingSaved {
+                    error: Box::new(error),
+                    path,
+                }),
+                Err(save_error) => {
+                    log::warn!("failed to save the recording: {save_error:#}");
+                    Err(error)
+                }
+            };
+        }
 
         let mut terminal = Terminal::new(term::Options {
             cols: Some(
@@ -232,21 +308,43 @@ impl App {
             foreground: Some(terminal.foreground().convert()),
         };
 
-        let output = opt
-            .output
-            .as_deref()
-            .and_then(|s| (!matches!(s, "-" | "")).then_some(s));
-
-        let mut output: Box<dyn io::Write> = if let Some(output) = output {
-            Box::new(std::fs::File::create(output)?)
-        } else {
-            Box::new(stdout())
-        };
-
+        let mut output = Self::output(opt.output.as_deref().map(Path::new))?;
         let renderer = SvgRenderer::new(options);
         renderer.render(terminal.surface(), &mut output)?;
 
         Ok(())
+    }
+
+    /// Prepare fonts from all captured screens before writing the animation.
+    fn render_cast(
+        &self,
+        recording: &cast::Recording,
+        options: &cast::RenderOptions,
+        fps: f64,
+        start_at: f64,
+        output: Option<&Path>,
+    ) -> Result<()> {
+        let animated = cast::render_recording(recording, options, fps, start_at, |capture| {
+            self.make_font_options(
+                &options.settings,
+                cast::capture_chars(capture).chars().filter(|c| *c != '\n'),
+            )
+            .map_err(anyhow::Error::from)
+        })?;
+        Self::output(output)?.write_all(animated.as_bytes())?;
+        Ok(())
+    }
+
+    fn output_path(path: Option<&Path>) -> Option<&Path> {
+        path.filter(|p| !p.as_os_str().is_empty() && p.as_os_str() != "-")
+    }
+
+    fn output(path: Option<&Path>) -> Result<Box<dyn io::Write>> {
+        Ok(if let Some(output) = Self::output_path(path) {
+            Box::new(std::fs::File::create(output)?)
+        } else {
+            Box::new(stdout())
+        })
     }
 
     /// Creates font options based on the settings and characters

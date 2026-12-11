@@ -13,6 +13,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
+use finl_unicode::grapheme_clusters::Graphemes;
 use num_traits::FromPrimitive;
 use portable_pty::{ChildKiller, CommandBuilder, PtySize, native_pty_system};
 use termwiz::{
@@ -20,7 +21,10 @@ use termwiz::{
     color::{ColorAttribute, SrgbaTuple},
     escape::{
         Action, CSI, ControlCode, OneBased, OperatingSystemCommand,
-        csi::{Cursor, Edit, EraseInDisplay, EraseInLine, Sgr},
+        csi::{
+            Cursor, DecPrivateMode, DecPrivateModeCode, Edit, EraseInDisplay, EraseInLine, Mode,
+            Sgr,
+        },
         osc::{ColorOrQuery, DynamicColorNumber},
         parser::Parser,
     },
@@ -42,9 +46,70 @@ pub struct Options {
 pub struct Terminal {
     env: HashMap<String, String>,
     surface: Surface,
+    primary_screen: Option<(Surface, State)>,
     parser: Parser,
     state: State,
     size: PtySize,
+}
+
+fn parse_actions(parser: &mut Parser, bytes: &[u8]) -> Vec<Action> {
+    let mut actions = Vec::new();
+    parser.parse(bytes, |action| action.append_to(&mut actions));
+    actions
+}
+
+/// Separates complete graphemes from prefixes visible at event boundaries.
+/// Controls retain their original positions and end printable runs.
+fn replay_printable_runs(
+    actions: impl Iterator<Item = (usize, Action)>,
+    mut apply: impl FnMut(Option<usize>, Option<Action>, &str) -> Result<()>,
+) -> Result<()> {
+    let is_print = |action: &Action| matches!(action, Action::Print(_) | Action::PrintString(_));
+    let mut actions = actions.peekable();
+    let mut text = String::new();
+    let mut ends = Vec::new();
+    while let Some((index, action)) = actions.next() {
+        if !actions.peek().is_some_and(|(_, action)| is_print(action)) {
+            apply(actions.peek().map(|(index, _)| *index), Some(action), "")?;
+            continue;
+        }
+        match action {
+            Action::Print(ch) => text.push(ch),
+            Action::PrintString(print) => text.push_str(&print),
+            action => {
+                apply(actions.peek().map(|(index, _)| *index), Some(action), "")?;
+                continue;
+            }
+        }
+        ends.push((index, text.len()));
+        while let Some((index, action)) = actions.peek() {
+            match action {
+                Action::Print(ch) => text.push(*ch),
+                Action::PrintString(print) => text.push_str(print),
+                _ => break,
+            }
+            ends.push((*index, text.len()));
+            actions.next();
+        }
+
+        let mut graphemes = Graphemes::new(&text).peekable();
+        let mut end = 0;
+        let mut boundaries = ends.drain(..).peekable();
+        while let Some((_, limit)) = boundaries.next() {
+            let start = end;
+            while let Some(grapheme) = graphemes.next_if(|grapheme| end + grapheme.len() <= limit) {
+                end += grapheme.len();
+            }
+            let complete = (end > start).then(|| Action::PrintString(text[start..end].to_owned()));
+            let next = boundaries
+                .peek()
+                .map(|(index, _)| *index)
+                .or_else(|| actions.peek().map(|(index, _)| *index));
+            apply(next, complete, &text[end..limit])?;
+        }
+        text.clear();
+    }
+    Ok(())
 }
 
 impl Terminal {
@@ -70,6 +135,7 @@ impl Terminal {
         Self {
             env: options.env,
             surface: Surface::new(cols.into(), rows.into()),
+            primary_screen: None,
             parser: Parser::new(),
             state: State::new(background, foreground, rows as usize),
             size,
@@ -99,22 +165,118 @@ impl Terminal {
                 return Ok(());
             }
 
-            let mut actions = Vec::new();
-            self.parser
-                .parse(buffer, |action| action.append_to(&mut actions));
+            for action in parse_actions(&mut self.parser, buffer) {
+                self.apply_input_action(action, &mut writer, false);
+            }
+            let len = buffer.len();
+            reader.consume(len);
+        }
+    }
 
-            for action in actions {
+    /// Replays output and visits only the event boundaries selected by the caller.
+    /// A split grapheme's visible prefix is rendered only for selected boundaries.
+    pub fn replay<'a, T>(
+        &mut self,
+        events: impl ExactSizeIterator<Item = &'a str>,
+        mut select: impl FnMut(usize) -> Option<T>,
+        mut visit: impl FnMut(T, &Surface, SrgbaTuple, SrgbaTuple) -> Result<()>,
+    ) -> Result<()> {
+        let mut parser = std::mem::take(&mut self.parser);
+        let event_count = events.len();
+        let mut actions = events
+            .enumerate()
+            .flat_map(|(index, event)| {
+                parse_actions(&mut parser, event.as_bytes())
+                    .into_iter()
+                    .map(move |action| (index, action))
+            })
+            .peekable();
+
+        let mut next_visit = 0;
+        let mut sink = io::sink();
+        let mut visit_events = |end, terminal: &Self, prefix: &str| -> Result<()> {
+            let mut selections = (next_visit..end).filter_map(&mut select).peekable();
+            next_visit = end;
+            if selections.peek().is_none() {
+                return Ok(());
+            }
+            let preview = (!prefix.is_empty()).then(|| {
+                let mut surface = terminal.surface.clone();
+                let mut state = State::new(
+                    terminal.background(),
+                    terminal.foreground(),
+                    surface.dimensions().1,
+                );
+                state.attributes = terminal.state.attributes.clone();
+                state.scrollback_limit = 0;
+                Self::apply_action_with_autowrap(
+                    &mut surface,
+                    &mut state,
+                    &mut io::sink(),
+                    Action::PrintString(prefix.to_owned()),
+                );
+                surface
+            });
+            for selection in selections {
+                visit(
+                    selection,
+                    preview.as_ref().unwrap_or(&terminal.surface),
+                    terminal.foreground(),
+                    terminal.background(),
+                )?;
+            }
+            Ok(())
+        };
+        let first = actions.peek().map_or(event_count, |(index, _)| *index);
+        let result = visit_events(first, self, "").and_then(|()| {
+            replay_printable_runs(actions, |next, action, prefix| {
+                if let Some(action) = action {
+                    self.apply_input_action(action, &mut sink, true);
+                }
+                visit_events(next.unwrap_or(event_count), self, prefix)
+            })
+        });
+        self.parser = parser;
+        result
+    }
+
+    fn apply_input_action(&mut self, action: Action, writer: &mut dyn io::Write, replay: bool) {
+        const ALTERNATE: DecPrivateMode =
+            DecPrivateMode::Code(DecPrivateModeCode::ClearAndEnableAlternateScreen);
+        match action {
+            Action::CSI(CSI::Mode(Mode::SetDecPrivateMode(ALTERNATE))) if replay => {
+                if self.primary_screen.is_none() {
+                    let (cols, rows) = self.surface.dimensions();
+                    let mut state = State::new(self.state.background, self.state.foreground, rows);
+                    state.attributes = self.state.attributes.clone();
+                    let mut surface = Surface::new(cols, rows);
+                    let (x, y) = normalized_cursor(&self.surface);
+                    move_cursor(&mut surface, x, y);
+                    self.primary_screen = Some((
+                        std::mem::replace(&mut self.surface, surface),
+                        std::mem::replace(&mut self.state, state),
+                    ));
+                }
+                let seq = erase_display(&mut self.surface, &self.state.attributes);
+                self.surface.flush_changes_older_than(seq);
+            }
+            Action::CSI(CSI::Mode(Mode::ResetDecPrivateMode(ALTERNATE))) if replay => {
+                if let Some((surface, mut state)) = self.primary_screen.take() {
+                    state.background = self.state.background;
+                    state.foreground = self.state.foreground;
+                    self.surface = surface;
+                    self.state = state;
+                }
+            }
+            action => {
                 let seq = Self::apply_action_with_autowrap(
                     &mut self.surface,
                     &mut self.state,
-                    &mut writer,
+                    writer,
                     action,
                 );
                 self.surface.flush_changes_older_than(seq);
             }
-
-            let len = buffer.len();
-            reader.consume(len);
         }
     }
 
@@ -798,7 +960,7 @@ impl Terminal {
             }
             Action::OperatingSystemCommand(cmd) => match *cmd {
                 OperatingSystemCommand::ChangeDynamicColors(first_color, colors) => {
-                    for (idx, color) in (first_color as u8..).zip(colors) {
+                    for (idx, color) in (first_color as u8..=u8::MAX).zip(colors) {
                         let which_color: Option<DynamicColorNumber> = FromPrimitive::from_u8(idx);
                         log::debug!("ChangeDynamicColors({which_color:?}): {color:?}");
                         if let Some(which_color) = which_color {
@@ -1220,16 +1382,6 @@ impl Terminal {
     fn apply_action_with_autowrap(
         surface: &mut Surface,
         st: &mut State,
-        mut writer: impl io::Write,
-        action: Action,
-    ) -> SequenceNo {
-        Self::apply_action_with_autowrap_internal(surface, st, &mut writer, action)
-    }
-
-    /// Internal implementation that takes a trait object to avoid recursion limits
-    fn apply_action_with_autowrap_internal(
-        surface: &mut Surface,
-        st: &mut State,
         writer: &mut dyn io::Write,
         action: Action,
     ) -> SequenceNo {
@@ -1270,50 +1422,24 @@ impl Terminal {
 
                         // Check if this would cause multiple bottom scrolls
                         if total_wraps > 1 && y0 >= h.saturating_sub(1) {
-                            // Split into chunks that each cause at most one scroll
-                            // Each chunk: cap + w characters (fills current row + one more row)
-                            let chars: Vec<char> = s.chars().collect();
-                            let mut char_idx = 0;
-                            let mut chunk_cap = cap;
-
-                            while char_idx < chars.len() {
-                                let mut chunk_chars = 0;
-                                let mut chunk_width = 0;
-                                let max_chunk_width = chunk_cap + w; // One scroll's worth
-
-                                // Take characters up to max_chunk_width
-                                while char_idx + chunk_chars < chars.len() {
-                                    let ch = chars[char_idx + chunk_chars];
-                                    let ch_width = UnicodeWidthChar::width(ch).unwrap_or(1);
-                                    if chunk_width + ch_width > max_chunk_width {
-                                        break;
+                            // The surface wraps before the next grapheme when its
+                            // cursor is past the right margin. Apply one grapheme
+                            // at a time here so even an overwide emoji advances.
+                            for grapheme in Graphemes::new(s) {
+                                let wraps = surface.cursor_position().0 >= w;
+                                if wraps && let Some(row) = surface.screen_lines().first() {
+                                    st.push_scrollback_line(row.clone().into_owned());
+                                }
+                                let seq = surface.add_change(grapheme);
+                                if wraps {
+                                    st.rotate_on_scroll();
+                                    if h >= 2 {
+                                        let row = h - 2;
+                                        st.wrap_flags[row] = true;
+                                        Self::mark_row_soft_wrapped(surface, row, seq);
                                     }
-                                    chunk_width += ch_width;
-                                    chunk_chars += 1;
                                 }
-
-                                if chunk_chars == 0 {
-                                    // Safety: avoid infinite loop if character is too wide
-                                    break;
-                                }
-
-                                let chunk: String =
-                                    chars[char_idx..char_idx + chunk_chars].iter().collect();
-                                char_idx += chunk_chars;
-
-                                // Apply this chunk with autowrap (includes scrollback capture)
-                                Self::apply_action_with_autowrap_internal(
-                                    surface,
-                                    st,
-                                    writer,
-                                    Action::PrintString(chunk),
-                                );
-
-                                // After first chunk, subsequent chunks start at column 0
-                                chunk_cap = w;
                             }
-
-                            // All chunks processed, skip normal processing
                             return surface.current_seqno();
                         } else if total_wraps == 1 && y0 >= h.saturating_sub(1) {
                             // Single bottom scroll: capture top row (standard behavior)

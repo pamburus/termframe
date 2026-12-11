@@ -2880,6 +2880,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rust-embed"
 version = "8.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3497,7 +3506,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.5"
+version = "0.12.0-alpha.6"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3518,6 +3527,7 @@ dependencies = [
  "enumset-serde",
  "env_logger",
  "exponential-backoff",
+ "finl_unicode",
  "hex",
  "http",
  "indexmap",
@@ -3525,17 +3535,22 @@ dependencies = [
  "known-folders",
  "log",
  "lumis",
+ "nix 0.31.3",
  "num-integer",
  "num-traits",
  "owo-colors",
  "portable-pty",
  "rayon",
+ "roxmltree",
  "rust-embed",
+ "same-file",
+ "scopeguard",
  "serde",
  "serde_json",
  "serde_plain",
  "sha2 0.11.3",
  "shell-escape",
+ "signal-hook",
  "strsim",
  "strum",
  "svg",

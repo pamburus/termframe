@@ -794,3 +794,330 @@ fn test_threaded_writer_reports_broken_pipe() {
         .unwrap();
     assert_eq!(err.kind(), io::ErrorKind::BrokenPipe);
 }
+
+fn terminal_with(cols: u16, rows: u16, input: &[u8]) -> Terminal {
+    let mut term = Terminal::new(Options {
+        cols: Some(cols),
+        rows: Some(rows),
+        background: None,
+        foreground: None,
+        env: HashMap::new(),
+    });
+    let mut writer = Vec::new();
+    term.feed(Cursor::new(input), &mut writer).unwrap();
+    term
+}
+
+fn screen_line(term: &Terminal, row: usize) -> String {
+    term.surface()
+        .screen_chars_to_string()
+        .lines()
+        .nth(row)
+        .unwrap_or_default()
+        .trim_end()
+        .to_owned()
+}
+
+#[test]
+fn test_erase_to_start_of_line_keeps_text_after_cursor() {
+    let term = terminal_with(20, 5, b"ABCDE\x1b[1;3H\x1b[1K");
+    assert_eq!(screen_line(&term, 0), "   DE");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+}
+
+#[test]
+fn test_erase_to_start_of_line_at_column_zero() {
+    let term = terminal_with(20, 5, b"ABCDE\x1b[1;1H\x1b[1K");
+    assert_eq!(screen_line(&term, 0), " BCDE");
+    assert_eq!(term.surface().cursor_position(), (0, 0));
+}
+
+#[test]
+fn test_erase_to_end_of_line() {
+    let term = terminal_with(20, 5, b"ABCDE\x1b[1;3H\x1b[0K");
+    assert_eq!(screen_line(&term, 0), "AB");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+}
+
+#[test]
+fn test_erase_whole_line_keeps_cursor() {
+    let term = terminal_with(20, 5, b"ABCDE\x1b[1;3H\x1b[2K");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+}
+
+#[test]
+fn test_erase_to_start_of_display() {
+    let term = terminal_with(20, 5, b"AAA\r\nBBB\r\nCCC\x1b[2;2H\x1b[1J");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(screen_line(&term, 1), "  B");
+    assert_eq!(screen_line(&term, 2), "CCC");
+    assert_eq!(term.surface().cursor_position(), (1, 1));
+}
+
+#[test]
+fn test_erase_display_keeps_cursor() {
+    let term = terminal_with(20, 5, b"ABC\x1b[1;2H\x1b[2J");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (1, 0));
+}
+
+#[test]
+fn test_erase_to_end_of_display() {
+    let term = terminal_with(20, 5, b"AAA\r\nBBB\r\nCCC\x1b[1;1H\x1b[0J");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(screen_line(&term, 1), "");
+    assert_eq!(screen_line(&term, 2), "");
+    assert_eq!(term.surface().cursor_position(), (0, 0));
+}
+
+#[test]
+fn test_erase_to_start_of_line_preserves_attributes() {
+    let term = terminal_with(20, 5, b"\x1b[31mABCDE\x1b[0m\x1b[1;3H\x1b[1K");
+    assert_eq!(screen_line(&term, 0), "   DE");
+    let lines = term.surface().screen_lines();
+    let cell = lines[0].get_cell(3).unwrap();
+    assert_eq!(
+        cell.attrs().foreground(),
+        ColorAttribute::PaletteIndex(1),
+        "text after the cursor must keep its foreground color"
+    );
+}
+
+fn cell_at(term: &Terminal, row: usize, col: usize) -> CellAttributes {
+    let lines = term.surface().screen_lines();
+    lines[row].get_cell(col).unwrap().attrs().clone()
+}
+
+#[test]
+fn test_erase_to_end_of_line_pending_wrap() {
+    let mut term = terminal_with(3, 3, b"ABC\x1b[0K");
+    assert_eq!(screen_line(&term, 0), "AB");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "ABX");
+    assert_eq!(screen_line(&term, 1), "");
+}
+
+#[test]
+fn test_erase_to_end_of_display_pending_wrap() {
+    let mut term = terminal_with(3, 3, b"ABC\x1b[0J");
+    assert_eq!(screen_line(&term, 0), "AB");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "ABX");
+    assert_eq!(screen_line(&term, 1), "");
+}
+
+#[test]
+fn test_erase_to_start_of_line_pending_wrap() {
+    let mut term = terminal_with(3, 3, b"ABC\x1b[1K");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "  X");
+    assert_eq!(screen_line(&term, 1), "");
+}
+
+#[test]
+fn test_erase_whole_line_pending_wrap() {
+    let mut term = terminal_with(3, 3, b"ABC\x1b[2K");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "  X");
+}
+
+#[test]
+fn test_erase_display_pending_wrap() {
+    let mut term = terminal_with(3, 3, b"ABC\x1b[2J");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (2, 0));
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "  X");
+}
+
+#[test]
+fn test_single_column_pending_wrap() {
+    let mut term = terminal_with(1, 2, b"A\x1b[0K");
+    assert_eq!(screen_line(&term, 0), "");
+    assert_eq!(term.surface().cursor_position(), (0, 0));
+
+    term.feed(Cursor::new(b"B"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "B");
+    assert_eq!(screen_line(&term, 1), "");
+}
+
+#[test]
+fn test_erase_uses_active_background() {
+    type EraseCase = (&'static [u8], &'static [(usize, usize)]);
+    let cases: &[EraseCase] = &[
+        (b"ABC\x1b[44m\x1b[1;1H\x1b[0J", &[(0, 0), (4, 4)]),
+        (b"ABC\r\nDEF\x1b[44m\x1b[2;2H\x1b[1J", &[(0, 0), (1, 0)]),
+        (b"ABC\x1b[44m\x1b[2J", &[(0, 0), (4, 4)]),
+        (b"ABC\x1b[44m\x1b[1;1H\x1b[0K", &[(0, 0), (0, 4)]),
+        (b"ABCDE\x1b[44m\x1b[1;3H\x1b[1K", &[(0, 0), (0, 2)]),
+        (b"ABC\x1b[44m\x1b[2K", &[(0, 0), (0, 4)]),
+    ];
+
+    for (input, cells) in cases {
+        let term = terminal_with(5, 5, input);
+        for &(row, col) in *cells {
+            assert_eq!(
+                cell_at(&term, row, col).background(),
+                ColorAttribute::PaletteIndex(4),
+                "cleared cell must use the active background for {input:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_erase_to_start_of_line_restores_active_pen() {
+    let mut term = terminal_with(5, 2, b"\x1b[31mABCDE\x1b[1;1H\x1b[1K");
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+
+    assert_eq!(screen_line(&term, 0), "XBCDE");
+    assert_eq!(
+        cell_at(&term, 0, 0).foreground(),
+        ColorAttribute::PaletteIndex(1),
+        "text after erase must use the restored red pen"
+    );
+}
+
+#[test]
+fn test_erase_to_start_of_line_restores_default_pen_and_retained_attributes() {
+    let mut term = terminal_with(5, 2, b"AB\x1b[31mC\x1b[0mDE\x1b[1;1H\x1b[1K");
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+
+    assert_eq!(screen_line(&term, 0), "XBCDE");
+    assert_eq!(
+        cell_at(&term, 0, 0).foreground(),
+        ColorAttribute::Default,
+        "the active default pen must be restored"
+    );
+    assert_eq!(
+        cell_at(&term, 0, 2).foreground(),
+        ColorAttribute::PaletteIndex(1),
+        "retained cells must keep their own attributes"
+    );
+}
+
+#[test]
+fn test_erase_to_start_of_line_restores_bold_and_reverse() {
+    let mut term = terminal_with(5, 2, b"\x1b[1m\x1b[7mAB\x1b[1;1H\x1b[1K");
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+
+    let attrs = cell_at(&term, 0, 0);
+    assert_eq!(attrs.intensity(), termwiz::cell::Intensity::Bold);
+    assert!(attrs.reverse());
+}
+
+#[test]
+fn test_erase_to_start_of_display_restores_active_pen() {
+    let mut term = terminal_with(5, 3, b"\x1b[31mABC\r\nDEF\x1b[2;1H\x1b[1J");
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+
+    assert_eq!(screen_line(&term, 1), "XEF");
+    assert_eq!(
+        cell_at(&term, 1, 0).foreground(),
+        ColorAttribute::PaletteIndex(1),
+        "text after 1J must use the restored red pen"
+    );
+}
+
+#[test]
+fn test_erase_actions_advance_sequence_number() {
+    let mut term = Terminal::new(Options {
+        cols: Some(5),
+        rows: Some(3),
+        background: None,
+        foreground: None,
+        env: HashMap::new(),
+    });
+    let edits = [
+        Edit::EraseInDisplay(EraseInDisplay::EraseDisplay),
+        Edit::EraseInDisplay(EraseInDisplay::EraseToEndOfDisplay),
+        Edit::EraseInDisplay(EraseInDisplay::EraseToStartOfDisplay),
+        Edit::EraseInLine(EraseInLine::EraseLine),
+        Edit::EraseInLine(EraseInLine::EraseToEndOfLine),
+        Edit::EraseInLine(EraseInLine::EraseToStartOfLine),
+    ];
+
+    for edit in edits {
+        let before = term.surface.current_seqno();
+        let seq = Terminal::apply_action(
+            &mut term.surface,
+            &mut term.state,
+            io::sink(),
+            Action::CSI(CSI::Edit(edit)),
+        );
+        assert!(seq > before, "erase must advance the prune point");
+        assert_eq!(seq, term.surface.current_seqno());
+    }
+}
+
+#[test]
+fn test_repeated_erase_actions_keep_advancing_sequence_number() {
+    let mut term = Terminal::new(Options {
+        cols: Some(5),
+        rows: Some(3),
+        background: None,
+        foreground: None,
+        env: HashMap::new(),
+    });
+    let start = term.surface.current_seqno();
+
+    for _ in 0..1000 {
+        Terminal::apply_action(
+            &mut term.surface,
+            &mut term.state,
+            io::sink(),
+            Action::CSI(CSI::Edit(Edit::EraseInDisplay(
+                EraseInDisplay::EraseToStartOfDisplay,
+            ))),
+        );
+    }
+
+    assert!(term.surface.current_seqno() >= start + 1000);
+}
+
+#[test]
+fn test_erase_to_start_of_line_preserves_wide_character() {
+    let mut term = terminal_with(10, 2, "A界B".as_bytes());
+    term.feed(Cursor::new(b"\x1b[1;1H\x1b[1K"), io::sink())
+        .unwrap();
+
+    assert_eq!(screen_line(&term, 0), " 界B");
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "X界B");
+}
+
+#[test]
+fn test_erase_to_start_of_line_preserves_combining_character() {
+    let mut term = terminal_with(10, 2, "Ae\u{301}B".as_bytes());
+    term.feed(Cursor::new(b"\x1b[1;1H\x1b[1K"), io::sink())
+        .unwrap();
+
+    assert_eq!(screen_line(&term, 0), " e\u{301}B");
+
+    term.feed(Cursor::new(b"X"), io::sink()).unwrap();
+    assert_eq!(screen_line(&term, 0), "Xe\u{301}B");
+}
+
+#[test]
+fn test_sgr_state_tracking_covers_styles() {
+    let term = terminal_with(5, 2, b"\x1b[4m\x1b[3m\x1b[9m\x1b[8mAB");
+    let attrs = cell_at(&term, 0, 0);
+
+    assert_eq!(attrs.underline(), termwiz::cell::Underline::Single);
+    assert!(attrs.italic());
+    assert!(attrs.strikethrough());
+    assert!(attrs.invisible());
+}

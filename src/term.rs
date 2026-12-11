@@ -14,11 +14,11 @@ use anyhow::{Context, Result};
 use num_traits::FromPrimitive;
 use portable_pty::{ChildKiller, CommandBuilder, PtySize, native_pty_system};
 use termwiz::{
-    cell::AttributeChange,
+    cell::{AttributeChange, CellAttributes},
     color::{ColorAttribute, SrgbaTuple},
     escape::{
         Action, CSI, ControlCode, OneBased, OperatingSystemCommand,
-        csi::{Cursor, Sgr},
+        csi::{Cursor, Edit, EraseInDisplay, EraseInLine, Sgr},
         osc::{ColorOrQuery, DynamicColorNumber},
         parser::Parser,
     },
@@ -559,29 +559,51 @@ impl Terminal {
             },
             Action::CSI(csi) => match csi {
                 CSI::Sgr(sgr) => match sgr {
-                    Sgr::Reset => surface.add_change(Change::AllAttributes(Default::default())),
+                    Sgr::Reset => {
+                        st.attributes = CellAttributes::default();
+                        surface.add_change(Change::AllAttributes(st.attributes.clone()))
+                    }
                     Sgr::Intensity(intensity) => {
-                        surface.add_change(Change::Attribute(AttributeChange::Intensity(intensity)))
+                        let change = AttributeChange::Intensity(intensity);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
                     }
                     Sgr::Underline(underline) => {
-                        surface.add_change(Change::Attribute(AttributeChange::Underline(underline)))
+                        let change = AttributeChange::Underline(underline);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
                     }
                     Sgr::UnderlineColor(_) => SEQ_ZERO,
                     Sgr::Blink(_) => SEQ_ZERO,
                     Sgr::Inverse(inverse) => {
-                        surface.add_change(Change::Attribute(AttributeChange::Reverse(inverse)))
+                        let change = AttributeChange::Reverse(inverse);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
                     }
-                    Sgr::Foreground(color) => surface
-                        .add_change(Change::Attribute(AttributeChange::Foreground(color.into()))),
-                    Sgr::Background(color) => surface
-                        .add_change(Change::Attribute(AttributeChange::Background(color.into()))),
+                    Sgr::Foreground(color) => {
+                        let change = AttributeChange::Foreground(color.into());
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
+                    }
+                    Sgr::Background(color) => {
+                        let change = AttributeChange::Background(color.into());
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
+                    }
                     Sgr::Italic(italic) => {
-                        surface.add_change(Change::Attribute(AttributeChange::Italic(italic)))
+                        let change = AttributeChange::Italic(italic);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
                     }
-                    Sgr::StrikeThrough(enabled) => surface
-                        .add_change(Change::Attribute(AttributeChange::StrikeThrough(enabled))),
+                    Sgr::StrikeThrough(enabled) => {
+                        let change = AttributeChange::StrikeThrough(enabled);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
+                    }
                     Sgr::Invisible(enabled) => {
-                        surface.add_change(Change::Attribute(AttributeChange::Invisible(enabled)))
+                        let change = AttributeChange::Invisible(enabled);
+                        st.attributes.apply_change(&change);
+                        surface.add_change(Change::Attribute(change))
                     }
                     Sgr::Font(_) => SEQ_ZERO,
                     Sgr::VerticalAlign(_) => SEQ_ZERO,
@@ -707,10 +729,30 @@ impl Terminal {
                     log::debug!("unsupported: CSI::Mode({mode:?})");
                     SEQ_ZERO
                 }
-                CSI::Edit(edit) => {
-                    log::debug!("unsupported: CSI::Edit({edit:?})");
-                    SEQ_ZERO
-                }
+                CSI::Edit(edit) => match edit {
+                    Edit::EraseInDisplay(EraseInDisplay::EraseDisplay) => {
+                        erase_display(surface, &st.attributes)
+                    }
+                    Edit::EraseInDisplay(EraseInDisplay::EraseToEndOfDisplay) => {
+                        erase_to_end_of_display(surface, &st.attributes)
+                    }
+                    Edit::EraseInDisplay(EraseInDisplay::EraseToStartOfDisplay) => {
+                        erase_to_start_of_display(surface, &st.attributes)
+                    }
+                    Edit::EraseInLine(EraseInLine::EraseLine) => {
+                        erase_line(surface, &st.attributes)
+                    }
+                    Edit::EraseInLine(EraseInLine::EraseToEndOfLine) => {
+                        erase_to_end_of_line(surface, &st.attributes)
+                    }
+                    Edit::EraseInLine(EraseInLine::EraseToStartOfLine) => {
+                        erase_to_start_of_line(surface, &st.attributes)
+                    }
+                    _ => {
+                        log::debug!("unsupported: CSI::Edit({edit:?})");
+                        SEQ_ZERO
+                    }
+                },
                 CSI::Window(window) => {
                     log::debug!("unsupported: CSI::Window({window:?})");
                     SEQ_ZERO
@@ -820,6 +862,8 @@ impl Terminal {
 struct State {
     /// Saved cursor positions (currently unused legacy field)
     positions: Vec<(usize, usize)>,
+    /// Active SGR drawing attributes
+    attributes: CellAttributes,
     /// Default background color for the terminal
     background: SrgbaTuple,
     /// Default foreground color for the terminal
@@ -843,6 +887,7 @@ impl State {
             background,
             foreground,
             positions: Vec::new(),
+            attributes: CellAttributes::default(),
             wrap_flags: vec![false; height],
             scrollback: VecDeque::new(),
             scrollback_limit: 10_000,
@@ -1310,6 +1355,130 @@ impl Terminal {
 
         cells[idx].attrs_mut().set_wrapped(true);
     }
+}
+
+/// Restores the active SGR drawing attributes and returns the latest sequence.
+fn restore_attributes(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    surface.add_change(Change::AllAttributes(attributes.clone()));
+    surface.current_seqno()
+}
+
+/// Returns the cursor position with pending wrap normalized to the last column.
+fn normalized_cursor(surface: &Surface) -> (usize, usize) {
+    let (x, y) = surface.cursor_position();
+    let (width, _) = surface.dimensions();
+    (x.min(width.saturating_sub(1)), y)
+}
+
+fn move_cursor(surface: &mut Surface, x: usize, y: usize) {
+    if surface.cursor_position() != (x, y) {
+        surface.add_change(Change::CursorPosition {
+            x: Position::Absolute(x),
+            y: Position::Absolute(y),
+        });
+    }
+}
+
+/// Erases the whole display without moving the cursor.
+fn erase_display(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    let (x, y) = normalized_cursor(surface);
+    surface.add_change(Change::ClearScreen(attributes.background()));
+    move_cursor(surface, x, y);
+    restore_attributes(surface, attributes)
+}
+
+/// Erases from the cursor to the end of the display.
+fn erase_to_end_of_display(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    let (x, y) = normalized_cursor(surface);
+    move_cursor(surface, x, y);
+    surface.add_change(Change::ClearToEndOfScreen(attributes.background()));
+    restore_attributes(surface, attributes)
+}
+
+/// Erases the whole current line without moving the cursor.
+fn erase_line(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    let (x, y) = normalized_cursor(surface);
+    move_cursor(surface, 0, y);
+    surface.add_change(Change::ClearToEndOfLine(attributes.background()));
+    move_cursor(surface, x, y);
+    restore_attributes(surface, attributes)
+}
+
+/// Erases from the cursor to the end of the current line.
+fn erase_to_end_of_line(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    let (x, y) = normalized_cursor(surface);
+    move_cursor(surface, x, y);
+    surface.add_change(Change::ClearToEndOfLine(attributes.background()));
+    restore_attributes(surface, attributes)
+}
+
+/// Erases from the start of the current line through the cursor.
+///
+/// `termwiz` has no erase-to-start change, so the cells after the cursor are
+/// saved, the line is cleared from the left, and the saved cells are written
+/// back at their original columns.
+fn erase_to_start_of_line(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    clear_to_start_of_line(surface, attributes.background());
+    restore_attributes(surface, attributes)
+}
+
+fn clear_to_start_of_line(surface: &mut Surface, background: ColorAttribute) {
+    let (x, y) = normalized_cursor(surface);
+    let tail = cells_after_cursor(surface, x, y);
+
+    move_cursor(surface, 0, y);
+    surface.add_change(Change::ClearToEndOfLine(background));
+
+    let mut last_attributes: Option<CellAttributes> = None;
+    for (index, text, attributes) in tail {
+        move_cursor(surface, index, y);
+        if last_attributes.as_ref() != Some(&attributes) {
+            surface.add_change(Change::AllAttributes(attributes.clone()));
+            last_attributes = Some(attributes);
+        }
+        surface.add_change(Change::Text(text));
+    }
+
+    move_cursor(surface, x, y);
+}
+
+/// Erases from the start of the display through the cursor.
+fn erase_to_start_of_display(surface: &mut Surface, attributes: &CellAttributes) -> SequenceNo {
+    let (x, y) = normalized_cursor(surface);
+    for row in 0..y {
+        move_cursor(surface, 0, row);
+        surface.add_change(Change::ClearToEndOfLine(attributes.background()));
+    }
+    move_cursor(surface, x, y);
+    clear_to_start_of_line(surface, attributes.background());
+    restore_attributes(surface, attributes)
+}
+
+/// Returns the non-empty cells to the right of the cursor on the given line.
+fn cells_after_cursor(
+    surface: &Surface,
+    x: usize,
+    y: usize,
+) -> Vec<(usize, String, CellAttributes)> {
+    let (width, _) = surface.dimensions();
+    let lines = surface.screen_lines();
+    let Some(line) = lines.get(y) else {
+        return Vec::new();
+    };
+    line.visible_cells()
+        .filter(|cell| {
+            let index = cell.cell_index();
+            index > x && index < width
+        })
+        .map(|cell| {
+            (
+                cell.cell_index(),
+                cell.str().to_owned(),
+                cell.attrs().clone(),
+            )
+        })
+        .filter(|(_, text, _)| !text.is_empty())
+        .collect()
 }
 
 #[cfg(test)]

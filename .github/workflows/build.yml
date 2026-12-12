@@ -122,6 +122,18 @@ jobs:
             --jq 'any(.artifacts[]; .expired == false)')
           echo "exists=${result:?}" >> "${GITHUB_OUTPUT:?}"
 
+      # The source ref may predate the shared action.
+      - name: Checkout Windows setup from the workflow revision
+        if: steps.staged.outputs.exists != 'true' && runner.os == 'Windows'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/actions/setup-unzip
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-unzip
+        if: steps.staged.outputs.exists != 'true' && runner.os == 'Windows'
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.staged.outputs.exists != 'true'
         with:

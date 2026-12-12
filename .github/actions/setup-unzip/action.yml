@@ -1,0 +1,14 @@
+name: Setup unzip
+description: Ensures unzip is available on Windows runners
+
+runs:
+  using: composite
+  steps:
+    - name: Ensure unzip is available
+      if: runner.os == 'Windows'
+      shell: bash -euxo pipefail {0}
+      run: |
+        if ! command -v unzip >/dev/null; then
+          choco install unzip --yes --no-progress
+        fi
+        unzip -v

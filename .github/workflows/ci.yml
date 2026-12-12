@@ -39,6 +39,38 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && 2 || 1 }}
+
+      - name: Check the theme update version against its base
+        if: matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          # GitHub checks out the test merge commit. Its first parent is the PR base.
+          base_manifest = subprocess.check_output(["git", "show", "HEAD^1:Cargo.toml"], text=True)
+          base_version = tomllib.loads(base_manifest)["package"]["version"]
+          base = re.fullmatch(r"([0-9]+\.[0-9]+)\.([0-9]+)(?:-alpha\.([0-9]+))?", base_version)
+          if not base:
+              raise SystemExit(f"Cannot calculate the next theme alpha from base version {base_version}.")
+          major_minor, patch, alpha = base.groups()
+          if alpha is None:
+              expected = f"{major_minor}.{int(patch) + 1}-alpha.1"
+          else:
+              expected = f"{major_minor}.{patch}-alpha.{int(alpha) + 1}"
+
+          version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+          packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
+          locked_version = next(package["version"] for package in packages if package["name"] == "termframe")
+
+          print(f"Theme version: base={base_version}, expected={expected}, manifest={version}, lockfile={locked_version}")
+          if version != expected or locked_version != expected:
+              raise SystemExit("Theme updates need an alpha bump in both Cargo files. Run Update themes again from the latest main.")
+          PY
 
       - uses: ./.github/actions/setup-unzip
 

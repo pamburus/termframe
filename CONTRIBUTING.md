@@ -20,8 +20,42 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 1. **Issue first.** Each problem or feature gets its own GitHub issue before work starts. If you discover an unrelated problem along the way, file a separate issue for it rather than fixing it in the same change.
 2. **One change per pull request.** Unrelated fixes go into separate pull requests, each based on the latest `main`.
 3. **One commit per pull request.** Amend the commit and force-push (`git push --force-with-lease`) instead of adding follow-up commits. After rebasing onto a newer `main`, check that the version bump is still part of the diff.
-4. **Version bump.** Every pull request runs `just bump` once, which increments the alpha pre-release version in `Cargo.toml` and `Cargo.lock`.
+4. **Version bump.** Every pull request bumps the pre-release version once, as described in [Versioning](#versioning).
 5. **Link the issue.** The pull request body says `Closes #<issue>`; the commit message uses a `Refs: #<issue>` footer.
+
+## Versioning
+
+termframe follows [Semantic Versioning](https://semver.org/) strictly. A version `x.y.z` means:
+
+| Part | Bumped when the change | Examples |
+| --- | --- | --- |
+| Major `x` | breaks compatibility for existing users | removing or renaming a command-line option, changing the meaning of a configuration setting or the default output in a way existing setups depend on |
+| Minor `y` | adds functionality in a backward-compatible way | a new option, configuration setting or output feature |
+| Patch `z` | changes nothing users rely on beyond fixing it | bug fixes, performance improvements, documentation, CI, build and dependency updates |
+
+While the major version is `0`, a breaking change bumps the minor version instead of the major one, like a feature, and a fix still bumps the patch version. Moving to `1.0.0` is a deliberate decision made in a pull request of its own, which sets the version to `1.0.0-alpha.1` with `cargo set-version --package termframe 1.0.0-alpha.1`; no other change moves to it.
+
+The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change.
+
+### Pre-release versions only
+
+Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow, which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Never set a release version by hand. Run the release workflow with the `patch` release type: it is the only one that drops the suffix without bumping further, while `minor` or `major` would skip the version the pre-releases lead to (`0.12.0-alpha.3` would become `0.13.0`).
+
+The current version tells which release comes next: a pre-release `x.y.z-alpha.N` leads to `x.y.z`, and right after a release, `x.y.z` leads to `x.y.(z+1)`. A pull request moves to a new target only when its change needs a higher level than that next release provides:
+
+| Change | Current version | New version | Command |
+| --- | --- | --- | --- |
+| Any | pre-release `x.y.z-alpha.N` that already covers the change | `x.y.z-alpha.(N+1)` | `just bump` |
+| Fix or other patch-level change | release version `x.y.z` (right after a release) | `x.y.(z+1)-alpha.1` | `just bump` |
+| Feature | `x.y.z`, or `x.y.z-alpha.N` with `z >= 1` | `x.(y+1).0-alpha.1` | `cargo set-version --package termframe x.(y+1).0-alpha.1` |
+| Breaking, major is `0` | `0.y.z`, or `0.y.z-alpha.N` with `z >= 1` | `0.(y+1).0-alpha.1` | `cargo set-version --package termframe 0.(y+1).0-alpha.1` |
+| Breaking, major `>= 1` | `x.y.z`, or `x.y.z-alpha.N` with `y >= 1` or `z >= 1` | `(x+1).0.0-alpha.1` | `cargo set-version --package termframe (x+1).0.0-alpha.1` |
+
+For example, right after the `0.11.1` release, a fix bumps the version to `0.11.2-alpha.1` and a new feature to `0.12.0-alpha.1`. With the version at `0.11.2-alpha.5`, a fix bumps it to `0.11.2-alpha.6` and a new feature bumps it to `0.12.0-alpha.1`. Once the version is `0.12.0-alpha.1`, further features and fixes bump it to `0.12.0-alpha.2`, `0.12.0-alpha.3` and so on, until the release.
+
+Do not use `just bump minor` or `just bump major`: they produce a release version (`0.12.0`), and a following `just bump` would then move to `0.12.1-alpha.1` instead of `0.12.0-alpha.1`.
+
+Each pull request bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
 
 ## Tests
 

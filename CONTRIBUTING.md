@@ -39,7 +39,7 @@ The commit type determines the level: `feat` is a minor change, a commit marked 
 
 ### Pre-release versions only
 
-Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow, which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Never set a release version by hand. Run the release workflow with the `patch` release type: it is the only one that drops the suffix without bumping further, while `minor` or `major` would skip the version the pre-releases lead to (`0.12.0-alpha.3` would become `0.13.0`).
+Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow (`just release`), which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Changes that bump no version, such as dependency updates, can leave the previous release's version in place, and the workflow then releases the next patch version (`0.11.1` is released as `0.11.2`). It refuses to run when there is nothing new since the previous release. Never set a release version by hand.
 
 The current version tells which release comes next: a pre-release `x.y.z-alpha.N` leads to `x.y.z`, and right after a release, `x.y.z` leads to `x.y.(z+1)`. A pull request moves to a new target only when its change needs a higher level than that next release provides. Run `just bump` with the level of the change, and it works out the new version:
 

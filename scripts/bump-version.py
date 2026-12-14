@@ -25,7 +25,7 @@ LEVELS = ("patch", "minor", "major")
 
 
 class BumpError(Exception):
-    """A version that the rules do not allow to bump to a pre-release."""
+    """A version that cannot be read, or that the rules do not allow to bump to a pre-release."""
 
 
 def is_alpha(prerelease: str) -> bool:
@@ -61,8 +61,11 @@ def current_version() -> Version:
         stdout=subprocess.PIPE,
         encoding="utf-8",
     ).stdout
-    version = next(package["version"] for package in json.loads(output)["packages"] if package["name"] == PACKAGE)
-    return Version.parse(version)
+    versions = [package["version"] for package in json.loads(output)["packages"] if package["name"] == PACKAGE]
+    if not versions:
+        msg = f"package {PACKAGE} not found in cargo metadata"
+        raise BumpError(msg)
+    return Version.parse(versions[0])
 
 
 def main() -> None:

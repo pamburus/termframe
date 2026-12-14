@@ -86,13 +86,16 @@ class NextPrerelease(TestCase):
 class Main(TestCase):
     """Reading the version from Cargo and writing the bumped one back."""
 
-    def bump(self, version: str, *args: str) -> list[list[str]]:
+    def bump(self, version: str | None, *args: str) -> list[list[str]]:
         """Run the script with a fake Cargo whose package has the given version, and return the Cargo commands.
 
-        The commands are also kept in `self.commands`, for the tests where the script exits.
+        With no version, Cargo reports no termframe package. The commands are also kept in `self.commands`, for the
+        tests where the script exits.
         """
         self.commands: list[list[str]] = []
-        packages = [{"name": "other", "version": "9.9.9"}, {"name": "termframe", "version": version}]
+        packages = [{"name": "other", "version": "9.9.9"}]
+        if version is not None:
+            packages.append({"name": "termframe", "version": version})
 
         def run(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:  # noqa: ANN401 # stands in for subprocess.run, whose options vary
             self.commands.append(args)
@@ -138,6 +141,13 @@ class Main(TestCase):
         with self.assertRaises(SystemExit) as exit_:
             self.bump("1.0.0-rc.1", "patch")
         self.assertRegex(str(exit_.exception.code), "^error: cannot bump 1.0.0-rc.1")
+        self.assertEqual(self.commands, [["cargo", "metadata", "--no-deps", "--format-version", "1"]])
+
+    def test_missing_package(self) -> None:
+        """A workspace without the package exits with an error and writes nothing."""
+        with self.assertRaises(SystemExit) as exit_:
+            self.bump(None, "patch")
+        self.assertEqual(exit_.exception.code, "error: package termframe not found in cargo metadata")
         self.assertEqual(self.commands, [["cargo", "metadata", "--no-deps", "--format-version", "1"]])
 
     def test_unknown_level(self) -> None:

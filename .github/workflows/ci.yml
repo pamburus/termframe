@@ -42,34 +42,34 @@ jobs:
         with:
           fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && 2 || 1 }}
 
+      - name: Install uv
+        if: matrix.platform == 'linux'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      # Theme updates bump the version the way `just bump` does, at the level that the theme changes call for.
       - name: Check the theme update version against its base
         if: matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          python3 - <<'PY'
-          import re
-          import subprocess
+          # GitHub checks out the test merge commit. Its first parent is the PR base.
+          base_version=$(git show HEAD^1:Cargo.toml | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["package"]["version"])')
+          level=$(scripts/theme-changes.py level --base HEAD^1)
+          expected=$(scripts/bump-version.py --from "${base_version:?}" --dry-run "${level:?}")
+          echo "Theme update: base=${base_version} level=${level} expected=${expected}"
+          EXPECTED=${expected:?} python3 - <<'PY'
+          import os
           import tomllib
           from pathlib import Path
 
-          # GitHub checks out the test merge commit. Its first parent is the PR base.
-          base_manifest = subprocess.check_output(["git", "show", "HEAD^1:Cargo.toml"], text=True)
-          base_version = tomllib.loads(base_manifest)["package"]["version"]
-          base = re.fullmatch(r"([0-9]+\.[0-9]+)\.([0-9]+)(?:-alpha\.([0-9]+))?", base_version)
-          if not base:
-              raise SystemExit(f"Cannot calculate the next theme alpha from base version {base_version}.")
-          major_minor, patch, alpha = base.groups()
-          if alpha is None:
-              expected = f"{major_minor}.{int(patch) + 1}-alpha.1"
-          else:
-              expected = f"{major_minor}.{patch}-alpha.{int(alpha) + 1}"
-
+          expected = os.environ["EXPECTED"]
           version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
           packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
           locked_version = next(package["version"] for package in packages if package["name"] == "termframe")
 
-          print(f"Theme version: base={base_version}, expected={expected}, manifest={version}, lockfile={locked_version}")
+          print(f"Theme update: manifest={version} lockfile={locked_version}")
           if version != expected or locked_version != expected:
-              raise SystemExit("Theme updates need an alpha bump in both Cargo files. Run Update themes again from the latest main.")
+              raise SystemExit("Theme updates need a version bump in both Cargo files. Run Update themes again from the latest main.")
           PY
 
       - uses: ./.github/actions/setup-unzip
@@ -116,15 +116,11 @@ jobs:
         run: cargo run --locked
 
       # In a required job, so that a failing script test blocks merging
-      - name: Install uv
-        if: matrix.platform == 'linux'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-
       - name: Test the repository scripts
         if: matrix.platform == 'linux'
-        run: scripts/test-bump-version.py
+        run: |
+          scripts/test-bump-version.py
+          scripts/test-theme-changes.py
 
       - name: Install Cargo Binstall
         uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0

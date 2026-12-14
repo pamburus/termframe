@@ -66,16 +66,21 @@ def current_version() -> Version:
 
 
 def main() -> None:
-    """Bump the version in Cargo.toml and Cargo.lock."""
+    """Bump the version in Cargo.toml and Cargo.lock, or print the bumped version."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("level", choices=LEVELS, help="level of the change")
+    parser.add_argument("--from", dest="current", type=Version.parse, help="bump this version instead of the package's")
+    parser.add_argument("--dry-run", action="store_true", help="print the new version instead of setting it")
     args = parser.parse_args()
 
     try:
-        version = next_prerelease(current_version(), args.level)
+        version = next_prerelease(args.current or current_version(), args.level)
     except BumpError as error:
         sys.exit(f"error: {error}")
-    subprocess.run(["cargo", "set-version", "--package", PACKAGE, str(version)], check=True)
+    if args.dry_run:
+        print(version)
+    else:
+        subprocess.run(["cargo", "set-version", "--package", PACKAGE, str(version)], check=True)
 
 
 if __name__ == "__main__":

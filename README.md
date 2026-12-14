@@ -12,7 +12,7 @@ This tool is a non-interactive terminal emulator that executes a single command,
   * Full range of colors: basic 16 palette, 256 xterm palette, and 24-bit truecolor.
 * Optional font embedding for enhanced customization.
 * Dark and light mode compatibility.
-* Extensive theme collection from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes).
+* Extensive theme collection from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes), see [bundled themes](#bundled-themes).
 * Support for custom themes, refer to [custom themes](#custom-themes).
 * Flexible configuration system, see [configuration files](#configuration-files).
 * Customizable [window styles](assets/window-styles/macos.toml), see [custom window styles](#custom-window-styles).
@@ -181,6 +181,10 @@ The `initial` value in dimension configuration:
 * Gets clamped to `min`/`max` constraints if they are also specified
 * Enables consistent sizing across different commands and environments
   if the commands scale their output based on terminal size
+
+### Bundled Themes
+
+Run `termframe --list-themes` to see the bundled themes. They come from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) and are kept in sync with it, so any release can add, change, rename or remove a bundled theme. Only the default theme, `one-double`, is guaranteed to stay available. To keep using a theme that may go away, copy its file from [`assets/themes`](assets/themes) into your themes folder as a [custom theme](#custom-themes).
 
 ### Custom Themes
 

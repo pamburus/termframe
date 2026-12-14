@@ -16,6 +16,11 @@
   "schedule": [
     "* */6 * * *"
   ],
+  "pep723": {
+    "managerFilePatterns": [
+      "/^scripts/[^/]+\\.py$/"
+    ]
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -58,6 +63,15 @@
       ],
       "addLabels": [
         "rust"
+      ]
+    },
+    {
+      "description": "Label dependency updates of the uv scripts",
+      "matchManagers": [
+        "pep723"
+      ],
+      "addLabels": [
+        "python"
       ]
     },
     {

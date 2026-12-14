@@ -19,6 +19,7 @@ while :; do
             echo "  clippy"
             echo "  outdated"
             echo "  schema"
+            echo "  uv"
             exit 1
             ;;
         --)
@@ -245,6 +246,18 @@ setup_jq() {
     fi
 }
 
+setup_uv() {
+    if [ ! -x "$(command -v uv)" ]; then
+        if [ -x "$(command -v brew)" ]; then
+            brew install uv
+        else
+            echo "Please install uv"
+            echo "See https://docs.astral.sh/uv/getting-started/installation/"
+            exit 1
+        fi
+    fi
+}
+
 setup_rsync() {
     if [ ! -x "$(command -v rsync)" ]; then
         if [ -x "$(command -v brew)" ]; then
@@ -312,6 +325,9 @@ while [ $# -gt 0 ]; do
             ;;
         rsync)
             setup_rsync
+            ;;
+        uv)
+            setup_uv
             ;;
         *)
             echo "Unknown setup $1"

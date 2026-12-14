@@ -115,6 +115,17 @@ jobs:
       - name: Run executable
         run: cargo run --locked
 
+      # In a required job, so that a failing script test blocks merging
+      - name: Install uv
+        if: matrix.platform == 'linux'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Test the repository scripts
+        if: matrix.platform == 'linux'
+        run: scripts/test-bump-version.py
+
       - name: Install Cargo Binstall
         uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
         with:

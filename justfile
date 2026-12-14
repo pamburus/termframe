@@ -48,9 +48,9 @@ install: && install-man-pages (setup "cargo")
 release type="patch": (setup "cargo-edit")
     gh workflow run -R pamburus/termframe release.yml --ref $(git branch --show-current) --field release-type={{ type }}
 
-[doc('Bump version')]
-bump type="alpha": (setup "cargo-edit")
-    cargo set-version --package termframe --bump {{ type }}
+[doc('Bump the version to the next pre-release for a change of the given level: patch, minor or major')]
+bump level="patch": (setup "cargo-edit" "uv")
+    scripts/bump-version.py {{ level }}
 
 [doc('Show current version')]
 version: (setup "cargo" "jq")
@@ -72,11 +72,15 @@ previous-tag:
     @{{ previous-tag }}
 
 [doc('Run all CI checks locally')]
-ci: check-schema test lint coverage
+ci: check-schema test test-scripts lint coverage
 
 [doc('Run tests for all packages in the workspace')]
 test *ARGS: (setup "cargo")
     cargo test --all-targets --all-features --workspace {{ ARGS }}
+
+[doc('Test the repository scripts')]
+test-scripts: (setup "uv")
+    scripts/test-bump-version.py
 
 [doc('Run the Rust linter (clippy)')]
 lint *ARGS: (clippy ARGS)

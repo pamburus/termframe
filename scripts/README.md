@@ -1,6 +1,10 @@
-# Coverage Analysis Scripts
+# Scripts
 
-This directory contains tools for analyzing test coverage in the HL project.
+This directory contains development tools for the termframe project.
+
+## bump-version.py
+
+The [uv](https://docs.astral.sh/uv/) script behind `just bump`; see [Versioning](../CONTRIBUTING.md#versioning) for its rules and `--help` for its usage. Its tests are in [`test-bump-version.py`](test-bump-version.py), run by `just test-scripts`.
 
 ## coverage-diff-analysis.py
 

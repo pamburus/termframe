@@ -302,7 +302,6 @@ jobs:
       - name: Prepare release
         uses: ./.github/actions/prepare-release
         with:
-          release-type: patch
           github-token: ${{ github.token }}
 
       - name: Test release note generation

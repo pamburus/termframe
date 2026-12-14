@@ -45,8 +45,8 @@ install: && install-man-pages (setup "cargo")
     cargo install --locked --path .
 
 [doc('Build and publish new release')]
-release type="patch": (setup "cargo-edit")
-    gh workflow run -R pamburus/termframe release.yml --ref $(git branch --show-current) --field release-type={{ type }}
+release: (setup "gh")
+    gh workflow run -R pamburus/termframe release.yml --ref $(git branch --show-current)
 
 [doc('Bump the version to the next pre-release for a change of the given level: patch, minor or major')]
 bump level="patch": (setup "cargo-edit" "uv")

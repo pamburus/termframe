@@ -2,9 +2,6 @@ name: Prepare release
 description: Bumps the version and generates release notes in the working tree, without publishing anything
 
 inputs:
-  release-type:
-    description: "Release type"
-    required: true
   github-token:
     description: "Token for reading releases, commit authors, and contributors"
     required: true
@@ -46,9 +43,10 @@ runs:
       shell: bash -euxo pipefail {0}
       env:
         PACKAGE: ${{ github.event.repository.name }}
-        RELEASE_TYPE: ${{ inputs.release-type }}
+      # A patch bump drops a pre-release suffix, or moves a release version to the next patch; see Versioning in
+      # CONTRIBUTING.md.
       run: |
-        cargo set-version --package "${PACKAGE:?}" --bump "${RELEASE_TYPE:?}"
+        cargo set-version --package "${PACKAGE:?}" --bump patch
         VERSION=$(cargo metadata --no-deps --format-version 1 | jq -r --arg package "${PACKAGE:?}" '.packages[] | select(.name == $package) | .version')
         echo "version=${VERSION:?}" >> $GITHUB_OUTPUT
 

@@ -16,15 +16,6 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      release-type:
-        description: "Release type"
-        required: true
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
 
 permissions:
   contents: write
@@ -117,12 +108,22 @@ jobs:
             fi
           fi
 
+      # Merge commits don't count: the workflow makes them itself when it merges a release into a target branch that
+      # has moved on, and the commits they bring in are counted on their own.
+      - name: Check for changes since the previous release
+        if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
+        run: |
+          previous=$(git tag -l "v*.*.*" --merged HEAD --sort=-version:refname | head -1)
+          if [[ -n "${previous}" && "$(git rev-list --no-merges --count "${previous}..HEAD")" == 0 ]]; then
+            echo "::error::Nothing to release: ${GITHUB_REF_NAME:?} has no changes since ${previous}"
+            exit 1
+          fi
+
       - name: Prepare release
         if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
         id: prepare
         uses: ./.github/actions/prepare-release
         with:
-          release-type: ${{ github.event.inputs.release-type }}
           github-token: ${{ github.token }}
 
       # Remove old untagged drafts. Tagged drafts and other runs' branches can

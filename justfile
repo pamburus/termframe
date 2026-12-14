@@ -5,8 +5,8 @@ set lazy
 fonts := "JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace"
 tmp-themes-dir := ".tmp/themes"
 
-# Previous version tag
-previous-tag := shell("git tag -l \"v*.*.*\" --merged HEAD --sort=-version:refname | head -1")
+# Repository that release lookups query
+export GITHUB_REPO := "pamburus/termframe"
 
 # NixOS helpers
 
@@ -60,16 +60,18 @@ version: (setup "cargo" "jq")
 [script]
 changes since="auto": (setup "git-cliff" "bat" "gh" "jq" "cargo")
     set -euo pipefail
-    since={{ if since == 'auto' { previous-tag } else { since } }}
+    since={{ quote(since) }}
+    if [ "$since" = auto ]; then
+        since=$(build/ci/previous-release.sh)
+    fi
     version=$(cargo metadata --format-version 1 | jq -r '.packages[] | select(.name == "termframe") | .version')
-    GITHUB_REPO=pamburus/termframe \
     GITHUB_TOKEN=$(gh auth token) \
         git-cliff --tag "v${version:?}" "${since:?}..HEAD" \
         | bat -l md --paging=never
 
 [doc('Show previous release tag')]
-previous-tag:
-    @{{ previous-tag }}
+previous-tag: (setup "gh" "jq")
+    @build/ci/previous-release.sh
 
 [doc('Run all CI checks locally')]
 ci: check-schema test test-scripts lint coverage
@@ -79,9 +81,10 @@ test *ARGS: (setup "cargo")
     cargo test --all-targets --all-features --workspace {{ ARGS }}
 
 [doc('Test the repository scripts')]
-test-scripts: (setup "uv")
+test-scripts: (setup "uv" "jq")
     scripts/test-bump-version.py
     scripts/test-theme-changes.py
+    build/ci/test-previous-release.sh
 
 [doc('Run the Rust linter (clippy)')]
 lint *ARGS: (clippy ARGS)

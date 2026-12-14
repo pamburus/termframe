@@ -112,8 +112,11 @@ jobs:
       # has moved on, and the commits they bring in are counted on their own.
       - name: Check for changes since the previous release
         if: steps.release-status.outputs.completed != 'true' && steps.check-tag.outputs.resume != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO: ${{ github.repository }}
         run: |
-          previous=$(git tag -l "v*.*.*" --merged HEAD --sort=-version:refname | head -1)
+          previous=$(build/ci/previous-release.sh)
           if [[ -n "${previous}" && "$(git rev-list --no-merges --count "${previous}..HEAD")" == 0 ]]; then
             echo "::error::Nothing to release: ${GITHUB_REF_NAME:?} has no changes since ${previous}"
             exit 1

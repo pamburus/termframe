@@ -3,19 +3,7 @@
 set -euo pipefail
 
 release_tag="v${VERSION:?}"
-merged_tags=$(git tag -l "v*.*.*" --merged HEAD)
-if ! previous_tag=$(
-    gh api --paginate "repos/${GITHUB_REPO:?}/releases?per_page=100" |
-        jq -rse --arg merged "$merged_tags" '
-            if length == 0 then error("Missing release list") else . end
-            | ($merged | split("\n")) as $tags
-            | [.[][] | select(.draft == false and .published_at != null and (.tag_name | IN($tags[])))]
-            | max_by(.published_at) | .tag_name // ""
-        '
-); then
-    echo "Failed to look up published GitHub releases" >&2
-    exit 1
-fi
+previous_tag=$("$(dirname "$0")/previous-release.sh")
 
 set --
 tag_pattern='^$'

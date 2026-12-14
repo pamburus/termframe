@@ -86,7 +86,7 @@ class NextPrerelease(TestCase):
 class Main(TestCase):
     """Reading the version from Cargo and writing the bumped one back."""
 
-    def bump(self, version: str, level: str) -> list[list[str]]:
+    def bump(self, version: str, *args: str) -> list[list[str]]:
         """Run the script with a fake Cargo whose package has the given version, and return the Cargo commands.
 
         The commands are also kept in `self.commands`, for the tests where the script exits.
@@ -98,7 +98,7 @@ class Main(TestCase):
             self.commands.append(args)
             return subprocess.CompletedProcess(args, 0, stdout=json.dumps({"packages": packages}))
 
-        with patch("subprocess.run", run), patch("sys.argv", ["bump-version.py", level]):
+        with patch("subprocess.run", run), patch("sys.argv", ["bump-version.py", *args]):
             bump()
         return self.commands
 
@@ -111,6 +111,27 @@ class Main(TestCase):
                 ["cargo", "set-version", "--package", "termframe", "0.12.0-alpha.1"],
             ],
         )
+
+    def test_from_version(self) -> None:
+        """A version given with `--from` is bumped instead of the one Cargo reports."""
+        self.assertEqual(
+            self.bump("0.11.2-alpha.5", "minor", "--from", "0.12.0-alpha.3"),
+            [["cargo", "set-version", "--package", "termframe", "0.12.0-alpha.4"]],
+        )
+
+    def test_dry_run(self) -> None:
+        """With `--dry-run`, the bumped version is printed and nothing is written."""
+        with patch("builtins.print") as print_:
+            commands = self.bump("0.11.2-alpha.5", "minor", "--dry-run")
+        self.assertEqual(commands, [["cargo", "metadata", "--no-deps", "--format-version", "1"]])
+        print_.assert_called_once_with(Version.parse("0.12.0-alpha.1"))
+
+    def test_invalid_from_version(self) -> None:
+        """A `--from` value that is not a version is a usage error, before Cargo runs."""
+        with patch("sys.stderr"), self.assertRaises(SystemExit) as exit_:
+            self.bump("0.11.2-alpha.5", "patch", "--from", "next")
+        self.assertEqual(exit_.exception.code, 2)
+        self.assertEqual(self.commands, [])
 
     def test_refused_version(self) -> None:
         """A version the rules refuse exits with an error and writes nothing."""

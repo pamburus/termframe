@@ -63,15 +63,22 @@ jobs:
             echo "updated=true" >> $GITHUB_OUTPUT
           fi
 
+      - name: Install uv
+        if: steps.update-themes.outputs.updated == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
       - name: Install cargo-edit
         if: steps.update-themes.outputs.updated == 'true'
         run: cargo install --locked "cargo-edit@${CARGO_EDIT_VERSION:?}"
 
+      # Deleted themes lead to a new minor version; themes have no stronger guarantees, see CONTRIBUTING.md.
       - name: Update version in Cargo.toml
         if: steps.update-themes.outputs.updated == 'true'
         id: update-version
         run: |
-          cargo set-version --package ${{ github.event.repository.name }} --bump alpha
+          just bump "$(scripts/theme-changes.py level --base HEAD)"
 
       - name: Create pull request for themes update
         if: steps.update-themes.outputs.updated == 'true'
@@ -82,7 +89,8 @@ jobs:
           commit-message: "feat(themes): update all themes"
           branch: update-themes
           title: "chore(themes): update all themes"
-          body: "This pull request updates all themes to the latest versions."
+          # Replaced with the list of changed themes once the commit exists to link to.
+          body: "Updates the bundled themes to the latest versions."
           author: "missionis[bot] <234988995+missionis[bot]@users.noreply.github.com>"
           committer: "missionis[bot] <234988995+missionis[bot]@users.noreply.github.com>"
           labels: |
@@ -97,3 +105,14 @@ jobs:
           gh pr merge --auto -ds ${{ steps.create-pr.outputs.pull-request-number }}
         env:
           GH_TOKEN: ${{ steps.generate-automerge-token.outputs.token }}
+
+      - name: List the changed themes in the pull request
+        if: steps.create-pr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          HEAD_SHA: ${{ steps.create-pr.outputs.pull-request-head-sha }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: |
+          git fetch --no-tags origin "${HEAD_SHA:?}"
+          scripts/theme-changes.py summary --base "${HEAD_SHA:?}^" --head "${HEAD_SHA:?}" --repo "${GITHUB_REPOSITORY:?}" >"${RUNNER_TEMP:?}/pr-body.md"
+          gh pr edit "${PR_NUMBER:?}" --body-file "${RUNNER_TEMP:?}/pr-body.md"

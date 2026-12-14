@@ -37,6 +37,12 @@ While the major version is `0`, a breaking change bumps the minor version instea
 
 The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change.
 
+### Bundled themes
+
+Bundled themes are an exception to these guarantees. They are taken from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) and kept in sync with it automatically, and themes are added, changed, renamed and removed there too often to treat each change as breaking. Any release can add, change, rename or remove a bundled theme; only the default theme, `one-double`, which this project maintains itself, is guaranteed to stay available.
+
+The weekly theme update bumps the version with `just bump minor` when it removes a theme, so that removals arrive only in a new minor version, and with `just bump` otherwise.
+
 ### Pre-release versions only
 
 Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow (`just release`), which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Changes that bump no version, such as dependency updates, can leave the previous release's version in place, and the workflow then releases the next patch version (`0.11.1` is released as `0.11.2`). It refuses to run when there is nothing new since the previous release. Never set a release version by hand.

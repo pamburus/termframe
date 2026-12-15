@@ -9,7 +9,7 @@
 # starts again. Re-run failed jobs can restart finalization alone, so that job
 # checks for a tag created since preparation. A conflicting tag stops the run.
 # Before publication, check that the tag merges into the current target branch.
-# If a later branch update causes a conflict, merge the tag manually and rerun.
+# If merging it afterwards fails, the run opens a pull request for the tag.
 # After distribution succeeds, either retry mode needs only branch cleanup.
 # Once cleanup succeeds, a full rerun has nothing left to do.
 name: Release
@@ -434,26 +434,72 @@ jobs:
             git push --force-with-lease="refs/tags/latest:${latest_sha:?}" origin "${release_sha:?}:refs/tags/latest"
           fi
 
+      # Fast-forward the target branch when it hasn't moved on, merge otherwise, and retry if it moves before the
+      # push. If the merge conflicts or the push keeps failing, open a pull request for the tag instead. The target
+      # branch requires pull requests to be up to date, so it merges only after someone updates it or resolves
+      # its conflicts.
       - name: Merge the published release into the target branch
         if: steps.release-status.outputs.completed != 'true'
+        id: merge-back
         env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
           RELEASE_TAG: v${{ needs.prepare-release.outputs.version }}
           TARGET_BRANCH: ${{ github.ref_name }}
         run: |
-          git fetch origin "refs/heads/${TARGET_BRANCH:?}:refs/remotes/origin/${TARGET_BRANCH:?}"
           target="refs/remotes/origin/${TARGET_BRANCH:?}"
           release="refs/tags/${RELEASE_TAG:?}"
-          if git merge-base --is-ancestor "${release}" "${target}"; then
-            echo "Target branch already contains ${RELEASE_TAG}"
-          else
+          for attempt in 1 2 3; do
+            git fetch origin "refs/heads/${TARGET_BRANCH}:${target}"
+            if git merge-base --is-ancestor "${release}" "${target}"; then
+              echo "Target branch already contains ${RELEASE_TAG}"
+              exit 0
+            fi
             git checkout -B "${TARGET_BRANCH}" "${target}"
             if ! git -c user.name='missionis[bot]' \
               -c user.email='234988995+missionis[bot]@users.noreply.github.com' merge --no-edit "${release}"; then
-              echo "::error::${RELEASE_TAG} is public. Manually merge the tag into ${TARGET_BRANCH}, resolve version conflicts against the target's intended version, push, and rerun to finish distribution"
-              exit 1
+              break
             fi
-            git push origin "refs/heads/${TARGET_BRANCH}"
+            if git push origin "refs/heads/${TARGET_BRANCH}"; then
+              exit 0
+            fi
+            echo "Attempt ${attempt} to push ${TARGET_BRANCH} with ${RELEASE_TAG} was rejected"
+          done
+          branch="release-merge/${RELEASE_TAG}"
+          pull_request=$(gh pr list --head "${branch}" --base "${TARGET_BRANCH}" --state open --json url,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | .url')
+          if [[ -z "${pull_request}" ]]; then
+            # A branch left from an earlier pull request may hold conflict fixes, so reuse it as it is.
+            if ! git ls-remote --exit-code --heads origin "refs/heads/${branch}" > /dev/null; then
+              git push origin "${release}^{commit}:refs/heads/${branch}"
+            fi
+            pull_request=$(gh pr create --head "${branch}" --base "${TARGET_BRANCH}" \
+              --title "chore(release): merge ${RELEASE_TAG} into ${TARGET_BRANCH}" \
+              --body "${RELEASE_TAG} is published, but the [release run](${GITHUB_SERVER_URL:?}/${GITHUB_REPOSITORY:?}/actions/runs/${GITHUB_RUN_ID:?}) could not merge it into ${TARGET_BRANCH}. Update this branch with ${TARGET_BRANCH}, resolving any conflicts against the target's intended version. With auto-merge enabled, it then merges with a merge commit once its checks pass; otherwise merge it with a merge commit. Don't squash or rebase it, so ${TARGET_BRANCH} contains the tag.")
           fi
+          echo "pull-request=${pull_request:?}" >> "${GITHUB_OUTPUT:?}"
+          echo "::warning::Could not merge ${RELEASE_TAG} into ${TARGET_BRANCH}; update ${pull_request} with ${TARGET_BRANCH} so it can merge"
+
+      # Auto-merge is a convenience: GitHub may refuse it, for example while the pull request conflicts, and that
+      # must not keep the release from being distributed.
+      - name: Generate Auto-Merge GitHub App Token
+        if: steps.merge-back.outputs.pull-request
+        id: generate-automerge-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMERGE_APP_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      # A merge commit keeps the release tag reachable from the target branch.
+      - name: Enable auto-merge for the release merge pull request
+        if: steps.merge-back.outputs.pull-request
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.generate-automerge-token.outputs.token }}
+          PULL_REQUEST: ${{ steps.merge-back.outputs.pull-request }}
+        run: gh pr merge --auto --merge --delete-branch "${PULL_REQUEST:?}"
 
       - name: Trigger publish workflow to distribute release
         if: steps.release-status.outputs.completed != 'true'

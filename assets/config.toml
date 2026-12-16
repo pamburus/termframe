@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/pamburus/termframe/v0.11.2/schema/json/config.schema.json
+#:schema ../schema/json/config.schema.json
 
 # Dark or light mode.
 # Possible values: [auto, dark, light].
@@ -115,6 +115,10 @@ builtin-glyphs = true
 #
 # Faint/dim text opacity.
 faint-opacity = 0.5
+#
+# Opacity of the default background, from 0 (transparent) to 1 (opaque).
+# Cells with an explicit background color stay opaque.
+background-opacity = 1
 
 #
 # SVG rendering settings.

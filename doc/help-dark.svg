@@ -1,10 +1,10 @@
-<svg height="768.8" width="853.6" xmlns="http://www.w3.org/2000/svg">
+<svg height="783.2" width="853.6" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="776.8" id="shadow" width="861.6" x="-32" y="-24">
+<filter filterUnits="userSpaceOnUse" height="791.2" id="shadow" width="861.6" x="-32" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#000000c0" filter="url(#shadow)" height="704.8" rx="10" ry="10" width="789.6" x="4" y="12"/>
-<rect fill="#282c34" height="704.8" rx="10" ry="10" width="789.6"/>
+<rect fill="#000000c0" filter="url(#shadow)" height="719.2" rx="10" ry="10" width="789.6" x="4" y="12"/>
+<rect fill="#282c34" height="719.2" rx="10" ry="10" width="789.6"/>
 <clipPath id="header">
 <rect height="28" width="789.6"/>
 </clipPath>
@@ -15,10 +15,10 @@
 <circle cx="34" cy="14" fill="#ffbd2e" r="6" stroke="#ffbd2e" stroke-width="0.5"/>
 <circle cx="54" cy="14" fill="#28c941" r="6" stroke="#28c941" stroke-width="0.5"/>
 </g>
-<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="676.8" width="789.6" y="28">
+<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="691.2" width="789.6" y="28">
 <svg fill="#dcdfe4" x="9.6" y="7.2">
 <g>
-<svg height="662.4" viewBox="0 0 64.2 55.2" width="770.4">
+<svg height="676.8" viewBox="0 0 64.2 56.4" width="770.4">
 <g stroke-width="0.025"/>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="0">
@@ -94,67 +94,70 @@
 <text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--theme</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;THEME&gt;</tspan><tspan>                </tspan><tspan fill="#dcdfe4">Color </tspan><tspan fill="#dcdfe4">theme </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">one-double</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="388.8">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>           </tspan><tspan fill="#dcdfe4">Enable </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">true</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--background-opacity</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;0..1&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Default </tspan><tspan fill="#dcdfe4">background </tspan><tspan fill="#dcdfe4">opacity </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">1</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="403.2">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-shadow</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Enable </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">shadow </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">true</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>           </tspan><tspan fill="#dcdfe4">Enable </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">true</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="417.6">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-margin</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;PIXELS&gt;</tspan><tspan>       </tspan><tspan fill="#dcdfe4">Override </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">margin </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-shadow</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Enable </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">shadow </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">true</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="432">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-style</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;NAME&gt;</tspan><tspan>          </tspan><tspan fill="#dcdfe4">Window </tspan><tspan fill="#dcdfe4">style </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-margin</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;PIXELS&gt;</tspan><tspan>       </tspan><tspan fill="#dcdfe4">Override </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">margin </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="446.4">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--title</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;TITLE&gt;</tspan><tspan>                </tspan><tspan fill="#dcdfe4">Window </tspan><tspan fill="#dcdfe4">title </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--window-style</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;NAME&gt;</tspan><tspan>          </tspan><tspan fill="#dcdfe4">Window </tspan><tspan fill="#dcdfe4">style </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="460.8">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--show-command</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>     </tspan><tspan fill="#dcdfe4">Show </tspan><tspan fill="#dcdfe4">command </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">false</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--title</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;TITLE&gt;</tspan><tspan>                </tspan><tspan fill="#dcdfe4">Window </tspan><tspan fill="#dcdfe4">title </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="475.2">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--command-prompt</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;PROMPT&gt;</tspan><tspan>      </tspan><tspan fill="#dcdfe4">Command </tspan><tspan fill="#dcdfe4">prompt </tspan><tspan fill="#dcdfe4">to </tspan><tspan fill="#dcdfe4">show </tspan><tspan fill="#dcdfe4">before </tspan><tspan fill="#dcdfe4">the </tspan><tspan fill="#dcdfe4">executed </tspan><tspan fill="#dcdfe4">command </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">"❯ </tspan><tspan fill="#56b6c2">"</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--show-command</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>     </tspan><tspan fill="#dcdfe4">Show </tspan><tspan fill="#dcdfe4">command </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">false</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="489.6">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--syntax-theme</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;THEME&gt;</tspan><tspan>         </tspan><tspan fill="#dcdfe4">Syntax </tspan><tspan fill="#dcdfe4">theme </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">dark:rosepine-moon,light:rosepine-dawn</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--command-prompt</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;PROMPT&gt;</tspan><tspan>      </tspan><tspan fill="#dcdfe4">Command </tspan><tspan fill="#dcdfe4">prompt </tspan><tspan fill="#dcdfe4">to </tspan><tspan fill="#dcdfe4">show </tspan><tspan fill="#dcdfe4">before </tspan><tspan fill="#dcdfe4">the </tspan><tspan fill="#dcdfe4">executed </tspan><tspan fill="#dcdfe4">command </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">"❯ </tspan><tspan fill="#56b6c2">"</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="504">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--var-palette</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>      </tspan><tspan fill="#dcdfe4">Build </tspan><tspan fill="#dcdfe4">CSS </tspan><tspan fill="#dcdfe4">palette </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">false</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--syntax-theme</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;THEME&gt;</tspan><tspan>         </tspan><tspan fill="#dcdfe4">Syntax </tspan><tspan fill="#dcdfe4">theme </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">dark:rosepine-moon,light:rosepine-dawn</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="518.4">
-<text xml:space="preserve" y="0.96em"><tspan>  </tspan><tspan fill="#56b6c2" font-weight="bold">-o</tspan><tspan fill="#dcdfe4">, </tspan><tspan fill="#56b6c2" font-weight="bold">--output</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;FILE&gt;</tspan><tspan>                </tspan><tspan fill="#dcdfe4">Output </tspan><tspan fill="#dcdfe4">file </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--var-palette</tspan><tspan> </tspan><tspan fill="#56b6c2">[&lt;ENABLED&gt;]</tspan><tspan>      </tspan><tspan fill="#dcdfe4">Build </tspan><tspan fill="#dcdfe4">CSS </tspan><tspan fill="#dcdfe4">palette </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">false</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="532.8">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--timeout</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SECONDS&gt;</tspan><tspan>            </tspan><tspan fill="#dcdfe4">Command </tspan><tspan fill="#dcdfe4">timeout </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">5</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>  </tspan><tspan fill="#56b6c2" font-weight="bold">-o</tspan><tspan fill="#dcdfe4">, </tspan><tspan fill="#56b6c2" font-weight="bold">--output</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;FILE&gt;</tspan><tspan>                </tspan><tspan fill="#dcdfe4">Output </tspan><tspan fill="#dcdfe4">file </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="547.2">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-themes</tspan><tspan fill="#56b6c2">[=&lt;TAGS&gt;]</tspan><tspan>         </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">themes </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">dark</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">light</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--timeout</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SECONDS&gt;</tspan><tspan>            </tspan><tspan fill="#dcdfe4">Command </tspan><tspan fill="#dcdfe4">timeout </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">5</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="561.6">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-syntax-themes</tspan><tspan fill="#56b6c2">[=&lt;TAGS&gt;]</tspan><tspan>  </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">syntax </tspan><tspan fill="#dcdfe4">highlighting </tspan><tspan fill="#dcdfe4">themes </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">dark</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">light</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-themes</tspan><tspan fill="#56b6c2">[=&lt;TAGS&gt;]</tspan><tspan>         </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">themes </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">dark</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">light</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="576">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-window-styles</tspan><tspan>           </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">styles </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-syntax-themes</tspan><tspan fill="#56b6c2">[=&lt;TAGS&gt;]</tspan><tspan>  </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">syntax </tspan><tspan fill="#dcdfe4">highlighting </tspan><tspan fill="#dcdfe4">themes </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">dark</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">light</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="590.4">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-fonts</tspan><tspan>                   </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">fonts </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-window-styles</tspan><tspan>           </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">window </tspan><tspan fill="#dcdfe4">styles </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="604.8">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--help</tspan><tspan fill="#56b6c2">[=&lt;VERBOSITY&gt;]</tspan><tspan>           </tspan><tspan fill="#dcdfe4">Print </tspan><tspan fill="#dcdfe4">help </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">short</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">long</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--list-fonts</tspan><tspan>                   </tspan><tspan fill="#dcdfe4">List </tspan><tspan fill="#dcdfe4">fonts </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="619.2">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--shell-completions</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SHELL&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Completions </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">bash</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">elvish</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">fish</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">powershell</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">zsh</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--help</tspan><tspan fill="#56b6c2">[=&lt;VERBOSITY&gt;]</tspan><tspan>           </tspan><tspan fill="#dcdfe4">Print </tspan><tspan fill="#dcdfe4">help </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">short</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">long</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="633.6">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--man-page</tspan><tspan>                     </tspan><tspan fill="#dcdfe4">Print </tspan><tspan fill="#dcdfe4">man </tspan><tspan fill="#dcdfe4">page </tspan><tspan fill="#dcdfe4">and </tspan><tspan fill="#dcdfe4">exit </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--shell-completions</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SHELL&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Completions </tspan><tspan fill="#56b6c2" opacity="0.5">[possible </tspan><tspan fill="#56b6c2" opacity="0.5">values: </tspan><tspan fill="#56b6c2">bash</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">elvish</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">fish</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">powershell</tspan><tspan fill="#56b6c2" opacity="0.5">, </tspan><tspan fill="#56b6c2">zsh</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="648">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--man-page</tspan><tspan>                     </tspan><tspan fill="#dcdfe4">Print </tspan><tspan fill="#dcdfe4">man </tspan><tspan fill="#dcdfe4">page </tspan><tspan fill="#dcdfe4">and </tspan><tspan fill="#dcdfe4">exit </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="662.4">
 <text xml:space="preserve" y="0.96em"><tspan>  </tspan><tspan fill="#56b6c2" font-weight="bold">-V</tspan><tspan fill="#dcdfe4">, </tspan><tspan fill="#56b6c2" font-weight="bold">--version</tspan><tspan>                      </tspan><tspan fill="#dcdfe4">Print </tspan><tspan fill="#dcdfe4">version </tspan></text>
 </svg>
 </g>
 </svg>
 </svg>
-<rect fill="none" height="704.8" rx="10" ry="10" stroke="#000000" stroke-width="0.5" width="789.6"/>
-<rect fill="none" height="702.8" rx="9" ry="9" stroke="#f0f0f080" stroke-width="0.5" width="787.6" x="1" y="1"/>
+<rect fill="none" height="719.2" rx="10" ry="10" stroke="#000000" stroke-width="0.5" width="789.6"/>
+<rect fill="none" height="717.2" rx="9" ry="9" stroke="#f0f0f080" stroke-width="0.5" width="787.6" x="1" y="1"/>
 </g>
 <style>
 @font-face {

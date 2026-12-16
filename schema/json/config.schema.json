@@ -222,6 +222,11 @@
         "faint-opacity": {
           "type": "number"
         },
+        "background-opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
         "svg": {
           "$ref": "#/definitions/svg"
         }

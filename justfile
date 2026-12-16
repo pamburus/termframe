@@ -72,7 +72,7 @@ previous-tag:
     @{{ previous-tag }}
 
 [doc('Run all CI checks locally')]
-ci: check-schema test test-scripts lint coverage
+ci: check-schema check-help test test-scripts lint coverage
 
 [doc('Run tests for all packages in the workspace')]
 test *ARGS: (setup "cargo")
@@ -152,12 +152,22 @@ help: (help-for "dark") (help-for "light")
 
 [private]
 help-for mode: (build "--locked")
-    target/debug/termframe \
+    # The caller's environment and configuration must not change the screenshots
+    env -i HOME="$HOME" PATH="$PATH" target/debug/termframe \
+        --config - \
         --title 'termframe --help' \
         --mode {{ mode }} \
         -o doc/help-{{ mode }}.svg \
         -W 107 -H auto \
         -- ./target/debug/termframe --config - --help
+
+[doc('Check that the help screenshots match the current command-line options')]
+check-help: help
+    @git diff --quiet -- doc/help-dark.svg doc/help-light.svg || { \
+        git diff --stat -- doc/help-dark.svg doc/help-light.svg; \
+        echo "error: the help screenshots are out of date; run 'just help' and commit doc/help-dark.svg and doc/help-light.svg" >&2; \
+        exit 1; \
+    }
 
 [doc('Generate sample screenshots')]
 sample: (sample-for "dark") (sample-for "light")

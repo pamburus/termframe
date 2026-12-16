@@ -20,8 +20,8 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 
 1. **Issue first.** Each problem or feature gets its own GitHub issue before work starts. If you discover an unrelated problem along the way, file a separate issue for it rather than fixing it in the same change.
 2. **One change per pull request.** Unrelated fixes go into separate pull requests, each based on the latest `main`.
-3. **One commit per pull request.** Amend the commit and force-push (`git push --force-with-lease`) instead of adding follow-up commits. After rebasing onto a newer `main`, check that the version bump is still part of the diff.
-4. **Version bump.** Every pull request bumps the pre-release version once, as described in [Versioning](#versioning).
+3. **One commit per pull request.** Amend the commit and force-push (`git push --force-with-lease`) instead of adding follow-up commits. After rebasing onto a newer `main`, check that the version bump, if the change needs one, is still part of the diff.
+4. **Version bump.** A pull request that changes the product bumps the pre-release version once, as described in [Versioning](#versioning).
 5. **Link the issue.** The pull request body says `Closes #<issue>`; the commit message uses a `Refs: #<issue>` footer.
 
 ## Versioning
@@ -32,11 +32,21 @@ termframe follows [Semantic Versioning](https://semver.org/) strictly. A version
 | --- | --- | --- |
 | Major `x` | breaks compatibility for existing users | removing or renaming a command-line option, changing the meaning of a configuration setting or the default output in a way existing setups depend on |
 | Minor `y` | adds functionality in a backward-compatible way | a new option, configuration setting or output feature |
-| Patch `z` | changes nothing users rely on beyond fixing it | bug fixes, performance improvements, documentation, CI, build and dependency updates |
+| Patch `z` | changes nothing users rely on beyond fixing it | bug fixes, performance improvements, `--help` text changes, build and dependency updates |
 
 While the major version is `0`, a breaking change bumps the minor version instead of the major one, like a feature, and a fix still bumps the patch version. Moving to `1.0.0` is a deliberate decision made in a pull request of its own, which sets the version to `1.0.0-alpha.1` with `cargo set-version --package termframe 1.0.0-alpha.1`; no other change moves to it, so `just bump major` bumps the minor version while the major version is `0`.
 
 The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change.
+
+### Changes that bump no version
+
+A pull request bumps the version only when it changes the product, meaning what users get when they install termframe. These changes leave the version alone:
+
+* documentation that isn't built into the program, such as the README, CONTRIBUTING.md and files under `doc/`
+* repository tooling, such as the justfile, scripts, CI workflows and editor or linter configuration
+* tests and test assets
+
+Changes to anything built into the program still bump the version, including the `--help` text and the embedded default configuration. Nothing is lost in releases: the release workflow handles changes that bump no version, as described in [Pre-release versions only](#pre-release-versions-only).
 
 ### Bundled themes
 
@@ -62,7 +72,7 @@ For example, right after the `0.11.1` release, `just bump` for a fix sets the ve
 
 `just bump` only ever sets pre-release versions, and refuses a version that is neither a release nor an `alpha.N` pre-release. Its version rules are tested by `just test-scripts`, which `just ci` and the CI workflow run.
 
-Each pull request bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
+Each pull request that changes the product bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
 
 ## Help screenshots
 

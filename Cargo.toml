@@ -73,11 +73,11 @@ dark-light = "3"
 dirs = "7"
 dirs-sys = "0.5"
 enumset = "1"
-enumset-ext = { git = "https://github.com/pamburus/hl.git", rev = "c82c99b9e0da2bcfe73394975a1051490f1bc3e6", features = [
+enumset-ext = { git = "https://github.com/pamburus/hl.git", rev = "592810038ed29ad4fe954da15928d2d8a737ad19", features = [
     "clap",
     "serde"
 ] }
-enumset-serde = { git = "https://github.com/pamburus/hl.git", rev = "c82c99b9e0da2bcfe73394975a1051490f1bc3e6" }
+enumset-serde = { git = "https://github.com/pamburus/hl.git", rev = "592810038ed29ad4fe954da15928d2d8a737ad19" }
 env_logger = "0.11"
 exponential-backoff = "2"
 hex = "0.4"

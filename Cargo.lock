@@ -1132,7 +1132,7 @@ dependencies = [
 [[package]]
 name = "enumset-ext"
 version = "0.2.1"
-source = "git+https://github.com/pamburus/hl.git?rev=c82c99b9e0da2bcfe73394975a1051490f1bc3e6#c82c99b9e0da2bcfe73394975a1051490f1bc3e6"
+source = "git+https://github.com/pamburus/hl.git?rev=592810038ed29ad4fe954da15928d2d8a737ad19#592810038ed29ad4fe954da15928d2d8a737ad19"
 dependencies = [
  "clap",
  "enumset",
@@ -1143,7 +1143,7 @@ dependencies = [
 [[package]]
 name = "enumset-serde"
 version = "0.1.0"
-source = "git+https://github.com/pamburus/hl.git?rev=c82c99b9e0da2bcfe73394975a1051490f1bc3e6#c82c99b9e0da2bcfe73394975a1051490f1bc3e6"
+source = "git+https://github.com/pamburus/hl.git?rev=592810038ed29ad4fe954da15928d2d8a737ad19#592810038ed29ad4fe954da15928d2d8a737ad19"
 dependencies = [
  "enumset",
  "serde",

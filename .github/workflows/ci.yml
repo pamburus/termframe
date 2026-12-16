@@ -115,6 +115,17 @@ jobs:
       - name: Run executable
         run: cargo run --locked
 
+      - name: Install just
+        if: matrix.platform == 'linux'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: just
+
+      # The README shows these screenshots, so a change to the command-line options must regenerate them
+      - name: Check the help screenshots
+        if: matrix.platform == 'linux'
+        run: just check-help
+
       # In a required job, so that a failing script test blocks merging
       - name: Test the repository scripts
         if: matrix.platform == 'linux'

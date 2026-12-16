@@ -32,11 +32,11 @@ termframe follows [Semantic Versioning](https://semver.org/) strictly. A version
 | --- | --- | --- |
 | Major `x` | breaks compatibility for existing users | removing or renaming a command-line option, changing the meaning of a configuration setting or the default output in a way existing setups depend on |
 | Minor `y` | adds functionality in a backward-compatible way | a new option, configuration setting or output feature |
-| Patch `z` | changes nothing users rely on beyond fixing it | bug fixes, performance improvements, `--help` text changes, build and dependency updates |
+| Patch `z` | changes nothing users rely on beyond fixing it | bug fixes, performance improvements, `--help` text changes, build changes |
 
 While the major version is `0`, a breaking change bumps the minor version instead of the major one, like a feature, and a fix still bumps the patch version. Moving to `1.0.0` is a deliberate decision made in a pull request of its own, which sets the version to `1.0.0-alpha.1` with `cargo set-version --package termframe 1.0.0-alpha.1`; no other change moves to it, so `just bump major` bumps the minor version while the major version is `0`.
 
-The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change.
+The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change. A dependency update can also need a higher level because of its update type, as described in [Dependency updates](#dependency-updates).
 
 ### Changes that bump no version
 
@@ -45,8 +45,21 @@ A pull request bumps the version only when it changes the product, meaning what 
 * documentation that isn't built into the program, such as the README, CONTRIBUTING.md and files under `doc/`
 * repository tooling, such as the justfile, scripts, CI workflows and editor or linter configuration
 * tests and test assets
+* updates of development dependencies and of dependencies that only repository tooling uses, such as GitHub Actions, runner images and script dependencies
 
-Changes to anything built into the program still bump the version, including the `--help` text and the embedded default configuration. Nothing is lost in releases: the release workflow handles changes that bump no version, as described in [Pre-release versions only](#pre-release-versions-only).
+Changes to anything built into the program still bump the version, including the `--help` text, the embedded default configuration and updates of the dependencies built into it. Nothing is lost in releases: the release workflow handles changes that bump no version, as described in [Pre-release versions only](#pre-release-versions-only).
+
+### Dependency updates
+
+An update of a crate built into the program, through `Cargo.toml` or `Cargo.lock`, changes the product and bumps the version, so that the version always shows that a new build is coming. Build dependencies count as built in when the program embeds what they produce. The update type sets the lowest level of the bump:
+
+* A patch update is at least a patch change.
+* A minor or major update is at least a minor change, so it runs `just bump minor` even when its commit type alone would make it a patch change.
+* An update that pins a dependency to a new Git revision has no update type and is at least a patch change.
+
+When the commit type calls for a higher level, such as `feat` for an update that brings users a new feature, that level applies instead. [Pre-release versions only](#pre-release-versions-only) shows the version each level leads to.
+
+Development dependencies aren't built into the program, so their updates bump nothing, like the tooling updates listed in [Changes that bump no version](#changes-that-bump-no-version).
 
 ### Bundled themes
 
@@ -56,7 +69,7 @@ The weekly theme update bumps the version with `just bump minor` when it removes
 
 ### Pre-release versions only
 
-Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow (`just release`), which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Changes that bump no version, such as dependency updates, can leave the previous release's version in place, and the workflow then releases the next patch version (`0.11.1` is released as `0.11.2`). It refuses to run when there is nothing new since the previous release. Never set a release version by hand.
+Pull requests only ever set pre-release versions (`x.y.z-alpha.N`). Release versions are set by the release workflow (`just release`), which drops the pre-release suffix, so `0.12.0-alpha.3` is released as `0.12.0`. Changes that bump no version, such as documentation or CI changes, can leave the previous release's version in place, and the workflow then releases the next patch version (`0.11.1` is released as `0.11.2`). It refuses to run when there is nothing new since the previous release. Never set a release version by hand.
 
 The current version tells which release comes next: a pre-release `x.y.z-alpha.N` leads to `x.y.z`, and right after a release, `x.y.z` leads to `x.y.(z+1)`. A pull request moves to a new target only when its change needs a higher level than that next release provides. Run `just bump` with the level of the change, and it works out the new version:
 

@@ -12,6 +12,7 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 | Run the linter | `just lint` |
 | Format code | `just fmt` |
 | Show changed lines not covered by tests | `just uncovered` |
+| Regenerate the help screenshots | `just help` |
 | Bump the version | `just bump`, `just bump minor` or `just bump major` |
 | Run all CI checks | `just ci` |
 
@@ -62,6 +63,10 @@ For example, right after the `0.11.1` release, `just bump` for a fix sets the ve
 `just bump` only ever sets pre-release versions, and refuses a version that is neither a release nor an `alpha.N` pre-release. Its version rules are tested by `just test-scripts`, which `just ci` and the CI workflow run.
 
 Each pull request bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
+
+## Help screenshots
+
+The README shows the output of `termframe --help` as screenshots in `doc/help-dark.svg` and `doc/help-light.svg`. A change that affects the help output, such as adding, removing or renaming a command-line option or changing its help text, must regenerate them with `just help` and commit the updated files in the same pull request.
 
 ## Tests
 

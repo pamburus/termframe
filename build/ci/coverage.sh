@@ -140,4 +140,5 @@ function publish() {
     > target/lcov.info
 }
 
-clean; test; merge; report; publish
+# Steps that read no input file read an empty one, as in CI, whatever the caller passes.
+clean; test </dev/null; merge; report; publish

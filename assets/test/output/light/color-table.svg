@@ -1,0 +1,169 @@
+<svg height="682.4" width="659.2" xmlns="http://www.w3.org/2000/svg">
+<g transform="translate(32,16)">
+<filter filterUnits="userSpaceOnUse" height="690.4" id="shadow" width="667.2" x="-32" y="-24">
+<feGaussianBlur stdDeviation="12"/>
+</filter>
+<rect fill="#000000c0" filter="url(#shadow)" height="618.4" rx="10" ry="10" width="595.2" x="4" y="12"/>
+<rect fill="#fafafa" height="618.4" rx="10" ry="10" width="595.2"/>
+<clipPath id="header">
+<rect height="28" width="595.2"/>
+</clipPath>
+<rect clip-path="url(#header)" fill="#eef0f1" height="56" rx="10" ry="10" width="595.2"/>
+<line stroke="#80808080" stroke-width="0.5" x1="0" x2="595.2" y1="28" y2="28"/>
+<g>
+<circle cx="14" cy="14" fill="#ff5f56" r="6" stroke="#d85a51" stroke-width="0.5"/>
+<circle cx="34" cy="14" fill="#ffbd2e" r="6" stroke="#d19d36" stroke-width="0.5"/>
+<circle cx="54" cy="14" fill="#28c941" r="6" stroke="#39ac42" stroke-width="0.5"/>
+</g>
+<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="590.4" width="595.2" y="28">
+<svg fill="#383a42" x="9.6" y="7.2">
+<g>
+<svg height="576" viewBox="0 0 48 48" width="576">
+<g stroke-width="0.025">
+<path d="M9,2.4 H13.2 V24 H9 Z" fill="#0f131e" stroke="#0f131e"/>
+<path d="M13.8,2.4 H18 V24 H13.8 Z" fill="#e45649" stroke="#e45649"/>
+<path d="M18.6,2.4 H22.8 V24 H18.6 Z" fill="#50a14f" stroke="#50a14f"/>
+<path d="M23.4,2.4 H27.6 V24 H23.4 Z" fill="#c18401" stroke="#c18401"/>
+<path d="M28.2,2.4 H32.4 V24 H28.2 Z" fill="#0184bc" stroke="#0184bc"/>
+<path d="M33,2.4 H37.2 V24 H33 Z" fill="#a626a4" stroke="#a626a4"/>
+<path d="M37.8,2.4 H42 V24 H37.8 Z" fill="#0997b3" stroke="#0997b3"/>
+<path d="M42.6,2.4 H46.8 V24 H42.6 Z" fill="#e8d9d9" stroke="#e8d9d9"/>
+<path d="M9,26.4 H13.2 V48 H9 Z" fill="#797c83" stroke="#797c83"/>
+<path d="M13.8,26.4 H18 V48 H13.8 Z" fill="#f24c2d" stroke="#f24c2d"/>
+<path d="M18.6,26.4 H22.8 V48 H18.6 Z" fill="#3db637" stroke="#3db637"/>
+<path d="M23.4,26.4 H27.6 V48 H23.4 Z" fill="#e09d00" stroke="#e09d00"/>
+<path d="M28.2,26.4 H32.4 V48 H28.2 Z" fill="#2e63d6" stroke="#2e63d6"/>
+<path d="M33,26.4 H37.2 V48 H33 Z" fill="#d21fd1" stroke="#d21fd1"/>
+<path d="M37.8,26.4 H42 V48 H37.8 Z" fill="#06b1d8" stroke="#06b1d8"/>
+<path d="M42.6,26.4 H46.8 V48 H42.6 Z" fill="#ffffff" stroke="#ffffff"/>
+</g>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="14.4">
+<text xml:space="preserve" y="0.96em"><tspan>         </tspan><tspan fill="#383a42">def </tspan><tspan>    </tspan><tspan fill="#383a42">40m </tspan><tspan>    </tspan><tspan fill="#383a42">41m </tspan><tspan>    </tspan><tspan fill="#383a42">42m </tspan><tspan>    </tspan><tspan fill="#383a42">43m </tspan><tspan>    </tspan><tspan fill="#383a42">44m </tspan><tspan>    </tspan><tspan fill="#383a42">45m </tspan><tspan>    </tspan><tspan fill="#383a42">46m </tspan><tspan>    </tspan><tspan fill="#383a42">47m </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="28.8">
+<text xml:space="preserve" y="0.96em"><tspan>     </tspan><tspan fill="#383a42">m </tspan><tspan>  </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="43.2">
+<text xml:space="preserve" y="0.96em"><tspan>    </tspan><tspan fill="#383a42">1m </tspan><tspan>  </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="57.6">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">30m </tspan><tspan>  </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="72">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;30m </tspan><tspan>  </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="86.4">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">31m </tspan><tspan>  </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="100.8">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;31m </tspan><tspan>  </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="115.2">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">32m </tspan><tspan>  </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="129.6">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;32m </tspan><tspan>  </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="144">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">33m </tspan><tspan>  </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="158.4">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;33m </tspan><tspan>  </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="172.8">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">34m </tspan><tspan>  </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="187.2">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;34m </tspan><tspan>  </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="201.6">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">35m </tspan><tspan>  </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="216">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;35m </tspan><tspan>  </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="230.4">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">36m </tspan><tspan>  </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="244.8">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;36m </tspan><tspan>  </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="259.2">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">37m </tspan><tspan>  </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="273.6">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;37m </tspan><tspan>  </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="302.4">
+<text xml:space="preserve" y="0.96em"><tspan>         </tspan><tspan fill="#383a42">def </tspan><tspan>   </tspan><tspan fill="#383a42">100m </tspan><tspan>   </tspan><tspan fill="#383a42">101m </tspan><tspan>   </tspan><tspan fill="#383a42">102m </tspan><tspan>   </tspan><tspan fill="#383a42">103m </tspan><tspan>   </tspan><tspan fill="#383a42">104m </tspan><tspan>   </tspan><tspan fill="#383a42">105m </tspan><tspan>   </tspan><tspan fill="#383a42">106m </tspan><tspan>   </tspan><tspan fill="#383a42">107m </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="316.8">
+<text xml:space="preserve" y="0.96em"><tspan>     </tspan><tspan fill="#383a42">m </tspan><tspan>  </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan><tspan>    </tspan><tspan fill="#383a42">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="331.2">
+<text xml:space="preserve" y="0.96em"><tspan>    </tspan><tspan fill="#383a42">1m </tspan><tspan>  </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#383a42" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="345.6">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">30m </tspan><tspan>  </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="360">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;30m </tspan><tspan>  </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0f131e" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="374.4">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">31m </tspan><tspan>  </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan><tspan>    </tspan><tspan fill="#e45649">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="388.8">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;31m </tspan><tspan>  </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e45649" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="403.2">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">32m </tspan><tspan>  </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="417.6">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;32m </tspan><tspan>  </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#50a14f" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="432">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">33m </tspan><tspan>  </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan><tspan>    </tspan><tspan fill="#c18401">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="446.4">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;33m </tspan><tspan>  </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#c18401" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="460.8">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">34m </tspan><tspan>  </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="475.2">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;34m </tspan><tspan>  </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0184bc" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="489.6">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">35m </tspan><tspan>  </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="504">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;35m </tspan><tspan>  </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#a626a4" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="518.4">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">36m </tspan><tspan>  </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="532.8">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;36m </tspan><tspan>  </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#0997b3" font-weight="bold">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="547.2">
+<text xml:space="preserve" y="0.96em"><tspan>   </tspan><tspan fill="#383a42">37m </tspan><tspan>  </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9">gYw </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="576" y="561.6">
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#383a42">1;37m </tspan><tspan>  </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan><tspan>    </tspan><tspan fill="#e8d9d9" font-weight="bold">gYw </tspan></text>
+</svg>
+</g>
+</svg>
+</svg>
+<rect fill="none" height="618.4" rx="10" ry="10" stroke="#80808080" stroke-width="0.5" width="595.2"/>
+<rect fill="none" height="616.4" rx="9" ry="9" stroke="#ffffff80" stroke-width="0.5" width="593.2" x="1" y="1"/>
+</g>
+<style>
+@font-face {
+	font-family: JetBrains Mono;
+	font-weight: 100 800;
+	font-style: normal;
+	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/JetBrainsMono/fonts/variable/JetBrainsMono%5Bwght%5D.woff2) format('woff2');
+}
+</style>
+</svg>

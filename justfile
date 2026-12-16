@@ -72,7 +72,7 @@ previous-tag:
     @{{ previous-tag }}
 
 [doc('Run all CI checks locally')]
-ci: check-schema check-help test test-scripts lint coverage
+ci: check-schema check-help check-assets test test-scripts lint coverage
 
 [doc('Run tests for all packages in the workspace')]
 test *ARGS: (setup "cargo")
@@ -166,6 +166,15 @@ check-help: help
     @git diff --quiet -- doc/help-dark.svg doc/help-light.svg || { \
         git diff --stat -- doc/help-dark.svg doc/help-light.svg; \
         echo "error: the help screenshots are out of date; run 'just help' and commit doc/help-dark.svg and doc/help-light.svg" >&2; \
+        exit 1; \
+    }
+
+[doc('Check that the build leaves the committed assets as they are')]
+check-assets: (setup "cargo")
+    cargo build --workspace
+    @git diff --quiet -- assets || { \
+        git diff --stat -- assets; \
+        echo "error: the build changed the assets; build the project and commit the changes under assets" >&2; \
         exit 1; \
     }
 

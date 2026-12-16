@@ -1,0 +1,4 @@
+# Golden test inputs and outputs are compared byte for byte, so they keep LF line endings on every platform.
+assets/test/** text eol=lf
+# Templates are compiled into the binary, so a CRLF checkout would put CR characters into the generated SVG files.
+templates/** text eol=lf

@@ -96,7 +96,8 @@ The README shows the output of `termframe --help` as screenshots in `doc/help-da
 * Unit tests live in a separate `tests.rs` file in the directory of the module they test: `src/foo.rs` declares `#[cfg(test)] mod tests;`, and the tests go into `src/foo/tests.rs`. Do not write inline `mod tests { ... }` blocks.
 * Files named `tests.rs` are excluded from coverage, so test code never affects coverage numbers.
 * `src/main.rs` has no module directory of its own. Put logic that needs testing into a library module and test it there.
-* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result with `assets/test/output/*.svg`. They run as part of `just coverage`.
+* Integration tests that run the `termframe` binary live in `tests/integration/`, with a module per area. Run it through the helper in `tests/integration/support/`, which uses the bundled configuration and isolates it from the `TERMFRAME_*` environment variables. Like `tests.rs` files, they are excluded from coverage.
+* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result in dark and light mode with `assets/test/output/dark/*.svg` and `assets/test/output/light/*.svg`. They are integration tests and run under `cargo test`.
 
 ## Coverage
 

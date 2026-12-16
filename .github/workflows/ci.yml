@@ -126,6 +126,11 @@ jobs:
         if: matrix.platform == 'linux'
         run: just check-help
 
+      # The build regenerates the theme aliases and the schema directives, so they must be committed as the build writes them
+      - name: Check the generated assets
+        if: matrix.platform == 'linux'
+        run: just check-assets
+
       # In a required job, so that a failing script test blocks merging
       - name: Test the repository scripts
         if: matrix.platform == 'linux'

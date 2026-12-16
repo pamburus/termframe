@@ -3497,7 +3497,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.11.3-alpha.2"
+version = "0.11.3-alpha.3"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3539,6 +3539,7 @@ dependencies = [
  "strsim",
  "strum",
  "svg",
+ "tempfile",
  "term_size",
  "termwiz",
  "thiserror 2.0.21",

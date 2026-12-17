@@ -1,0 +1,35 @@
+name: app-token
+
+# The release and the scheduled update workflows create GitHub App tokens, and they never run on pull requests.
+# This checks the token action on the pull requests that can change it, so that a broken update fails here first.
+# It is not a required check, because other pull requests do not run it. Renovate merges updates of the token
+# action itself only once every check has passed (see renovate.json).
+on:
+  pull_request:
+    branches: [main, release/**]
+    paths: [.github/workflows/**]
+
+permissions: {}
+
+jobs:
+  # Pull requests run unreviewed action updates, so this uses the key of a read-only app,
+  # in a job of its own that runs no other action that could read the key.
+  # Forks receive no secrets and skip this check.
+  check:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.DRY_RUN_APP_ID }}
+          private-key: ${{ secrets.DRY_RUN_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - name: Check token
+        run: gh api "repos/${GITHUB_REPOSITORY:?}" --jq .full_name
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}

@@ -280,27 +280,6 @@ jobs:
         with:
           use_oidc: true
 
-  # Pull requests run unreviewed action updates, so this uses the key of a read-only app.
-  # Forks receive no secrets and skip this check.
-  app-token:
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-26.04
-
-    steps:
-      - name: Generate GitHub App Token
-        id: generate-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.DRY_RUN_APP_ID }}
-          private-key: ${{ secrets.DRY_RUN_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-
-      - name: Check token
-        run: gh api "repos/${GITHUB_REPOSITORY:?}" --jq .full_name
-        env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-
   # Rehearses the part of a release that publishes nothing
   release-dry-run:
     runs-on: ubuntu-26.04

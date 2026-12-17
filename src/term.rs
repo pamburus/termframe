@@ -2,15 +2,17 @@ use std::{
     collections::{HashMap, VecDeque},
     io::{self, BufRead, BufReader, BufWriter},
     mem,
+    panic::{self, AssertUnwindSafe},
     sync::{
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
         mpsc::{Sender, channel},
     },
     thread,
     time::Duration,
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use num_traits::FromPrimitive;
 use portable_pty::{ChildKiller, CommandBuilder, PtySize, native_pty_system};
 use termwiz::{
@@ -138,11 +140,18 @@ impl Terminal {
         let writer = ThreadedWriter::new(Box::new(writer));
         let writer = DetachableWriter::new(Box::new(BufWriter::new(writer)));
 
+        let exited = &AtomicBool::new(false);
         thread::scope(|s| {
             let wr = writer.clone();
-            let thread = s.spawn(move || self.feed(reader, wr));
+            let feed_killer = child.clone_killer();
+            let thread =
+                s.spawn(move || stop_on_failure(feed_killer, exited, || self.feed(reader, wr)));
 
-            with_timeout(timeout, killer, s, || child.wait())?;
+            with_timeout(timeout, killer, s, || {
+                let status = child.wait();
+                exited.store(true, Ordering::SeqCst);
+                status
+            })?;
 
             log::debug!("drop writer");
             writer.detach().flush()?;
@@ -154,7 +163,7 @@ impl Terminal {
             drop(pair);
 
             log::debug!("join processing thread");
-            thread.join().unwrap()
+            thread.join().expect("output processing panics are caught")
         })?;
 
         Ok(())
@@ -793,37 +802,80 @@ impl Terminal {
                         let which_color: Option<DynamicColorNumber> = FromPrimitive::from_u8(idx);
                         log::debug!("ChangeDynamicColors({which_color:?}): {color:?}");
                         if let Some(which_color) = which_color {
-                            let mut set_or_query = |target: &mut SrgbaTuple| match color {
+                            // Answers a query with the current color, or returns the color to set.
+                            let mut set_or_query = |current: SrgbaTuple| match color {
                                 ColorOrQuery::Query => {
                                     let response = OperatingSystemCommand::ChangeDynamicColors(
                                         which_color,
-                                        vec![ColorOrQuery::Color(*target)],
+                                        vec![ColorOrQuery::Color(current)],
                                     );
                                     log::debug!("Color Query response {response:?}");
                                     write!(writer, "{response}").ok();
                                     writer.flush().ok();
+                                    None
                                 }
                                 ColorOrQuery::Color(c) => {
                                     log::debug!("{which_color:?} set to {c}", c = c.to_string());
-                                    *target = c
+                                    Some(c)
                                 }
                             };
                             match which_color {
                                 DynamicColorNumber::TextForegroundColor => {
-                                    set_or_query(&mut st.foreground)
+                                    st.foreground =
+                                        set_or_query(st.foreground).unwrap_or(st.foreground);
                                 }
                                 DynamicColorNumber::TextBackgroundColor => {
-                                    set_or_query(&mut st.background)
+                                    st.background =
+                                        set_or_query(st.background).unwrap_or(st.background);
                                 }
-                                DynamicColorNumber::TextCursorColor => unimplemented!(),
-                                DynamicColorNumber::HighlightForegroundColor => unimplemented!(),
-                                DynamicColorNumber::HighlightBackgroundColor => unimplemented!(),
+                                DynamicColorNumber::TextCursorColor => {
+                                    st.cursor = set_or_query(st.cursor.unwrap_or(st.foreground))
+                                        .or(st.cursor);
+                                }
+                                DynamicColorNumber::HighlightForegroundColor => {
+                                    st.highlight_foreground = set_or_query(
+                                        st.highlight_foreground.unwrap_or(st.background),
+                                    )
+                                    .or(st.highlight_foreground);
+                                }
+                                DynamicColorNumber::HighlightBackgroundColor => {
+                                    st.highlight_background = set_or_query(
+                                        st.highlight_background.unwrap_or(st.foreground),
+                                    )
+                                    .or(st.highlight_background);
+                                }
                                 DynamicColorNumber::MouseForegroundColor
                                 | DynamicColorNumber::MouseBackgroundColor
                                 | DynamicColorNumber::TektronixForegroundColor
                                 | DynamicColorNumber::TektronixBackgroundColor
-                                | DynamicColorNumber::TektronixCursorColor => unimplemented!(),
+                                | DynamicColorNumber::TektronixCursorColor => {
+                                    log::debug!(
+                                        "unsupported: ChangeDynamicColors({which_color:?})"
+                                    );
+                                }
                             }
+                        }
+                    }
+                    SEQ_ZERO
+                }
+                OperatingSystemCommand::ResetDynamicColor(which_color) => {
+                    log::debug!("ResetDynamicColor({which_color:?})");
+                    match which_color {
+                        DynamicColorNumber::TextCursorColor => st.cursor = None,
+                        DynamicColorNumber::HighlightForegroundColor => {
+                            st.highlight_foreground = None
+                        }
+                        DynamicColorNumber::HighlightBackgroundColor => {
+                            st.highlight_background = None
+                        }
+                        DynamicColorNumber::TextForegroundColor
+                        | DynamicColorNumber::TextBackgroundColor
+                        | DynamicColorNumber::MouseForegroundColor
+                        | DynamicColorNumber::MouseBackgroundColor
+                        | DynamicColorNumber::TektronixForegroundColor
+                        | DynamicColorNumber::TektronixBackgroundColor
+                        | DynamicColorNumber::TektronixCursorColor => {
+                            log::debug!("unsupported: ResetDynamicColor({which_color:?})")
                         }
                     }
                     SEQ_ZERO
@@ -877,6 +929,12 @@ struct State {
     background: SrgbaTuple,
     /// Default foreground color for the terminal
     foreground: SrgbaTuple,
+    /// Text cursor color, if set by the program; the foreground color otherwise
+    cursor: Option<SrgbaTuple>,
+    /// Highlight foreground color, if set by the program; the background color otherwise
+    highlight_foreground: Option<SrgbaTuple>,
+    /// Highlight background color, if set by the program; the foreground color otherwise
+    highlight_background: Option<SrgbaTuple>,
     /// Per-row wrap flags indicating which physical rows are soft-wrapped.
     /// Index corresponds to surface row, value indicates if that row wrapped to the next.
     /// This is essential for accurate logical line reconstruction during reflow.
@@ -895,6 +953,9 @@ impl State {
         Self {
             background,
             foreground,
+            cursor: None,
+            highlight_foreground: None,
+            highlight_background: None,
             positions: Vec::new(),
             attributes: CellAttributes::default(),
             wrap_flags: vec![false; height],
@@ -1020,6 +1081,28 @@ impl io::Write for DetachableWriter {
     fn flush(&mut self) -> io::Result<()> {
         self.inner.lock().unwrap().flush()
     }
+}
+
+/// Runs output processing and stops the program if processing fails or panics,
+/// so that waiting for the program does not hang.
+///
+/// Once the program has exited and been reaped, its process id may belong to
+/// another process, so `exited` must be set as soon as the wait returns, and no
+/// signal is sent after that.
+fn stop_on_failure(
+    mut killer: Box<dyn ChildKiller + Send + Sync>,
+    exited: &AtomicBool,
+    process: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    let result = panic::catch_unwind(AssertUnwindSafe(process))
+        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
+    if let Err(err) = &result {
+        log::debug!("output processing failed: {err:#}");
+        if !exited.load(Ordering::SeqCst) {
+            let _ = killer.kill();
+        }
+    }
+    result
 }
 
 fn with_timeout<'scope, R, F>(

@@ -1,6 +1,7 @@
 use super::*;
 use std::collections::HashMap;
 use std::io::Cursor;
+use std::sync::atomic::AtomicBool;
 
 #[test]
 fn test_autowrap_marks_wrapped_lines() {
@@ -1257,4 +1258,146 @@ fn test_erase_on_empty_surfaces_is_a_noop() {
             assert_eq!(term.surface.cursor_position(), (0, 0));
         }
     }
+}
+
+fn color_term() -> Terminal {
+    Terminal::new(Options {
+        cols: Some(10),
+        rows: Some(2),
+        background: Some(SrgbaTuple(0.0, 0.0, 0.0, 1.0)),
+        foreground: Some(SrgbaTuple(1.0, 1.0, 1.0, 1.0)),
+        env: HashMap::new(),
+    })
+}
+
+fn feed_str(term: &mut Terminal, input: &str) -> String {
+    let mut writer = Vec::new();
+    term.feed(Cursor::new(input.as_bytes()), &mut writer)
+        .unwrap();
+    String::from_utf8(writer).unwrap()
+}
+
+#[test]
+fn test_cursor_color_query_defaults_to_foreground() {
+    let mut term = color_term();
+    let response = feed_str(&mut term, "\x1b]12;?\x07hi");
+    assert_eq!(response, "\x1b]12;rgb:ffff/ffff/ffff\x1b\\");
+    assert_eq!(screen_line(&term, 0), "hi");
+}
+
+#[test]
+fn test_cursor_color_set_then_query() {
+    let mut term = color_term();
+    let response = feed_str(&mut term, "\x1b]12;#ff0000\x07\x1b]12;?\x07");
+    assert_eq!(response, "\x1b]12;rgb:ffff/0000/0000\x1b\\");
+}
+
+#[test]
+fn test_cursor_color_query_follows_later_foreground_change() {
+    let mut term = color_term();
+    let response = feed_str(&mut term, "\x1b]12;?\x07\x1b]10;#00ff00\x07\x1b]12;?\x07");
+    assert_eq!(
+        response,
+        "\x1b]12;rgb:ffff/ffff/ffff\x1b\\\x1b]12;rgb:0000/ffff/0000\x1b\\"
+    );
+}
+
+#[test]
+fn test_background_color_set_then_query() {
+    let mut term = color_term();
+    let response = feed_str(&mut term, "\x1b]11;?\x07\x1b]11;#0000ff\x07\x1b]11;?\x07");
+    assert_eq!(
+        response,
+        "\x1b]11;rgb:0000/0000/0000\x1b\\\x1b]11;rgb:0000/0000/ffff\x1b\\"
+    );
+    assert_eq!(term.background(), SrgbaTuple(0.0, 0.0, 1.0, 1.0));
+}
+
+#[test]
+fn test_cursor_and_highlight_colors_reset_to_defaults() {
+    let mut term = color_term();
+    feed_str(
+        &mut term,
+        "\x1b]12;#ff0000\x07\x1b]17;#ff0000\x07\x1b]19;#ff0000\x07\x1b]112\x07\x1b]117\x07\x1b]119\x07\x1b]110\x07",
+    );
+    let response = feed_str(&mut term, "\x1b]12;?\x07\x1b]17;?\x07\x1b]19;?\x07");
+    assert_eq!(
+        response,
+        "\x1b]12;rgb:ffff/ffff/ffff\x1b\\\x1b]17;rgb:ffff/ffff/ffff\x1b\\\x1b]19;rgb:0000/0000/0000\x1b\\"
+    );
+}
+
+#[test]
+fn test_highlight_colors_query_defaults_and_set() {
+    // OSC 17 is the highlight background color, OSC 19 the highlight foreground color.
+    let mut term = color_term();
+    let response = feed_str(&mut term, "\x1b]17;?\x07\x1b]19;?\x07");
+    assert_eq!(
+        response,
+        "\x1b]17;rgb:ffff/ffff/ffff\x1b\\\x1b]19;rgb:0000/0000/0000\x1b\\"
+    );
+
+    let response = feed_str(
+        &mut term,
+        "\x1b]17;#00ff00\x07\x1b]19;#0000ff\x07\x1b]17;?\x07\x1b]19;?\x07",
+    );
+    assert_eq!(
+        response,
+        "\x1b]17;rgb:0000/ffff/0000\x1b\\\x1b]19;rgb:0000/0000/ffff\x1b\\"
+    );
+}
+
+#[test]
+fn test_mouse_and_tektronix_colors_are_ignored() {
+    // Evaluate debug log arguments so that the lines logging ignored colors are covered.
+    log::set_max_level(log::LevelFilter::Debug);
+    let mut term = color_term();
+    let response = feed_str(
+        &mut term,
+        "\x1b]13;#ff0000\x07\x1b]14;?\x07\x1b]15;#ff0000\x07\x1b]16;?\x07\x1b]18;#ff0000\x07ok",
+    );
+    assert_eq!(response, "");
+    assert_eq!(screen_line(&term, 0), "ok");
+}
+
+#[derive(Debug, Clone)]
+struct FakeKiller(Arc<Mutex<usize>>);
+
+impl ChildKiller for FakeKiller {
+    fn kill(&mut self) -> io::Result<()> {
+        *self.0.lock().unwrap() += 1;
+        Ok(())
+    }
+
+    fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
+        Box::new(self.clone())
+    }
+}
+
+#[test]
+fn test_stop_on_failure_kills_only_on_failure() {
+    let kills = Arc::new(Mutex::new(0));
+    let killer = || Box::new(FakeKiller(kills.clone()));
+    let exited = AtomicBool::new(false);
+
+    assert!(stop_on_failure(killer(), &exited, || Ok(())).is_ok());
+    assert_eq!(*kills.lock().unwrap(), 0);
+
+    assert!(stop_on_failure(killer(), &exited, || Err(anyhow!("failure"))).is_err());
+    assert_eq!(*kills.lock().unwrap(), 1);
+
+    assert!(stop_on_failure(killer(), &exited, || panic!("failure")).is_err());
+    assert_eq!(*kills.lock().unwrap(), 2);
+}
+
+#[test]
+fn test_stop_on_failure_does_not_kill_after_exit() {
+    let kills = Arc::new(Mutex::new(0));
+    let exited = AtomicBool::new(true);
+
+    let result = stop_on_failure(Box::new(FakeKiller(kills.clone())), &exited, || {
+        Err(anyhow!("failure"))
+    });
+    assert!(result.is_err());
+    assert_eq!(*kills.lock().unwrap(), 0);
 }

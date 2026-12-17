@@ -142,6 +142,13 @@ pub struct Opt {
     #[arg(long, default_value_t = cfg().theme.clone().normalized(), overrides_with = "theme")]
     pub theme: ThemeSetting,
 
+    /// Default background opacity.
+    ///
+    /// Use 0 for a transparent background.
+    /// Cells with an explicit background color stay opaque.
+    #[arg(long, default_value_t = cfg().rendering.background_opacity.into(), overrides_with = "background_opacity", value_name = "0..1")]
+    pub background_opacity: f32,
+
     /// Enable window.
     #[arg(long,
         num_args = 0..=1,
@@ -326,6 +333,7 @@ impl config::Patch for Opt {
         settings.rendering.svg.subset_fonts = self.subset_fonts;
         settings.rendering.svg.var_palette = self.var_palette;
         settings.rendering.faint_opacity = self.faint_opacity.into();
+        settings.rendering.background_opacity = self.background_opacity.into();
         settings.rendering.line_height = self.line_height.into();
         settings.rendering.bold_is_bright = self.bold_is_bright;
         settings.rendering.builtin_glyphs = self.builtin_glyphs;

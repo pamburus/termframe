@@ -19,6 +19,7 @@ use termwiz::{
 
 use super::{FontFace, FontStyle, FontWeight, Padding, Render, Theme, glyphs};
 use crate::config::{
+    Settings,
     types::Number,
     winstyle::{
         LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape, WindowButtonsPosition,
@@ -67,10 +68,13 @@ impl SvgRenderer {
         let mut palette =
             PaletteBuilder::new(*bg, *fg, opt.theme.clone(), cfg.rendering.svg.var_palette);
 
-        let background = element::Rectangle::new()
+        let mut background = element::Rectangle::new()
             .set("width", "100%")
             .set("height", "100%")
             .set("fill", palette.bg(ColorAttribute::Default));
+        if let Some(opacity) = background_opacity(cfg) {
+            background = background.set("fill-opacity", opacity);
+        }
 
         let mut used_font_faces = HashSet::new();
 
@@ -786,6 +790,12 @@ fn trim_text_to_width(text: &str, available_width: f32, char_width: f32, ellipsi
     }
 }
 
+/// Returns the opacity of the default background, or `None` if it is fully opaque.
+fn background_opacity(cfg: &Settings) -> Option<f32> {
+    let opacity = cfg.rendering.background_opacity.f32();
+    (opacity < 1.0).then(|| opacity.max(0.0).r2p(cfg.rendering.svg.precision))
+}
+
 /// Creates an SVG representation of a window with the given options.
 fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> element::SVG {
     let cfg = &opt.settings;
@@ -804,71 +814,105 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         format!("translate({mx},{my})", mx = margin.left, my = margin.top),
     );
 
+    let bg_opacity = background_opacity(cfg);
+
+    // the window shape, shared by the shadow, the shadow mask and the background
+    let radius = border.radius.r2p(fp);
+    let body = || {
+        element::Rectangle::new()
+            .set("width", width)
+            .set("height", height)
+            .set("rx", radius)
+            .set("ry", radius)
+    };
+
     // shadow
     if cfg.window.shadow && opt.window.shadow.enabled {
         let shadow = &opt.window.shadow;
-        window = window
-            .add(
-                element::Filter::new()
-                    .set("id", "shadow")
-                    .set("filterUnits", "userSpaceOnUse")
-                    .set("x", "-32")
-                    .set("y", "-24")
-                    .set("width", (width + 72.0).r2p(fp))
-                    .set("height", (height + 72.0).r2p(fp))
+        let (sx, sy) = ("-32", "-24");
+        let (sw, sh) = ((width + 72.0).r2p(fp), (height + 72.0).r2p(fp));
+        window = window.add(
+            element::Filter::new()
+                .set("id", "shadow")
+                .set("filterUnits", "userSpaceOnUse")
+                .set("x", sx)
+                .set("y", sy)
+                .set("width", sw)
+                .set("height", sh)
+                .add(
+                    element::FilterEffectGaussianBlur::new()
+                        .set("stdDeviation", shadow.blur.r2p(fp)),
+                ),
+        );
+        let mut shadow_rect = body()
+            .set("x", (shadow.x).r2p(fp))
+            .set("y", (shadow.y).r2p(fp))
+            .set(
+                "fill",
+                shadow.color.resolve(opt.mode).to_css_hex().to_string(),
+            )
+            .set("filter", "url(#shadow)");
+        // Keep the shadow outside the window, so that it does not show through
+        // the window body when the background is not fully opaque.
+        if bg_opacity.is_some() {
+            window = window.add(
+                element::Mask::new()
+                    .set("id", "shadow-mask")
+                    .set("maskUnits", "userSpaceOnUse")
+                    .set("x", sx)
+                    .set("y", sy)
+                    .set("width", sw)
+                    .set("height", sh)
                     .add(
-                        element::FilterEffectGaussianBlur::new()
-                            .set("stdDeviation", shadow.blur.r2p(fp)),
-                    ),
-            )
-            .add(
-                element::Rectangle::new()
-                    .set("width", width)
-                    .set("height", height)
-                    .set("x", (shadow.x).r2p(fp))
-                    .set("y", (shadow.y).r2p(fp))
-                    .set(
-                        "fill",
-                        shadow.color.resolve(opt.mode).to_css_hex().to_string(),
+                        element::Rectangle::new()
+                            .set("x", sx)
+                            .set("y", sy)
+                            .set("width", sw)
+                            .set("height", sh)
+                            .set("fill", "white"),
                     )
-                    .set("rx", border.radius.r2p(fp))
-                    .set("ry", border.radius.r2p(fp))
-                    .set("filter", "url(#shadow)"),
-            )
+                    .add(body().set("fill", "black")),
+            );
+            shadow_rect = shadow_rect.set("mask", "url(#shadow-mask)");
+        }
+        window = window.add(shadow_rect);
     }
 
     // background
-    window = window.add(
-        element::Rectangle::new()
-            .set("fill", opt.bg().to_css_hex().to_string())
-            .set("rx", border.radius.r2p(fp))
-            .set("ry", border.radius.r2p(fp))
-            .set("width", width)
-            .set("height", height),
-    );
+    let mut background = body().set("fill", opt.bg().to_css_hex().to_string());
+    if let Some(opacity) = bg_opacity {
+        background = background.set("fill-opacity", opacity);
+    }
+    window = window.add(background);
 
     // header
     let header = &opt.window.header;
-    window = window
-        .add(
-            element::ClipPath::new().set("id", "header").add(
-                element::Rectangle::new()
-                    .set("width", width)
-                    .set("height", header.height.r2p(fp)),
-            ),
-        )
-        .add(
+    window = window.add(
+        element::ClipPath::new().set("id", "header").add(
             element::Rectangle::new()
-                .set(
-                    "fill",
-                    header.color.resolve(opt.mode).to_css_hex().to_string(),
-                )
-                .set("rx", border.radius.r2p(fp))
-                .set("ry", border.radius.r2p(fp))
                 .set("width", width)
-                .set("height", 2.0 * header.height.r2p(fp))
-                .set("clip-path", "url(#header)"),
+                .set("height", header.height.r2p(fp)),
+        ),
+    );
+    let header_shape = element::Rectangle::new()
+        .set("rx", radius)
+        .set("ry", radius)
+        .set("width", width)
+        .set("height", 2.0 * header.height.r2p(fp))
+        .set("clip-path", "url(#header)");
+    // Keep the title bar on an opaque background, so that a translucent header color
+    // looks the same whatever the background opacity is.
+    if bg_opacity.is_some() {
+        window = window.add(
+            header_shape
+                .clone()
+                .set("fill", opt.bg().to_css_hex().to_string()),
         );
+    }
+    window = window.add(header_shape.set(
+        "fill",
+        header.color.resolve(opt.mode).to_css_hex().to_string(),
+    ));
     if let Some(border) = &header.border {
         window = window.add(
             element::Line::new()

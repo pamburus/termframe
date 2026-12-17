@@ -969,3 +969,106 @@ fn test_palette_builder_template_with_var_palette() {
         ]
     );
 }
+
+fn render_with_background_opacity(opacity: f32, window: bool) -> String {
+    let mut attrs = CellAttributes::default();
+    attrs.set_background(ColorAttribute::PaletteIndex(1));
+
+    let mut surface = Surface::new(8, 1);
+    surface.add_change(Change::Text("ab".into()));
+    surface.add_change(Change::AllAttributes(attrs));
+    surface.add_change(Change::Text("cd".into()));
+
+    let mut settings = Settings::default();
+    settings.rendering.background_opacity = opacity.into();
+    settings.window.enabled = window;
+    settings.window.shadow = true;
+    let mut options = Options {
+        settings: Rc::new(settings),
+        ..Options::sample()
+    };
+    options.window.shadow.enabled = true;
+
+    let mut output = Vec::new();
+    SvgRenderer::new(options)
+        .render(&surface, &mut output)
+        .unwrap();
+    String::from_utf8(output).unwrap()
+}
+
+#[test]
+fn test_render_opaque_background_at_full_opacity() {
+    for window in [false, true] {
+        let svg = render_with_background_opacity(1.0, window);
+        assert!(!svg.contains("fill-opacity"), "{svg}");
+        assert!(!svg.contains("mask"), "{svg}");
+    }
+}
+
+#[test]
+fn test_render_transparent_background_without_window() {
+    let svg = render_with_background_opacity(0.0, false);
+    assert!(
+        svg.contains(r##"<rect fill="#ffffff" fill-opacity="0" height="100%" width="100%"/>"##),
+        "{svg}"
+    );
+    // Cells with an explicit background color are still filled.
+    assert!(
+        svg.contains(r#"<path d="M1.2,0 H2.4 V1.2 H1.2 Z""#),
+        "{svg}"
+    );
+}
+
+#[test]
+fn test_render_translucent_background_with_window() {
+    let svg = render_with_background_opacity(0.5, true);
+    // The window body is translucent, and the shadow mask cuts out the same shape.
+    let body = r#"height="56.8" rx="10" ry="10" width="76.8"/>"#;
+    assert!(
+        svg.contains(&format!(
+            r##"<rect fill="#ffffff" fill-opacity="0.5" {body}"##
+        )),
+        "{svg}"
+    );
+    let mask = svg
+        .split_once(r#"id="shadow-mask" maskUnits="userSpaceOnUse""#)
+        .and_then(|(_, rest)| rest.split_once("</mask>"))
+        .map(|(mask, _)| mask)
+        .expect("shadow mask");
+    assert!(
+        mask.contains(&format!(r#"<rect fill="black" {body}"#)),
+        "{mask}"
+    );
+    assert!(svg.contains(r#"mask="url(#shadow-mask)""#), "{svg}");
+    // The title bar keeps its fill.
+    assert_eq!(svg.matches("fill-opacity").count(), 1, "{svg}");
+}
+
+#[test]
+fn test_render_title_bar_stays_opaque_with_translucent_background() {
+    let header_fills = |svg: &str| {
+        svg.split("<rect ")
+            .filter(|rect| rect.contains(r#"clip-path="url(#header)""#))
+            .map(|rect| {
+                rect.split_once(r#"fill=""#)
+                    .unwrap()
+                    .1
+                    .split('"')
+                    .next()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect::<Vec<_>>()
+    };
+
+    // The title bar is drawn over an opaque backing in the theme's background color.
+    let svg = render_with_background_opacity(0.5, true);
+    let fills = header_fills(&svg);
+    assert_eq!(fills.len(), 2, "{svg}");
+    assert_eq!(fills[0], "#ffffff", "{svg}");
+    assert_ne!(fills[1], "#ffffff", "{svg}");
+
+    // With an opaque background, the window body already serves as the backing.
+    let svg = render_with_background_opacity(1.0, true);
+    assert_eq!(header_fills(&svg).len(), 1, "{svg}");
+}

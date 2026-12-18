@@ -229,7 +229,8 @@ Window style files can be in TOML, YAML, or JSON format. Use the appropriate fil
 
 #### Window style examples
 
-* **macOS style**: [`assets/window-styles/macos.toml`](assets/window-styles/macos.toml)
+* **macOS style**, the default, which looks like a macOS 27 Terminal window: [`assets/window-styles/macos.toml`](assets/window-styles/macos.toml)
+* **macOS Sequoia style**, which looks like a window from macOS 11 Big Sur through macOS 15 Sequoia and was the default before termframe 0.12: [`assets/window-styles/macos-sequoia.toml`](assets/window-styles/macos-sequoia.toml)
 * **Compact style**: [`assets/window-styles/compact.toml`](assets/window-styles/compact.toml)
 
 ### Environment variables

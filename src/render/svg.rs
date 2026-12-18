@@ -22,7 +22,8 @@ use crate::config::{
     Settings,
     types::Number,
     winstyle::{
-        LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape, WindowButtonsPosition,
+        BlurredEllipse, LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape,
+        WindowButtonsPosition,
     },
 };
 
@@ -895,24 +896,14 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
     // shadow
     if cfg.window.shadow && opt.window.shadow.enabled {
         let shadow = &opt.window.shadow;
-        let (sx, sy) = ("-32", "-24");
-        let (sw, sh) = ((width + 72.0).r2p(fp), (height + 72.0).r2p(fp));
-        window = window.add(
-            element::Filter::new()
-                .set("id", id("shadow"))
-                .set("filterUnits", "userSpaceOnUse")
-                .set("x", sx)
-                .set("y", sy)
-                .set("width", sw)
-                .set("height", sh)
-                .add(
-                    element::FilterEffectGaussianBlur::new()
-                        .set("stdDeviation", shadow.blur.r2p(fp)),
-                ),
-        );
+        let (x, y) = (shadow.x.r2p(fp), shadow.y.r2p(fp));
+        let blur = shadow.blur.r2p(fp);
+        let region = blur_region([x, y, x + width, y + height], blur, fp);
+        let (sx, sy, sw, sh) = region;
+        window = window.add(blur_filter(region, blur).set("id", id("shadow")));
         let mut shadow_rect = body()
-            .set("x", (shadow.x).r2p(fp))
-            .set("y", (shadow.y).r2p(fp))
+            .set("x", x)
+            .set("y", y)
             .set(
                 "fill",
                 shadow.color.resolve(opt.mode).to_css_hex().to_string(),
@@ -1109,30 +1100,56 @@ fn make_buttons(opt: &Options, width: f32) -> element::Group {
     let y = (opt.window.header.height / 2.0).r2p(fp);
 
     let mut group = element::Group::new();
+    let mut shared = HashSet::new();
+
+    // The shapes of a button centered at (x, y), grown by `grow` on every side,
+    // or shrunk down to nothing at most, with their bounds as drawn.
+    let circle = |x: f32, y: f32, grow: f32| {
+        let r = (f32::from(cfg.size) + grow).max(0.0).r2p(fp);
+        let (x, y) = (x.r2p(fp), y.r2p(fp));
+        let node = element::Circle::new().set("cx", x).set("cy", y).set("r", r);
+        (node, [x - r, y - r, x + r, y + r])
+    };
+    let square = |x: f32, y: f32, grow: f32| {
+        let size = (f32::from(cfg.size) + grow * 2.0).max(0.0);
+        let (x, y) = ((x - size / 2.0).r2p(fp), (y - size / 2.0).r2p(fp));
+        let size = size.r2p(fp);
+        let mut node = element::Rectangle::new()
+            .set("x", x)
+            .set("y", y)
+            .set("width", size)
+            .set("height", size);
+        if let Some(r) = cfg.roundness {
+            let r = (r + grow).max(0.0);
+            node = node.set("rx", r.r2p(fp)).set("ry", r.r2p(fp));
+        }
+        (node, [x, y, x + size, y + size])
+    };
+
+    // All shadows go under all buttons, so a shadow that reaches a neighbor never covers it.
+    for button in &cfg.items {
+        let x = (x + factor * button.offset).r2p(fp);
+        let (shared, group) = (&mut shared, &mut group);
+        match &cfg.shape {
+            Some(WindowButtonShape::Circle) => {
+                append_button_shadow(opt, button, circle, (x, y), shared, group)
+            }
+            Some(WindowButtonShape::Square) => {
+                append_button_shadow(opt, button, square, (x, y), shared, group)
+            }
+            None => {}
+        }
+    }
 
     for button in &cfg.items {
         let x = (x + factor * button.offset).r2p(fp);
 
         match &cfg.shape {
             Some(WindowButtonShape::Circle) => {
-                let mut shape = element::Circle::new()
-                    .set("cx", x)
-                    .set("cy", y)
-                    .set("r", cfg.size.r2p(fp));
-                set_button_style(opt, button, &mut shape);
-                group.append(shape);
+                append_button(opt, button, circle, (x, y), &mut shared, &mut group);
             }
             Some(WindowButtonShape::Square) => {
-                let mut shape = element::Rectangle::new()
-                    .set("x", (x - cfg.size / 2.0).r2p(fp))
-                    .set("y", (y - cfg.size / 2.0).r2p(fp))
-                    .set("width", cfg.size.r2p(fp))
-                    .set("height", cfg.size.r2p(fp));
-                if let Some(r) = cfg.roundness {
-                    shape = shape.set("rx", r.r2p(fp)).set("ry", r.r2p(fp));
-                }
-                set_button_style(opt, button, &mut shape);
-                group.append(shape);
+                append_button(opt, button, square, (x, y), &mut shared, &mut group);
             }
             None => {}
         }
@@ -1199,21 +1216,242 @@ fn make_buttons(opt: &Options, width: f32) -> element::Group {
     group
 }
 
-/// Sets the style for a window button.
+/// Appends the shape of a window button centered at `center` with its style, without its shadow,
+/// which goes under all buttons.
 ///
-/// # Arguments
-///
-/// * `opt` - A reference to the `Options` struct containing configuration settings.
-/// * `cfg` - A reference to the `WindowButton` struct containing button settings.
-/// * `node` - A mutable reference to the SVG node to apply the style to.
-fn set_button_style<N: svg::Node>(opt: &Options, cfg: &WindowButton, node: &mut N) {
+/// `shape` makes the button's shape at a center, grown on every side, with its bounds as drawn.
+/// `shared` holds the ids of the definitions the buttons share, which are appended only once.
+fn append_button<N: svg::Node + Clone>(
+    opt: &Options,
+    cfg: &WindowButton,
+    shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
+    center: (f32, f32),
+    shared: &mut HashSet<String>,
+    group: &mut element::Group,
+) {
+    let (node, bounds) = shape(center.0, center.1, 0.0);
+    append_button_shape(opt, cfg, node, bounds, shared, group);
+}
+
+/// Appends the shadow of a window button, if it has one that is not fully transparent,
+/// with the same arguments as [`append_button`]. It goes under all buttons, drawn before them.
+fn append_button_shadow<N: svg::Node>(
+    opt: &Options,
+    cfg: &WindowButton,
+    shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
+    center: (f32, f32),
+    shared: &mut HashSet<String>,
+    group: &mut element::Group,
+) {
     let fp = opt.settings.rendering.svg.precision; // floating point precision
 
-    if let Some(fill) = &cfg.fill {
-        node.assign("fill", fill.resolve(opt.mode).to_css_hex().to_string());
-    } else {
-        node.assign("fill", "none");
+    let Some(shadow) = &cfg.shadow else {
+        return;
+    };
+    let color = shadow.color.resolve(opt.mode);
+    if color.a == 0.0 {
+        return;
     }
+
+    let (x, y) = (center.0 + shadow.x, center.1 + shadow.y);
+    let (mut node, bounds) = shape(x, y, shadow.spread.into());
+    let [left, top, right, bottom] = bounds;
+    if right <= left || bottom <= top {
+        return;
+    }
+    node.assign("fill", color.to_css_hex().to_string());
+
+    let blur = shadow.blur.r2p(fp);
+    if blur > 0.0 {
+        let (half_width, half_height) = ((right - left) / 2.0, (bottom - top) / 2.0);
+        let filter = relative_blur_filter(blur, 0.0, half_width, half_height);
+        node.assign("filter", url(&append_shared("blur", filter, shared, group)));
+    }
+
+    group.append(node);
+}
+
+/// Returns the region `(x, y, width, height)` of a filter that blurs a shape by `blur`.
+///
+/// It covers three standard deviations of the blur around the shape's bounds `[left, top, right, bottom]`,
+/// where the blur fades out. Pass the bounds and the blur as drawn, already rounded, so that rounding
+/// cannot move the shape closer to the edge of the region.
+fn blur_region(bounds: [f32; 4], blur: f32, fp: u8) -> (f32, f32, f32, f32) {
+    let [left, top, right, bottom] = bounds;
+    let spread = blur * 3.0;
+    (
+        left - spread,
+        top - spread,
+        right - left + spread * 2.0,
+        bottom - top + spread * 2.0,
+    )
+        .r2p(fp)
+}
+
+/// Returns a filter without an id that blurs by `blur` within the region `(x, y, width, height)`.
+fn blur_filter(region: (f32, f32, f32, f32), blur: f32) -> element::Filter {
+    let (x, y, width, height) = region;
+    element::Filter::new()
+        .set("filterUnits", "userSpaceOnUse")
+        .set("x", x)
+        .set("y", y)
+        .set("width", width)
+        .set("height", height)
+        .add(element::FilterEffectGaussianBlur::new().set("stdDeviation", blur))
+}
+
+/// Appends the shape of a window button with its style, and its overlays over it.
+///
+/// The overlays cover the fill only: with overlays, the stroke goes on a copy of the shape drawn last.
+/// `bounds` are the shape's bounds `[left, top, right, bottom]` as drawn.
+fn append_button_shape<N: svg::Node + Clone>(
+    opt: &Options,
+    cfg: &WindowButton,
+    shape: N,
+    bounds: [f32; 4],
+    shared: &mut HashSet<String>,
+    group: &mut element::Group,
+) {
+    let fp = opt.settings.rendering.svg.precision; // floating point precision
+
+    let fill = (cfg.fill.as_ref()).map_or("none".into(), |fill| {
+        fill.resolve(opt.mode).to_css_hex().to_string()
+    });
+    let layers = (cfg.overlay.as_ref()).map_or(&[][..], |overlay| &overlay.resolve(opt.mode).0);
+    if layers.is_empty() {
+        let mut node = shape;
+        node.assign("fill", fill);
+        set_button_stroke(opt, cfg, &mut node);
+        group.append(node);
+        return;
+    }
+
+    let mut node = Clone::clone(&shape);
+    node.assign("fill", fill);
+    group.append(node);
+
+    let clip = element::ClipPath::new().add(Clone::clone(&shape));
+    let clip = append_shared("clip", clip, shared, group);
+    let mut overlays = element::Group::new().set("clip-path", url(&clip));
+    for layer in layers {
+        if let Some(ellipse) = blurred_ellipse(layer, bounds, fp, shared, group) {
+            overlays.append(ellipse);
+        }
+    }
+    group.append(overlays);
+
+    if cfg.stroke.is_some() {
+        let mut node = shape;
+        node.assign("fill", "none");
+        set_button_stroke(opt, cfg, &mut node);
+        group.append(node);
+    }
+}
+
+/// Returns a blurred ellipse placed relative to the center of `bounds` `[left, top, right, bottom]`,
+/// and appends its filter to `group` unless `shared` says it is there already.
+///
+/// Returns none for an ellipse that a radius rounded to zero at the precision setting makes invisible.
+fn blurred_ellipse(
+    cfg: &BlurredEllipse,
+    bounds: [f32; 4],
+    fp: u8,
+    shared: &mut HashSet<String>,
+    group: &mut element::Group,
+) -> Option<element::Ellipse> {
+    let [left, top, right, bottom] = bounds;
+    let geometry = &cfg.ellipse;
+    let cx = ((left + right) / 2.0 + f32::from(geometry.cx)).r2p(fp);
+    let cy = ((top + bottom) / 2.0 + f32::from(geometry.cy)).r2p(fp);
+    let radii = (f32::from(geometry.rx), f32::from(geometry.ry));
+    let (rx, ry) = (radii.0.r2p(fp), radii.1.r2p(fp));
+    if rx <= 0.0 || ry <= 0.0 {
+        log::warn!("leaving out a button overlay ellipse with radii {radii:?} rounded to zero");
+        return None;
+    }
+    let color = cfg.color.to_css_hex().to_string();
+
+    let node = element::Ellipse::new()
+        .set("cx", cx)
+        .set("cy", cy)
+        .set("rx", rx)
+        .set("ry", ry);
+    let (mut node, extent) = match cfg.width {
+        Some(stroke_width) => {
+            let stroke_width = stroke_width.r2p(fp);
+            let node = node
+                .set("fill", "none")
+                .set("stroke", color)
+                .set("stroke-width", stroke_width);
+            (node, stroke_width / 2.0)
+        }
+        None => (node.set("fill", color), 0.0),
+    };
+
+    let blur = cfg.blur.r2p(fp);
+    if blur > 0.0 {
+        let filter = relative_blur_filter(blur, extent, rx, ry);
+        node = node.set("filter", url(&append_shared("blur", filter, shared, group)));
+    }
+
+    Some(node)
+}
+
+/// Returns a filter without an id that blurs by `blur` a shape whose bounds are `half_width` and `half_height`
+/// from its center.
+///
+/// Its region is relative to the shape's bounds and covers three standard deviations of the blur around
+/// them, plus `extent` for an outline, so the same filter fits the same shape anywhere.
+/// Margins up to the default ten percent of the bounds keep the default region.
+fn relative_blur_filter(
+    blur: f32,
+    extent: f32,
+    half_width: f32,
+    half_height: f32,
+) -> element::Filter {
+    let margin = blur * 3.0 + extent;
+    let percent = |half: f32| (margin / (half * 2.0) * 100.0).ceil();
+    let (x, y) = (percent(half_width), percent(half_height));
+    let mut filter = element::Filter::new();
+    if x > 10.0 || y > 10.0 {
+        let (x, y) = (x.max(10.0), y.max(10.0));
+        filter = filter
+            .set("x", format!("-{x}%"))
+            .set("y", format!("-{y}%"))
+            .set("width", format!("{}%", 100.0 + x * 2.0))
+            .set("height", format!("{}%", 100.0 + y * 2.0));
+    }
+    filter.add(element::FilterEffectGaussianBlur::new().set("stdDeviation", blur))
+}
+
+/// Appends `definition` to `group` named by `prefix` and a hash of its content, unless `shared` says
+/// it is there already, and returns the name to pass to [`url`].
+///
+/// Definitions with the same content get the same name, so each is written once.
+fn append_shared<N>(
+    prefix: &str,
+    definition: N,
+    shared: &mut HashSet<String>,
+    group: &mut element::Group,
+) -> String
+where
+    N: svg::Node,
+{
+    let name = format!(
+        "{prefix}-{:08x}",
+        fnv1a(definition.to_string().as_bytes()) as u32
+    );
+    if shared.insert(name.clone()) {
+        let mut definition = definition;
+        definition.assign("id", id(&name));
+        group.append(definition);
+    }
+    name
+}
+
+/// Sets the stroke of a window button.
+fn set_button_stroke<N: svg::Node>(opt: &Options, cfg: &WindowButton, node: &mut N) {
+    let fp = opt.settings.rendering.svg.precision; // floating point precision
 
     if let Some(stroke) = &cfg.stroke {
         node.assign("stroke", stroke.resolve(opt.mode).to_css_hex().to_string());

@@ -1,14 +1,14 @@
 <svg height="783.2" width="853.6" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="791.2" id="shadow" width="861.6" x="-32" y="-24">
+<filter filterUnits="userSpaceOnUse" height="791.2" id="tfc6357d13-shadow" width="861.6" x="-32" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#000000c0" filter="url(#shadow)" height="719.2" rx="10" ry="10" width="789.6" x="4" y="12"/>
+<rect fill="#000000c0" filter="url(#tfc6357d13-shadow)" height="719.2" rx="10" ry="10" width="789.6" x="4" y="12"/>
 <rect fill="#282c34" height="719.2" rx="10" ry="10" width="789.6"/>
-<clipPath id="header">
+<clipPath id="tfc6357d13-header">
 <rect height="28" width="789.6"/>
 </clipPath>
-<rect clip-path="url(#header)" fill="#383837" height="56" rx="10" ry="10" width="789.6"/>
+<rect clip-path="url(#tfc6357d13-header)" fill="#383837" height="56" rx="10" ry="10" width="789.6"/>
 <line stroke="#000000c0" stroke-width="0.5" x1="0" x2="789.6" y1="28" y2="28"/><text dominant-baseline="central" fill="#b3b3b3" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" x="394.8" y="14">termframe --help</text>
 <g>
 <circle cx="14" cy="14" fill="#ff5f56" r="6" stroke="#ff5f56" stroke-width="0.5"/>

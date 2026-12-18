@@ -203,11 +203,13 @@ impl SvgRenderer {
                 }
 
                 for (text, mut range) in subdivide(line, &cluster, opt) {
+                    // A space keeps the cell of a dropped character, so the text after it keeps its column.
+                    let text = xml_text(text, "terminal text", " ");
                     if text.trim().is_empty() {
                         continue;
                     }
 
-                    let mut span = element::TSpan::new(text);
+                    let mut span = element::TSpan::new(&*text);
 
                     let x = range.start;
                     let padding = cursor.padding(x);
@@ -276,7 +278,8 @@ impl SvgRenderer {
                         );
                     }
 
-                    let mut text_length_needed = false;
+                    // Characters were replaced, so the text no longer fills its cells the way the font would.
+                    let mut text_length_needed = matches!(text, Cow::Owned(_));
 
                     for ch in text.chars() {
                         if let Some(i) = find_matching_font(ch, weight, style, opt) {
@@ -340,7 +343,8 @@ impl SvgRenderer {
         let width = (size_p.0 + pad.left + pad.right).r2p(fp);
         let height = (size_p.1 + pad.top + pad.bottom).r2p(fp);
 
-        let font_family_list = opt.font.family.join(", ");
+        let font_family_list =
+            xml_text(&opt.font.family.join(", "), "font family", "").into_owned();
 
         let class = "terminal";
         let mut screen = element::SVG::new()
@@ -380,8 +384,70 @@ impl SvgRenderer {
         let style = element::Style::new(ss);
         doc = doc.add(style);
 
-        Ok(svg::write(target, &doc)?)
+        // Give the ids a prefix unique to this document, so that documents placed in the same page,
+        // such as dark and light variants, do not refer to each other's elements.
+        let doc = doc.to_string();
+        debug_assert!(
+            doc.chars()
+                .all(|c| is_xml_char(c) || ID_PREFIX.starts_with(c)),
+            "text written without dropping the characters XML does not allow"
+        );
+        let prefix = format!("tf{:08x}-", fnv1a(doc.as_bytes()) as u32);
+        for (i, part) in doc.split(ID_PREFIX).enumerate() {
+            if i != 0 {
+                target.write_all(prefix.as_bytes())?;
+            }
+            target.write_all(part.as_bytes())?;
+        }
+        Ok(())
     }
+}
+
+/// Placeholder for the prefix of element ids, replaced once the whole document is known.
+///
+/// It is a character XML does not allow, and [`xml_text`] drops such characters from every text
+/// written into the document, so it appears nowhere else.
+const ID_PREFIX: &str = "\u{1}";
+
+/// Returns the id of an element with the given name.
+fn id(name: &str) -> String {
+    format!("{ID_PREFIX}{name}")
+}
+
+/// Returns a reference to the element with the given name.
+fn url(name: &str) -> String {
+    format!("url(#{})", id(name))
+}
+
+/// Returns the 64-bit FNV-1a hash of the data, which stays the same across builds and platforms.
+fn fnv1a(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf29ce484222325, |hash, &byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    })
+}
+
+/// Returns the text with each character XML 1.0 does not allow, which no escaping can represent,
+/// replaced by `replacement`, borrowed if there is none.
+///
+/// Every text written into the document goes through it, so that the document stays well-formed.
+fn xml_text<'a>(text: &'a str, what: &str, replacement: &str) -> Cow<'a, str> {
+    if text.chars().all(is_xml_char) {
+        return Cow::Borrowed(text);
+    }
+    log::warn!("dropping characters XML does not allow from {what} {text:?}");
+    let mut result = String::with_capacity(text.len());
+    for c in text.chars() {
+        match is_xml_char(c) {
+            true => result.push(c),
+            false => result.push_str(replacement),
+        }
+    }
+    Cow::Owned(result)
+}
+
+/// Returns whether XML 1.0 allows the character in a document.
+fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | ' '..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
 }
 
 /// Builds an SVG path string from a contour, mapping grid coordinates with `fx` and `fy`.
@@ -833,7 +899,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         let (sw, sh) = ((width + 72.0).r2p(fp), (height + 72.0).r2p(fp));
         window = window.add(
             element::Filter::new()
-                .set("id", "shadow")
+                .set("id", id("shadow"))
                 .set("filterUnits", "userSpaceOnUse")
                 .set("x", sx)
                 .set("y", sy)
@@ -851,13 +917,13 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
                 "fill",
                 shadow.color.resolve(opt.mode).to_css_hex().to_string(),
             )
-            .set("filter", "url(#shadow)");
+            .set("filter", url("shadow"));
         // Keep the shadow outside the window, so that it does not show through
         // the window body when the background is not fully opaque.
         if bg_opacity.is_some() {
             window = window.add(
                 element::Mask::new()
-                    .set("id", "shadow-mask")
+                    .set("id", id("shadow-mask"))
                     .set("maskUnits", "userSpaceOnUse")
                     .set("x", sx)
                     .set("y", sy)
@@ -873,7 +939,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
                     )
                     .add(body().set("fill", "black")),
             );
-            shadow_rect = shadow_rect.set("mask", "url(#shadow-mask)");
+            shadow_rect = shadow_rect.set("mask", url("shadow-mask"));
         }
         window = window.add(shadow_rect);
     }
@@ -888,7 +954,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
     // header
     let header = &opt.window.header;
     window = window.add(
-        element::ClipPath::new().set("id", "header").add(
+        element::ClipPath::new().set("id", id("header")).add(
             element::Rectangle::new()
                 .set("width", width)
                 .set("height", header.height.r2p(fp)),
@@ -899,7 +965,7 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
         .set("ry", radius)
         .set("width", width)
         .set("height", 2.0 * header.height.r2p(fp))
-        .set("clip-path", "url(#header)");
+        .set("clip-path", url("header"));
     // Keep the title bar on an opaque background, so that a translucent header color
     // looks the same whatever the background opacity is.
     if bg_opacity.is_some() {
@@ -940,18 +1006,29 @@ fn make_window(opt: &Options, width: f32, height: f32, screen: element::SVG) -> 
             fp,
         );
         let char_width: f32 = opt.font.size * opt.font.metrics.width;
-        let title = trim_text_to_width(title, available_width, char_width, "…");
+        let title = trim_text_to_width(
+            &xml_text(title, "title", ""),
+            available_width,
+            char_width,
+            "…",
+        );
         if !title.is_empty() {
             let mut title_elem = element::Text::new(&title)
                 .set("x", (width / 2.0).r2p(fp))
                 .set("y", (hh2).r2p(fp))
                 .set("fill", cfg.color.resolve(opt.mode).to_css_hex().to_string())
                 .set("font-size", cfg.font.size.r2p(fp))
-                .set("font-family", cfg.font.family.join(", "))
+                .set(
+                    "font-family",
+                    xml_text(&cfg.font.family.join(", "), "title font family", "").into_owned(),
+                )
                 .set("text-anchor", "middle")
                 .set("dominant-baseline", "central");
             if let Some(weight) = &cfg.font.weight {
-                title_elem = title_elem.set("font-weight", weight.as_str())
+                title_elem = title_elem.set(
+                    "font-weight",
+                    xml_text(weight, "title font weight", "").into_owned(),
+                )
             }
             window = window.add(title_elem);
         }
@@ -1165,7 +1242,7 @@ fn collect_font_faces(opt: &Options, used_font_faces: HashSet<usize>) -> Result<
         .enumerate()
         .filter(|(i, _)| used_font_faces.contains(i))
         .map(|(_, face)| styles::FontFace {
-            font_family: face.family.clone(),
+            font_family: xml_text(&face.family, "font family", "").into_owned(),
             font_weight: match face.weight {
                 FontWeight::Normal => "normal".into(),
                 FontWeight::Bold => "bold".into(),
@@ -1179,7 +1256,7 @@ fn collect_font_faces(opt: &Options, used_font_faces: HashSet<usize>) -> Result<
                 FontStyle::Italic => "italic".into(),
                 FontStyle::Oblique => "oblique".into(),
             }),
-            src_url: face.url.to_string(),
+            src_url: xml_text(face.url.as_str(), "font url", "").into_owned(),
             format: face.format.map(|f| f.css()),
         })
         .collect::<Vec<_>>();

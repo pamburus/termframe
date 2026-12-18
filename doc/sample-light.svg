@@ -1,14 +1,14 @@
 <svg height="452" width="652" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="460" id="shadow" width="660" x="-32" y="-24">
+<filter filterUnits="userSpaceOnUse" height="460" id="tf122c5962-shadow" width="660" x="-32" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#000000c0" filter="url(#shadow)" height="388" rx="10" ry="10" width="588" x="4" y="12"/>
+<rect fill="#000000c0" filter="url(#tf122c5962-shadow)" height="388" rx="10" ry="10" width="588" x="4" y="12"/>
 <rect fill="#fafafa" height="388" rx="10" ry="10" width="588"/>
-<clipPath id="header">
+<clipPath id="tf122c5962-header">
 <rect height="28" width="588"/>
 </clipPath>
-<rect clip-path="url(#header)" fill="#eef0f1" height="56" rx="10" ry="10" width="588"/>
+<rect clip-path="url(#tf122c5962-header)" fill="#eef0f1" height="56" rx="10" ry="10" width="588"/>
 <line stroke="#80808080" stroke-width="0.5" x1="0" x2="588" y1="28" y2="28"/><text dominant-baseline="central" fill="#474747" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" x="294" y="14">termframe sample</text>
 <g>
 <circle cx="14" cy="14" fill="#ff5f56" r="6" stroke="#d85a51" stroke-width="0.5"/>
@@ -114,31 +114,31 @@
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42" font-weight="bold">Available </tspan><tspan fill="#383a42" font-weight="bold">Text </tspan><tspan fill="#383a42" font-weight="bold">Styles:</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="14.4">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Bold: </tspan><tspan fill="#383a42" font-weight="bold" x="10.2em">This </tspan><tspan fill="#383a42" font-weight="bold">is </tspan><tspan fill="#383a42" font-weight="bold">bold </tspan><tspan fill="#383a42" font-weight="bold">text</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Bold: </tspan><tspan>         </tspan><tspan fill="#383a42" font-weight="bold">This </tspan><tspan fill="#383a42" font-weight="bold">is </tspan><tspan fill="#383a42" font-weight="bold">bold </tspan><tspan fill="#383a42" font-weight="bold">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="28.8">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Dim: </tspan><tspan fill="#383a42" opacity="0.5" x="10.2em">This </tspan><tspan fill="#383a42" opacity="0.5">is </tspan><tspan fill="#383a42" opacity="0.5">dim </tspan><tspan fill="#383a42" opacity="0.5">text</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Dim: </tspan><tspan>          </tspan><tspan fill="#383a42" opacity="0.5">This </tspan><tspan fill="#383a42" opacity="0.5">is </tspan><tspan fill="#383a42" opacity="0.5">dim </tspan><tspan fill="#383a42" opacity="0.5">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="43.2">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Italic: </tspan><tspan fill="#383a42" font-style="italic" x="10.2em">This </tspan><tspan fill="#383a42" font-style="italic">is </tspan><tspan fill="#383a42" font-style="italic">italic </tspan><tspan fill="#383a42" font-style="italic">text</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Italic: </tspan><tspan>       </tspan><tspan fill="#383a42" font-style="italic">This </tspan><tspan fill="#383a42" font-style="italic">is </tspan><tspan fill="#383a42" font-style="italic">italic </tspan><tspan fill="#383a42" font-style="italic">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="57.6">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Underline: </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid" x="10.2em">This </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">is </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">underlined </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">text</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Underline: </tspan><tspan>    </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">This </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">is </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">underlined </tspan><tspan fill="#383a42" text-decoration="underline" text-decoration-style="solid">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="72">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Strikethrough: </tspan><tspan fill="#383a42" text-decoration="line-through">This </tspan><tspan fill="#383a42" text-decoration="line-through">is </tspan><tspan fill="#383a42" text-decoration="line-through">strikethrough </tspan><tspan fill="#383a42" text-decoration="line-through">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="86.4">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Reverse: </tspan><tspan fill="#fafafa" x="10.2em">This </tspan><tspan fill="#fafafa">is </tspan><tspan fill="#fafafa">reversed </tspan><tspan fill="#fafafa">text</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Reverse: </tspan><tspan>      </tspan><tspan fill="#fafafa">This </tspan><tspan fill="#fafafa">is </tspan><tspan fill="#fafafa">reversed </tspan><tspan fill="#fafafa">text</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="115.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42" font-weight="bold">Basic </tspan><tspan fill="#383a42" font-weight="bold">Foreground </tspan><tspan fill="#383a42" font-weight="bold">Colors:</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="129.6">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Normal: </tspan><tspan fill="#0f131e">Black</tspan><tspan fill="#e45649" x="9.6em">Red</tspan><tspan fill="#50a14f" x="12em">Green</tspan><tspan fill="#c18401" x="15.6em">Yellow</tspan><tspan fill="#0184bc" x="19.8em">Blue</tspan><tspan fill="#a626a4" x="22.8em">Magenta</tspan><tspan fill="#0997b3" x="27.6em">Cyan</tspan><tspan fill="#e8d9d9" x="30.6em">White</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Normal: </tspan><tspan fill="#0f131e">Black</tspan><tspan> </tspan><tspan fill="#e45649">Red</tspan><tspan> </tspan><tspan fill="#50a14f">Green</tspan><tspan> </tspan><tspan fill="#c18401">Yellow</tspan><tspan> </tspan><tspan fill="#0184bc">Blue</tspan><tspan> </tspan><tspan fill="#a626a4">Magenta</tspan><tspan> </tspan><tspan fill="#0997b3">Cyan</tspan><tspan> </tspan><tspan fill="#e8d9d9">White</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="144">
-<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Bright: </tspan><tspan fill="#797c83">Black</tspan><tspan fill="#f24c2d" x="9.6em">Red</tspan><tspan fill="#3db637" x="12em">Green</tspan><tspan fill="#e09d00" x="15.6em">Yellow</tspan><tspan fill="#2e63d6" x="19.8em">Blue</tspan><tspan fill="#d21fd1" x="22.8em">Magenta</tspan><tspan fill="#06b1d8" x="27.6em">Cyan</tspan><tspan fill="#ffffff" x="30.6em">White</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan fill="#383a42">• </tspan><tspan fill="#383a42">Bright: </tspan><tspan fill="#797c83">Black</tspan><tspan> </tspan><tspan fill="#f24c2d">Red</tspan><tspan> </tspan><tspan fill="#3db637">Green</tspan><tspan> </tspan><tspan fill="#e09d00">Yellow</tspan><tspan> </tspan><tspan fill="#2e63d6">Blue</tspan><tspan> </tspan><tspan fill="#d21fd1">Magenta</tspan><tspan> </tspan><tspan fill="#06b1d8">Cyan</tspan><tspan> </tspan><tspan fill="#ffffff">White</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="172.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42" font-weight="bold">Mixed </tspan><tspan fill="#383a42" font-weight="bold">Styles </tspan><tspan fill="#383a42" font-weight="bold">with </tspan><tspan fill="#383a42" font-weight="bold">Colors:</tspan></text>
@@ -159,7 +159,7 @@
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42" font-weight="bold">Basic </tspan><tspan fill="#383a42" font-weight="bold">Background </tspan><tspan fill="#383a42" font-weight="bold">Colors:</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="273.6">
-<text xml:space="preserve" y="0.96em"><tspan fill="#ffffff" x="0.6em">Black </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="6.6em">Red </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="11.4em">Green </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="17.4em">Yellow </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="24em">Blue </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="29.4em">Magenta </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#ffffff" x="36.6em">Cyan </tspan><tspan fill="#ffffff">BG </tspan><tspan fill="#000000" x="42em">White </tspan><tspan fill="#000000">BG </tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan> </tspan><tspan fill="#ffffff">Black </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Red </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Green </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Yellow </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Blue </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Magenta </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#ffffff">Cyan </tspan><tspan fill="#ffffff">BG </tspan><tspan> </tspan><tspan fill="#000000">White </tspan><tspan fill="#000000">BG </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="568.8" y="302.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42" font-weight="bold">24-bit </tspan><tspan fill="#383a42" font-weight="bold">True </tspan><tspan fill="#383a42" font-weight="bold">Color </tspan><tspan fill="#383a42" font-weight="bold">Background:</tspan></text>

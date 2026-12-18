@@ -224,7 +224,12 @@ def _run_coverage_analysis(quiet: bool) -> None:
                 "No justfile or Makefile found. Cannot run coverage."
             )
     except subprocess.CalledProcessError as e:
-        raise CoverageDiffError(f"Coverage analysis failed: {e}") from e
+        # In quiet mode the output is captured, so keep its end, where the cause is.
+        details = "\n".join((e.stderr or "").strip().splitlines()[-10:])
+        message = f"Coverage analysis failed: {e}"
+        if details:
+            message += f"\n{details}"
+        raise CoverageDiffError(message) from e
 
 
 def _is_project_file(file_path: str) -> bool:

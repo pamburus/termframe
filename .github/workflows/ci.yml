@@ -140,6 +140,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           scripts/test-bump-version.py
+          scripts/test-coverage-diff-analysis.py
           scripts/test-theme-changes.py
 
       - name: Install Cargo Binstall

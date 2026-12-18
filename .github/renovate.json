@@ -638,6 +638,16 @@
       "minimumReleaseAge": "7 days"
     },
     {
+      "description": "The app-token check is not required, so GitHub's own automerge would not wait for it; Renovate merges these updates itself once every check has passed",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "actions/create-github-app-token"
+      ],
+      "platformAutomerge": false
+    },
+    {
       "description": "Crates pinned to a pamburus/hl revision are first-party and have no release timestamp, which would hold them back indefinitely",
       "matchManagers": [
         "cargo"

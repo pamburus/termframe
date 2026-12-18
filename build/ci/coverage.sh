@@ -2,9 +2,23 @@
 
 set -euo pipefail
 
-export RUSTFLAGS="-C instrument-coverage"
+# Continuous mode (%c) writes the counters to the profile while the program runs, so the
+# profile keeps what a process did before a signal ended it. It needs extra build flags.
+RUSTFLAGS="-C instrument-coverage"
+case "$(uname -s)" in
+    Darwin)
+        # The runtime maps these sections onto the profile file, so they must start on a page boundary.
+        for section in __llvm_prf_cnts __llvm_prf_bits __llvm_prf_data; do
+            RUSTFLAGS+=" -C link-arg=-Wl,-sectalign,__DATA,${section},0x4000"
+        done
+        ;;
+    Linux)
+        RUSTFLAGS+=" -C llvm-args=-runtime-counter-relocation"
+        ;;
+esac
+export RUSTFLAGS
 export CARGO_TARGET_DIR="target/coverage"
-export LLVM_PROFILE_FILE="${PWD:?}/target/coverage/test-%m-%p.profraw"
+export LLVM_PROFILE_FILE="${PWD:?}/target/coverage/test-%m-%p%c.profraw"
 MAIN_EXECUTABLE="target/coverage/debug/termframe"
 
 LLVM_BIN=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's|host: ||p')/bin
@@ -49,6 +63,13 @@ function merge() {
         -o ${PROFDATA_FILE:?} \
         -sparse \
         ${LLVM_PROFILE_PATTERN:?}
+    # The runtime reports a failed setup only in the output of each test, and the profiles then hold nothing.
+    local summary
+    summary=$("${LLVM_BIN:?}/llvm-profdata" show ${PROFDATA_FILE:?})
+    if grep -qx 'Total functions: 0' <<<"${summary}"; then
+        echo "error: the profiles hold no counts" >&2
+        exit 1
+    fi
 }
 
 function report() {

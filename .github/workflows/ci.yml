@@ -272,6 +272,7 @@ jobs:
       - name: Generate code coverage
         run: |
           bash -x contrib/bin/setup.sh coverage
+          build/ci/test-coverage.sh
           bash -x build/ci/coverage.sh
 
       - name: Upload coverage to codecov.io

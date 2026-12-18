@@ -971,6 +971,11 @@ fn test_palette_builder_template_with_var_palette() {
 }
 
 fn render_with_background_opacity(opacity: f32, window: bool) -> String {
+    without_id_prefix(&render_with_shadow(opacity, window, Mode::Light))
+}
+
+/// Renders a line of text with a shadow, keeping the prefix of the element ids.
+fn render_with_shadow(opacity: f32, window: bool, mode: Mode) -> String {
     let mut attrs = CellAttributes::default();
     attrs.set_background(ColorAttribute::PaletteIndex(1));
 
@@ -985,6 +990,7 @@ fn render_with_background_opacity(opacity: f32, window: bool) -> String {
     settings.window.shadow = true;
     let mut options = Options {
         settings: Rc::new(settings),
+        mode,
         ..Options::sample()
     };
     options.window.shadow.enabled = true;
@@ -994,6 +1000,126 @@ fn render_with_background_opacity(opacity: f32, window: bool) -> String {
         .render(&surface, &mut output)
         .unwrap();
     String::from_utf8(output).unwrap()
+}
+
+/// Returns the prefix the document gives its element ids.
+fn id_prefix(svg: &str) -> &str {
+    let start = svg.find(r#"id="tf"#).expect("no prefixed id") + 4;
+    let prefix = &svg[start..start + 11];
+    assert!(
+        prefix[2..10].bytes().all(|b| b.is_ascii_hexdigit()) && prefix.ends_with('-'),
+        "{prefix}"
+    );
+    prefix
+}
+
+/// Returns the document with the prefix of its element ids removed.
+fn without_id_prefix(svg: &str) -> String {
+    if svg.contains(r#"id="tf"#) {
+        svg.replace(id_prefix(svg), "")
+    } else {
+        svg.to_string()
+    }
+}
+
+/// Returns whether the text has only characters XML 1.0 allows.
+fn is_xml_text(text: &str) -> bool {
+    text.chars().all(|c| {
+        matches!(c, '\t' | '\n' | '\r' | ' '..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
+    })
+}
+
+#[test]
+fn test_render_ids_unique_per_document() {
+    let render = |mode| render_with_shadow(0.5, true, mode);
+    let ids = |svg: &str| -> Vec<String> {
+        svg.split(r#" id=""#)
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap().to_string())
+            .collect()
+    };
+    let dark = render(Mode::Dark);
+    let light = render(Mode::Light);
+
+    // Dark and light variants placed in one page do not share any id.
+    let (dark_ids, light_ids) = (ids(&dark), ids(&light));
+    let prefix = id_prefix(&dark);
+    for name in ["shadow", "shadow-mask", "header"] {
+        assert!(dark_ids.contains(&format!("{prefix}{name}")), "{dark}");
+    }
+    let shared: Vec<_> = dark_ids
+        .iter()
+        .filter(|id| light_ids.contains(id))
+        .collect();
+    assert!(shared.is_empty(), "shared ids: {shared:?}");
+
+    // Every id in a document has its prefix, and every reference points to an id in the same document.
+    for svg in [&dark, &light] {
+        let prefix = id_prefix(svg);
+        assert!(is_xml_text(svg), "{svg}");
+        let ids = ids(svg);
+        assert!(ids.iter().all(|id| id.starts_with(prefix)), "{svg}");
+        let references: Vec<_> = svg
+            .split("url(#")
+            .skip(1)
+            .map(|reference| reference.split(')').next().unwrap())
+            .collect();
+        assert_eq!(references.len(), 4, "{svg}");
+        for target in references {
+            assert!(ids.iter().any(|id| id == target), "{target} in {svg}");
+        }
+    }
+
+    // The same document gets the same ids every time.
+    assert_eq!(render(Mode::Dark), dark);
+}
+
+#[test]
+fn test_render_drops_characters_xml_does_not_allow() {
+    let bad = "\u{0}\u{1}\u{8}\u{B}\u{C}\u{E}\u{1F}\u{FFFE}\u{FFFF}";
+
+    let mut settings = Settings::default();
+    settings.window.enabled = true;
+    let mut options = Options {
+        settings: Rc::new(settings),
+        title: Some(format!("a{bad}b")),
+        ..Options::sample()
+    };
+    options.font.family = vec![format!("Mono{bad}space")];
+    options.font.faces = vec![FontFace {
+        family: format!("Mono{bad}space"),
+        weight: FontWeight::Normal,
+        style: None,
+        format: None,
+        url: format!("mono{bad}space.ttf"),
+        chars: Rc::new(crate::render::CharSetFn(|_| true)),
+        metrics_match: true,
+    }];
+    options.window.title.font.family = vec![format!("Sans{bad}serif")];
+    options.window.title.font.weight = Some(format!("bo{bad}ld"));
+
+    let mut surface = Surface::new(40, 1);
+    surface.add_change(Change::Text(format!("c{bad}d")));
+
+    let mut output = Vec::new();
+    SvgRenderer::new(options)
+        .render(&surface, &mut output)
+        .unwrap();
+    let svg = String::from_utf8(output).unwrap();
+
+    assert!(is_xml_text(&svg), "{svg:?}");
+    for text in [
+        ">ab</text>",
+        r#"font-family="Sansserif""#,
+        r#"font-weight="bold""#,
+        r#"font-family="Monospace""#,
+        "font-family: Monospace;",
+        "monospace.ttf",
+        r##"<tspan fill="#000000">c "##,
+        "d </tspan>",
+    ] {
+        assert!(svg.contains(text), "{text} in {svg}");
+    }
 }
 
 #[test]
@@ -1071,4 +1197,39 @@ fn test_render_title_bar_stays_opaque_with_translucent_background() {
     // With an opaque background, the window body already serves as the backing.
     let svg = render_with_background_opacity(1.0, true);
     assert_eq!(header_fills(&svg).len(), 1, "{svg}");
+}
+
+#[test]
+fn test_render_keeps_cells_of_dropped_characters() {
+    let mut options = Options::sample();
+    options.font.faces = vec![FontFace {
+        family: "Monospace".into(),
+        weight: FontWeight::Normal,
+        style: None,
+        format: None,
+        url: "monospace.ttf".into(),
+        chars: Rc::new(crate::render::CharSetFn(|_| true)),
+        metrics_match: true,
+    }];
+
+    let mut surface = Surface::new(8, 1);
+    surface.add_change(Change::Text("x\u{FFFE}y z".into()));
+
+    let mut output = Vec::new();
+    SvgRenderer::new(options)
+        .render(&surface, &mut output)
+        .unwrap();
+    let svg = String::from_utf8(output).unwrap();
+
+    // The cell of the dropped character stays empty, so the text after it keeps its column.
+    assert!(
+        svg.contains(
+            r##"<text textLength="2.4em" x="0em" xml:space="preserve" y="0.9em"><tspan fill="#000000">x y </tspan></text>"##
+        ),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(r##"<tspan>    </tspan><tspan fill="#000000">z </tspan>"##),
+        "{svg}"
+    );
 }

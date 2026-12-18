@@ -129,3 +129,19 @@ fn height_with_maximum_only_limits_lines() {
     };
     assert!(height(&["-H", "..3"]) < height(&[]));
 }
+
+#[test]
+fn characters_xml_does_not_allow_are_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("input.txt");
+    std::fs::write(&input, "x\u{FFFE}y\u{FFFF}z\n").unwrap();
+    let output = Termframe::new(["--mode", "dark", "--title", "a\u{1}b\u{1F}c"])
+        .stdin_file(&input)
+        .stdout();
+    let allowed = |c: char| matches!(c, '\t' | '\n' | '\r' | ' '..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..);
+    assert!(output.chars().all(allowed), "{output:?}");
+    assert!(output.contains(">abc</text>"), "{output}");
+    for ch in ["x", "y", "z"] {
+        assert!(output.contains(&format!(">{ch}")), "{output}");
+    }
+}

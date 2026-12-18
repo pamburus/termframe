@@ -1,4 +1,7 @@
-#:schema https://raw.githubusercontent.com/pamburus/termframe/v0.11.2/schema/json/window-style.schema.json
+#:schema ../../schema/json/window-style.schema.json
+
+# Terminal window on macOS 27.
+# For the frame of macOS 11 Big Sur through macOS 15 Sequoia, use the `macos-sequoia` style.
 
 [window.margin]
 left = 32
@@ -8,18 +11,18 @@ bottom = 48
 
 [window.border]
 width = 0.5
-gap = 0.5
-radius = 10
-colors = { outer = { dark = "#000000", light = "#80808080" }, inner = { dark = "#f0f0f080", light = "#ffffff80" } }
+gap = 0.25
+radius = 16
+colors = { outer = { dark = "#000000ee", light = "#00000033" }, inner = "#ffffff29" }
 
 [window.header]
-height = 28
-color = { dark = "#383837", light = "#eef0f1" }
-border = { width = 0.5, color = { dark = "#000000c0", light = "#80808080" } }
+height = 32
+color = { dark = "#2a2a2d", light = "#ffffff" }
+border = { width = 0.5, color = { dark = "#00000066", light = "#0000001a" } }
 
 [window.title.color]
-dark = "#b3b3b3"
-light = "#474747"
+dark = "#9f9fa1"
+light = "#4c4c4c"
 
 [window.title.font]
 family = [
@@ -32,35 +35,89 @@ family = [
     "Arial",
     "sans-serif",
 ]
-size = 14
+size = 13
 weight = "bold"
 
 [window.buttons]
 position = "left"
 shape = "circle"
-size = 6
+size = 7
 
 [[window.buttons.items]]
-offset = 14
-fill = "#ff5f56"
-stroke-width = 0.5
-stroke = { dark = "#ff5f56", light = "#d85a51" }
+offset = 16
+fill = { dark = "#f6594e", light = "#fa6c62" }
+
+[window.buttons.items.overlay]
+# Bright rims along the top and the bottom edges, and soft glows inside them
+dark = [
+    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#fffffc" },
+    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#fffffc" },
+    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#fc9e9466" },
+    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#f4d5c413" },
+]
+# Darker edges, strongest at the sides, and a soft glow toward the bottom
+light = [
+    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#c30303e7" },
+    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#f1d7d773" },
+]
+
+[window.buttons.items.shadow]
+color = { dark = "#00000000", light = "#fa948c33" }
+y = 2.75
+blur = 0.6
+spread = -1.5
 
 [[window.buttons.items]]
-offset = 34
-fill = "#ffbd2e"
-stroke-width = 0.5
-stroke = { dark = "#ffbd2e", light = "#d19d36" }
+offset = 39
+fill = { dark = "#fcbe02", light = "#febe17" }
+
+[window.buttons.items.overlay]
+# Bright rims along the top and the bottom edges, and soft glows inside them
+dark = [
+    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#fefeb8fe" },
+    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#fdfdbcfe" },
+    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#fdfc307f" },
+    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#f7f74725" },
+]
+# Darker edges, strongest at the sides, and a soft glow toward the bottom
+light = [
+    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#a21203fd" },
+    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#fcfade71" },
+]
+
+[window.buttons.items.shadow]
+color = { dark = "#00000000", light = "#fdd56033" }
+y = 2.75
+blur = 0.6
+spread = -1.5
 
 [[window.buttons.items]]
-offset = 54
-fill = "#28c941"
-stroke-width = 0.5
-stroke = { dark = "#28c941", light = "#39ac42" }
+offset = 62
+fill = { dark = "#1fbd09", light = "#70d141" }
+
+[window.buttons.items.overlay]
+# Bright rims along the top and the bottom edges, and soft glows inside them
+dark = [
+    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#ddfec6fe" },
+    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#dcfec0fc" },
+    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#5cfc4972" },
+    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#5df75027" },
+]
+# Darker edges, strongest at the sides, and a soft glow toward the bottom
+light = [
+    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#054f04e9" },
+    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#faeafa7c" },
+]
+
+[window.buttons.items.shadow]
+color = { dark = "#00000000", light = "#a6e08b33" }
+y = 2.75
+blur = 0.6
+spread = -1.5
 
 [window.shadow]
 enabled = true
-color = "#000000c0"
+color = { dark = "#000000b3", light = "#00000066" }
 blur = 12
-x = 4
+x = 0
 y = 12

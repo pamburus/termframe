@@ -28,4 +28,5 @@ fn syntax_themes_are_filtered_by_tags() {
 fn window_styles_are_listed() {
     let output = Termframe::new(["--list-window-styles"]).stdout();
     assert!(has_line(&output, "macos"), "{output}");
+    assert!(has_line(&output, "macos-sequoia"), "{output}");
 }

@@ -210,7 +210,48 @@ pub struct WindowButton {
     pub fill: Option<SelectiveColor>,
     pub stroke: Option<SelectiveColor>,
     pub stroke_width: Option<Number>,
+    /// Blurred ellipses drawn in order over the fill within the button's shape, for shading,
+    /// the same in both modes or separate ones for the dark and the light mode.
+    pub overlay: Option<Selective<Layers<BlurredEllipse>>>,
+    pub shadow: Option<WindowButtonShadow>,
     pub icon: Option<WindowButtonIcon>,
+}
+
+/// One item or a list of items drawn in order.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(from = "OneOrMany<T>")]
+pub struct Layers<T>(pub Vec<T>);
+
+impl<T> From<OneOrMany<T>> for Layers<T> {
+    fn from(value: OneOrMany<T>) -> Self {
+        match value {
+            OneOrMany::One(item) => Self(vec![item]),
+            OneOrMany::Many(items) => Self(items),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OneOrMany<T> {
+    One(T),
+    Many(Vec<T>),
+}
+
+/// Shadow of a window button: a blurred copy of its shape under it.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "kebab-case")]
+pub struct WindowButtonShadow {
+    pub color: SelectiveColor,
+    #[serde(default)]
+    pub x: Number,
+    #[serde(default)]
+    pub y: Number,
+    #[serde(default)]
+    pub blur: Number,
+    /// How much larger than the button the shadow is, or smaller when negative.
+    #[serde(default)]
+    pub spread: Number,
 }
 
 /// Position of window buttons.
@@ -270,25 +311,74 @@ pub struct WindowShadow {
     pub blur: Number,
 }
 
-/// Color that can be either uniform or adaptive based on the mode.
+/// Value that can be either uniform or adaptive based on the mode.
 #[derive(Debug, Deserialize, Clone)]
-#[serde(rename_all = "kebab-case")]
 #[serde(untagged)]
-pub enum SelectiveColor {
-    Uniform(Color),
-    Adaptive { light: Color, dark: Color },
+pub enum Selective<T> {
+    Uniform(T),
+    Adaptive { light: T, dark: T },
 }
 
-impl SelectiveColor {
-    /// Resolves the color based on the mode.
-    pub fn resolve(&self, mode: Mode) -> &Color {
+impl<T> Selective<T> {
+    /// Resolves the value based on the mode.
+    pub fn resolve(&self, mode: Mode) -> &T {
         match self {
-            Self::Uniform(color) => color,
+            Self::Uniform(value) => value,
             Self::Adaptive { light, dark } => match mode {
                 Mode::Light => light,
                 Mode::Dark => dark,
             },
         }
+    }
+}
+
+/// Color that can be either uniform or adaptive based on the mode.
+pub type SelectiveColor = Selective<Color>;
+
+/// Ellipse blurred and clipped to the shape it is drawn over.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct BlurredEllipse {
+    pub ellipse: Ellipse,
+    pub color: Color,
+    /// Width of the outline in points, or none for a filled ellipse.
+    pub width: Option<Number>,
+    /// Standard deviation of the blur in points.
+    #[serde(default)]
+    pub blur: Number,
+}
+
+/// Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(try_from = "EllipseSpec")]
+pub struct Ellipse {
+    pub cx: Number,
+    pub cy: Number,
+    pub rx: Number,
+    pub ry: Number,
+}
+
+/// Ellipse as written in a window style file.
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+struct EllipseSpec {
+    #[serde(default)]
+    cx: Number,
+    #[serde(default)]
+    cy: Number,
+    rx: Number,
+    ry: Number,
+}
+
+impl TryFrom<EllipseSpec> for Ellipse {
+    type Error = &'static str;
+
+    fn try_from(spec: EllipseSpec) -> Result<Self, Self::Error> {
+        if f32::from(spec.rx) <= 0.0 || f32::from(spec.ry) <= 0.0 {
+            return Err("the radii of an ellipse must be positive");
+        }
+        let EllipseSpec { cx, cy, rx, ry } = spec;
+        Ok(Self { cx, cy, rx, ry })
     }
 }
 
@@ -301,3 +391,6 @@ pub struct Assets;
 
 static DEFAULT: LazyLock<Arc<WindowStyleConfig>> =
     LazyLock::new(|| Arc::new(WindowStyleConfig::load("macos").unwrap()));
+
+#[cfg(test)]
+mod tests;

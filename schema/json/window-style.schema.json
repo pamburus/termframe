@@ -45,24 +45,8 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "outer": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "dark": { "$ref": "#/definitions/hexColor" },
-                    "light": { "$ref": "#/definitions/hexColor" }
-                  },
-                  "required": ["dark", "light"]
-                },
-                "inner": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "dark": { "$ref": "#/definitions/hexColor" },
-                    "light": { "$ref": "#/definitions/hexColor" }
-                  },
-                  "required": ["dark", "light"]
-                }
+                "outer": { "$ref": "#/definitions/selectiveColor" },
+                "inner": { "$ref": "#/definitions/selectiveColor" }
               },
               "required": ["outer", "inner"]
             }
@@ -73,30 +57,14 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "color": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "dark": { "$ref": "#/definitions/hexColor" },
-                "light": { "$ref": "#/definitions/hexColor" }
-              },
-              "required": ["dark", "light"]
-            },
+            "color": { "$ref": "#/definitions/selectiveColor" },
             "height": { "type": "number" },
             "border": {
               "type": "object",
               "additionalProperties": false,
               "properties": {
                 "width": { "type": "number" },
-                "color": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "dark": { "$ref": "#/definitions/hexColor" },
-                    "light": { "$ref": "#/definitions/hexColor" }
-                  },
-                  "required": ["dark", "light"]
-                }
+                "color": { "$ref": "#/definitions/selectiveColor" }
               },
               "required": ["width", "color"]
             }
@@ -107,15 +75,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "color": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "dark": { "$ref": "#/definitions/hexColor" },
-                "light": { "$ref": "#/definitions/hexColor" }
-              },
-              "required": ["dark", "light"]
-            },
+            "color": { "$ref": "#/definitions/selectiveColor" },
             "font": {
               "type": "object",
               "additionalProperties": false,
@@ -158,15 +118,7 @@
                         "enum": ["close", "minimize", "maximize"]
                       },
                       "size": { "type": "number" },
-                      "stroke": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                          "dark": { "$ref": "#/definitions/hexColor" },
-                          "light": { "$ref": "#/definitions/hexColor" }
-                        },
-                        "required": ["dark", "light"]
-                      },
+                      "stroke": { "$ref": "#/definitions/selectiveColor" },
                       "stroke-width": { "type": "number" },
                       "stroke-linecap": { "type": "string" },
                       "roundness": { "type": "number" }
@@ -179,17 +131,36 @@
                       "stroke-linecap"
                     ]
                   },
-                  "fill": { "$ref": "#/definitions/hexColor" },
-                  "stroke": {
+                  "fill": { "$ref": "#/definitions/selectiveColor" },
+                  "stroke": { "$ref": "#/definitions/selectiveColor" },
+                  "stroke-width": { "type": "number" },
+                  "overlay": {
+                    "description": "Blurred ellipses drawn in order over the fill within the button's shape, for shading, the same in both modes or separate ones for the dark and the light mode.",
+                    "oneOf": [
+                      { "$ref": "#/definitions/layers" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "dark": { "$ref": "#/definitions/layers" },
+                          "light": { "$ref": "#/definitions/layers" }
+                        },
+                        "required": ["dark", "light"]
+                      }
+                    ]
+                  },
+                  "shadow": {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                      "dark": { "$ref": "#/definitions/hexColor" },
-                      "light": { "$ref": "#/definitions/hexColor" }
+                      "color": { "$ref": "#/definitions/selectiveColor" },
+                      "x": { "type": "number" },
+                      "y": { "type": "number" },
+                      "blur": { "type": "number" },
+                      "spread": { "type": "number" }
                     },
-                    "required": ["dark", "light"]
-                  },
-                  "stroke-width": { "type": "number" }
+                    "required": ["color"]
+                  }
                 },
                 "required": ["offset"]
               }
@@ -202,7 +173,7 @@
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
-            "color": { "$ref": "#/definitions/hexColor" },
+            "color": { "$ref": "#/definitions/selectiveColor" },
             "blur": { "type": "number" },
             "x": { "type": "number" },
             "y": { "type": "number" }
@@ -218,6 +189,46 @@
     "hexColor": {
       "type": "string",
       "pattern": "^#[0-9a-fA-F]{6,8}$"
+    },
+    "layers": {
+      "oneOf": [{ "$ref": "#/definitions/blurredEllipse" }, { "type": "array", "items": { "$ref": "#/definitions/blurredEllipse" } }]
+    },
+    "blurredEllipse": {
+      "description": "Ellipse blurred and clipped to the shape it is drawn over, filled or outlined.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ellipse": {
+          "description": "Center relative to the center of the shape, and radii, in points.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cx": { "type": "number", "default": 0 },
+            "cy": { "type": "number", "default": 0 },
+            "rx": { "type": "number", "exclusiveMinimum": 0 },
+            "ry": { "type": "number", "exclusiveMinimum": 0 }
+          },
+          "required": ["rx", "ry"]
+        },
+        "color": { "$ref": "#/definitions/hexColor" },
+        "width": { "description": "Width of the outline in points; a filled ellipse without it.", "type": "number", "exclusiveMinimum": 0 },
+        "blur": { "description": "Standard deviation of the blur in points.", "type": "number", "minimum": 0 }
+      },
+      "required": ["ellipse", "color"]
+    },
+    "selectiveColor": {
+      "oneOf": [
+        { "$ref": "#/definitions/hexColor" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dark": { "$ref": "#/definitions/hexColor" },
+            "light": { "$ref": "#/definitions/hexColor" }
+          },
+          "required": ["dark", "light"]
+        }
+      ]
     }
   }
 }

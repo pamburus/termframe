@@ -9,8 +9,9 @@ use crate::{
         Number, PaddingOption, Settings,
         mode::Mode,
         winstyle::{
-            Font, SelectiveColor, Window, WindowBorder, WindowBorderColors, WindowButtonIcon,
-            WindowButtons, WindowHeader, WindowShadow, WindowStyleConfig, WindowTitle,
+            Font, Layers, Selective, SelectiveColor, Window, WindowBorder, WindowBorderColors,
+            WindowButtonIcon, WindowButtons, WindowHeader, WindowShadow, WindowStyleConfig,
+            WindowTitle,
         },
     },
     render::{FontMetrics, FontOptions, FontWeights, Options},
@@ -217,6 +218,8 @@ fn test_calculate_available_width_with_buttons() {
             fill: None,
             stroke: None,
             stroke_width: None,
+            overlay: Default::default(),
+            shadow: None,
             icon: None,
         }],
     };
@@ -240,6 +243,8 @@ fn test_calculate_available_width_symmetrical_buttons() {
                 fill: None,
                 stroke: None,
                 stroke_width: None,
+                overlay: Default::default(),
+                shadow: None,
                 icon: None,
             },
             WindowButton {
@@ -247,6 +252,8 @@ fn test_calculate_available_width_symmetrical_buttons() {
                 fill: None,
                 stroke: None,
                 stroke_width: None,
+                overlay: Default::default(),
+                shadow: None,
                 icon: None,
             },
         ],
@@ -294,6 +301,8 @@ fn test_title_rendering_integration() {
             fill: None,
             stroke: None,
             stroke_width: None,
+            overlay: Default::default(),
+            shadow: None,
             icon: None,
         }],
     };
@@ -337,6 +346,8 @@ fn test_title_rendering_with_multiple_button_styles() {
                 fill: None,
                 stroke: None,
                 stroke_width: None,
+                overlay: Default::default(),
+                shadow: None,
                 icon: None,
             },
             WindowButton {
@@ -344,6 +355,8 @@ fn test_title_rendering_with_multiple_button_styles() {
                 fill: None,
                 stroke: None,
                 stroke_width: None,
+                overlay: Default::default(),
+                shadow: None,
                 icon: None,
             },
             WindowButton {
@@ -351,6 +364,8 @@ fn test_title_rendering_with_multiple_button_styles() {
                 fill: None,
                 stroke: None,
                 stroke_width: None,
+                overlay: Default::default(),
+                shadow: None,
                 icon: None,
             },
         ],
@@ -436,6 +451,8 @@ fn test_title_rendering_attributes() {
             fill: None,
             stroke: None,
             stroke_width: None,
+            overlay: Default::default(),
+            shadow: None,
             icon: None,
         }],
     };
@@ -859,6 +876,8 @@ fn test_make_buttons_icon_kinds() {
         fill: None,
         stroke: None,
         stroke_width: None,
+        overlay: Default::default(),
+        shadow: None,
         icon: icon(kind),
     };
 
@@ -874,10 +893,10 @@ fn test_make_buttons_icon_kinds() {
         ],
     };
 
-    let svg = make_buttons(&options, 100.0).to_string();
+    let svg = buttons_svg(&options);
     assert_eq!(svg.matches("<circle").count(), 2);
-    assert!(svg.contains(r#"d="M7,11 13,17 M7,17 13,11""#), "{svg}");
-    assert!(svg.contains(r#"d="M27,14 33,14""#), "{svg}");
+    assert!(svg.contains(r#"d="M7,13 13,19 M7,19 13,13""#), "{svg}");
+    assert!(svg.contains(r#"d="M27,16 33,16""#), "{svg}");
     assert_eq!(svg.matches(r#"stroke-linecap="round""#).count(), 2);
 }
 
@@ -894,6 +913,8 @@ fn test_make_buttons_icon_stroke() {
             fill: None,
             stroke: None,
             stroke_width: None,
+            overlay: Default::default(),
+            shadow: None,
             icon: Some(WindowButtonIcon {
                 kind: WindowButtonIconKind::Maximize,
                 size: Number::from(6.0),
@@ -905,7 +926,7 @@ fn test_make_buttons_icon_stroke() {
         }],
     };
 
-    let svg = make_buttons(&options, 100.0).to_string();
+    let svg = buttons_svg(&options);
     assert!(svg.contains(r##"stroke="#123456""##));
 }
 
@@ -971,11 +992,22 @@ fn test_palette_builder_template_with_var_palette() {
 }
 
 fn render_with_background_opacity(opacity: f32, window: bool) -> String {
-    without_id_prefix(&render_with_shadow(opacity, window, Mode::Light))
+    render_with_options(opacity, window, |_| {})
 }
 
-/// Renders a line of text with a shadow, keeping the prefix of the element ids.
-fn render_with_shadow(opacity: f32, window: bool, mode: Mode) -> String {
+/// Renders a line of text with a shadow in the light mode, changed by `configure`,
+/// with the prefix of the element ids removed.
+fn render_with_options(opacity: f32, window: bool, configure: impl FnOnce(&mut Options)) -> String {
+    without_id_prefix(&render_with_shadow(opacity, window, Mode::Light, configure))
+}
+
+/// Renders a line of text with a shadow in `mode`, changed by `configure`, keeping the prefix of the element ids.
+fn render_with_shadow(
+    opacity: f32,
+    window: bool,
+    mode: Mode,
+    configure: impl FnOnce(&mut Options),
+) -> String {
     let mut attrs = CellAttributes::default();
     attrs.set_background(ColorAttribute::PaletteIndex(1));
 
@@ -994,6 +1026,7 @@ fn render_with_shadow(opacity: f32, window: bool, mode: Mode) -> String {
         ..Options::sample()
     };
     options.window.shadow.enabled = true;
+    configure(&mut options);
 
     let mut output = Vec::new();
     SvgRenderer::new(options)
@@ -1031,7 +1064,7 @@ fn is_xml_text(text: &str) -> bool {
 
 #[test]
 fn test_render_ids_unique_per_document() {
-    let render = |mode| render_with_shadow(0.5, true, mode);
+    let render = |mode| render_with_shadow(0.5, true, mode, |_| {});
     let ids = |svg: &str| -> Vec<String> {
         svg.split(r#" id=""#)
             .skip(1)
@@ -1064,7 +1097,8 @@ fn test_render_ids_unique_per_document() {
             .skip(1)
             .map(|reference| reference.split(')').next().unwrap())
             .collect();
-        assert_eq!(references.len(), 4, "{svg}");
+        // The window's four references, and those of the buttons' shadows and overlays.
+        assert!(references.len() > 4, "{svg}");
         for target in references {
             assert!(ids.iter().any(|id| id == target), "{target} in {svg}");
         }
@@ -1122,6 +1156,11 @@ fn test_render_drops_characters_xml_does_not_allow() {
     }
 }
 
+/// Returns the window buttons as SVG.
+fn buttons_svg(options: &Options) -> String {
+    make_buttons(options, 100.0).to_string()
+}
+
 #[test]
 fn test_render_opaque_background_at_full_opacity() {
     for window in [false, true] {
@@ -1149,7 +1188,7 @@ fn test_render_transparent_background_without_window() {
 fn test_render_translucent_background_with_window() {
     let svg = render_with_background_opacity(0.5, true);
     // The window body is translucent, and the shadow mask cuts out the same shape.
-    let body = r#"height="56.8" rx="10" ry="10" width="76.8"/>"#;
+    let body = r#"height="60.8" rx="16" ry="16" width="76.8"/>"#;
     assert!(
         svg.contains(&format!(
             r##"<rect fill="#ffffff" fill-opacity="0.5" {body}"##
@@ -1168,6 +1207,22 @@ fn test_render_translucent_background_with_window() {
     assert!(svg.contains(r#"mask="url(#shadow-mask)""#), "{svg}");
     // The title bar keeps its fill.
     assert_eq!(svg.matches("fill-opacity").count(), 1, "{svg}");
+}
+
+#[test]
+fn test_render_shadow_filter_covers_blur() {
+    let svg = render_with_options(1.0, true, |options| {
+        options.window.shadow.blur = Number::from(10.0);
+        options.window.shadow.x = Number::from(2.0);
+        options.window.shadow.y = Number::from(4.0);
+    });
+    // The filter region reaches three standard deviations around the shifted shadow.
+    assert!(
+        svg.contains(
+            r#"<filter filterUnits="userSpaceOnUse" height="120.8" id="shadow" width="136.8" x="-28" y="-26">"#
+        ),
+        "{svg}"
+    );
 }
 
 #[test]
@@ -1192,7 +1247,9 @@ fn test_render_title_bar_stays_opaque_with_translucent_background() {
     let fills = header_fills(&svg);
     assert_eq!(fills.len(), 2, "{svg}");
     assert_eq!(fills[0], "#ffffff", "{svg}");
-    assert_ne!(fills[1], "#ffffff", "{svg}");
+    let options = Options::sample();
+    let header = options.window.header.color.resolve(options.mode);
+    assert_eq!(fills[1], header.to_css_hex().to_string(), "{svg}");
 
     // With an opaque background, the window body already serves as the backing.
     let svg = render_with_background_opacity(1.0, true);
@@ -1232,4 +1289,616 @@ fn test_render_keeps_cells_of_dropped_characters() {
         svg.contains(r##"<tspan>    </tspan><tspan fill="#000000">z </tspan>"##),
         "{svg}"
     );
+}
+
+#[test]
+fn test_make_buttons_square_paint() {
+    let mut options = Options::sample();
+    options.window.buttons = WindowButtons {
+        position: WindowButtonsPosition::Right,
+        shape: Some(WindowButtonShape::Square),
+        size: Number::from(10.0),
+        roundness: Some(Number::from(2.0)),
+        items: vec![WindowButton {
+            offset: Number::from(10.0),
+            fill: Some(SelectiveColor::Uniform(Color::from_rgba8(
+                0x12, 0x34, 0x56, 255,
+            ))),
+            stroke: None,
+            stroke_width: None,
+            overlay: Default::default(),
+            shadow: None,
+            icon: None,
+        }],
+    };
+
+    let svg = buttons_svg(&options);
+    assert!(
+        svg.contains(
+            r##"<rect fill="#123456" height="10" rx="2" ry="2" width="10" x="85" y="11"/>"##
+        ),
+        "{svg}"
+    );
+}
+
+/// Returns options with circle buttons of radius 5 at x 10, 30, ... and y 16, styled by `items`,
+/// the `[[window.buttons.items]]` tables of a window style.
+fn overlay_options(items: &str) -> Options {
+    let style: WindowStyleConfig = toml::from_str(&format!(
+        r##"
+        [window]
+        margin = 0
+        border = {{ width = 0, radius = 0, colors = {{ outer = "#000000", inner = "#000000" }} }}
+        header = {{ height = 32, color = "#000000", border = {{ width = 0, color = "#000000" }} }}
+        title = {{ color = "#000000", font = {{ family = ["sans-serif"], size = 10 }} }}
+
+        [window.buttons]
+        position = "left"
+        shape = "circle"
+        size = 5
+
+        {items}
+
+        [window.shadow]
+        enabled = false
+        color = "#000000"
+        x = 0
+        y = 0
+        blur = 0
+        "##
+    ))
+    .unwrap();
+
+    let mut options = Options::sample();
+    options.window = style.window;
+    options
+}
+
+/// Returns the ids that the `attr` attributes of `svg` refer to with `url(#...)`, in order.
+fn url_ids<'a>(svg: &'a str, attr: &str) -> Vec<&'a str> {
+    svg.split(&format!(" {attr}=\"url(#"))
+        .skip(1)
+        .map(|rest| rest.split(')').next().unwrap())
+        .collect()
+}
+
+#[test]
+fn test_make_buttons_overlay() {
+    let ellipses = r##"overlay = [
+            { ellipse = { cy = 2, rx = 8, ry = 8 }, width = 1, blur = 0.25, color = "#ffffff" },
+            { ellipse = { cx = -1, cy = -3.5, rx = 4, ry = 1 }, blur = 1, color = "#ff000080" },
+        ]"##;
+    let mut options = overlay_options(&format!(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        {ellipses}
+
+        [[window.buttons.items]]
+        offset = 30
+        fill = "#abcdef"
+        {ellipses}
+        "##
+    ));
+
+    let svg = buttons_svg(&options);
+    let clips = url_ids(&svg, "clip-path");
+    let filters = url_ids(&svg, "filter");
+    assert_eq!(clips.len(), 2, "{svg}");
+    assert_eq!(filters.len(), 4, "{svg}");
+    // The ellipses are placed relative to the button's center, clipped to its shape over its fill.
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<circle cx="10" cy="16" fill="#123456" r="5"/>"##,
+                "\n",
+                r##"<clipPath id="{clip}">"##,
+                "\n",
+                r##"<circle cx="10" cy="16" r="5"/>"##,
+                "\n</clipPath>\n",
+            ),
+            clip = clips[0],
+        )),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<g clip-path="url(#{clip})">"##,
+                "\n",
+                r##"<ellipse cx="10" cy="18" fill="none" filter="url(#{rim})" rx="8" ry="8" stroke="#ffffff" stroke-width="1"/>"##,
+                "\n",
+                r##"<ellipse cx="9" cy="12.5" fill="#ff000080" filter="url(#{glow})" rx="4" ry="1"/>"##,
+                "\n</g>",
+            ),
+            clip = clips[0],
+            rim = filters[0],
+            glow = filters[1],
+        )),
+        "{svg}"
+    );
+    // A blur within the default filter region needs no region of its own.
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<filter id="{rim}">"##,
+                "\n",
+                r##"<feGaussianBlur stdDeviation="0.25"/>"##,
+            ),
+            rim = filters[0],
+        )),
+        "{svg}"
+    );
+    // A larger blur gets a region relative to the ellipse that covers three standard deviations.
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<filter height="400%" id="{glow}" width="176%" x="-38%" y="-150%">"##,
+                "\n",
+                r##"<feGaussianBlur stdDeviation="1"/>"##,
+            ),
+            glow = filters[1],
+        )),
+        "{svg}"
+    );
+    // The same ellipses on another button share the filters, and each different shape has its own clip.
+    assert_eq!(filters[..2], filters[2..], "{svg}");
+    assert_eq!(svg.matches("<filter ").count(), 2, "{svg}");
+    assert_ne!(clips[0], clips[1], "{svg}");
+
+    // Square buttons are clipped to their own shape.
+    options.window.buttons.shape = Some(WindowButtonShape::Square);
+    let svg = buttons_svg(&options);
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<clipPath id="{clip}">"##,
+                "\n",
+                r##"<rect height="5" width="5" x="7.5" y="13.5"/>"##,
+            ),
+            clip = url_ids(&svg, "clip-path")[0],
+        )),
+        "{svg}"
+    );
+}
+
+#[test]
+fn test_make_buttons_overlay_per_mode() {
+    let mut options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+
+        [window.buttons.items.overlay]
+        light = [
+            { ellipse = { rx = 1, ry = 1 }, color = "#ff0000" },
+            { ellipse = { rx = 2, ry = 2 }, blur = 2, color = "#00ff00" },
+        ]
+        dark = { ellipse = { rx = 2, ry = 2 }, blur = 1, color = "#0000ff" }
+        "##,
+    );
+
+    // The layers are drawn in order, and a sharp one needs no filter.
+    options.mode = Mode::Light;
+    let light = buttons_svg(&options);
+    assert!(
+        light.contains(concat!(
+            r##"<ellipse cx="10" cy="16" fill="#ff0000" rx="1" ry="1"/>"##,
+            "\n",
+            r##"<ellipse cx="10" cy="16" fill="#00ff00" filter="url(#"##,
+        )),
+        "{light}"
+    );
+    assert_eq!(url_ids(&light, "filter").len(), 1, "{light}");
+
+    // The dark mode has layers of its own.
+    options.mode = Mode::Dark;
+    let dark = buttons_svg(&options);
+    assert_eq!(dark.matches("<ellipse ").count(), 1, "{dark}");
+    assert!(dark.contains(r##"fill="#0000ff""##), "{dark}");
+
+    // Different blurs get different ids, so both modes can be in one document.
+    assert_ne!(url_ids(&light, "filter"), url_ids(&dark, "filter"));
+    // The same shape gets the same clip in both modes.
+    assert_eq!(url_ids(&light, "clip-path"), url_ids(&dark, "clip-path"));
+}
+
+#[test]
+fn test_make_buttons_overlay_radius_rounded_to_zero() {
+    let mut options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        overlay = [
+            { ellipse = { rx = 0.4, ry = 3 }, blur = 1, color = "#ff0000" },
+            { ellipse = { rx = 3, ry = 0.0004 }, color = "#00ff00" },
+            { ellipse = { rx = 3, ry = 3 }, blur = 1, color = "#0000ff" },
+        ]
+        "##,
+    );
+    Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+
+    // An ellipse with a radius that rounds to zero draws nothing, so it is left out with its filter,
+    // and the other layers are still drawn.
+    let svg = buttons_svg(&options);
+    assert!(!svg.contains("inf"), "{svg}");
+    assert!(
+        !svg.contains(r#"rx="0""#) && !svg.contains(r#"ry="0""#),
+        "{svg}"
+    );
+    assert!(
+        !svg.contains("#ff0000") && !svg.contains("#00ff00"),
+        "{svg}"
+    );
+    assert_eq!(svg.matches("<ellipse ").count(), 1, "{svg}");
+    assert!(svg.contains(r##"fill="#0000ff""##), "{svg}");
+    assert_eq!(svg.matches("<filter ").count(), 1, "{svg}");
+}
+
+#[test]
+fn test_make_buttons_overlay_under_stroke() {
+    let mut options = Options::sample();
+    options.window.buttons = WindowButtons {
+        position: WindowButtonsPosition::Left,
+        shape: Some(WindowButtonShape::Circle),
+        size: Number::from(6.0),
+        roundness: None,
+        items: vec![WindowButton {
+            offset: Number::from(10.0),
+            fill: Some(SelectiveColor::Uniform(Color::from_rgba8(0xff, 0, 0, 255))),
+            stroke: Some(SelectiveColor::Uniform(Color::from_rgba8(0, 0xff, 0, 255))),
+            stroke_width: Some(Number::from(2.0)),
+            overlay: Some(Selective::Uniform(Layers(vec![
+                toml::from_str(
+                    r##"ellipse = { rx = 6, ry = 6 }
+                    color = "#0000ff""##,
+                )
+                .unwrap(),
+            ]))),
+            shadow: None,
+            icon: None,
+        }],
+    };
+
+    // The overlay covers the fill, and the whole stroke stays on top of it.
+    let svg = buttons_svg(&options);
+    let clip = url_ids(&svg, "clip-path")[0];
+    assert_eq!(
+        svg,
+        format!(
+            concat!(
+                "<g>\n",
+                r##"<circle cx="10" cy="16" fill="#ff0000" r="6"/>"##,
+                "\n",
+                r##"<clipPath id="{clip}">"##,
+                "\n",
+                r##"<circle cx="10" cy="16" r="6"/>"##,
+                "\n</clipPath>\n",
+                r##"<g clip-path="url(#{clip})">"##,
+                "\n",
+                r##"<ellipse cx="10" cy="16" fill="#0000ff" rx="6" ry="6"/>"##,
+                "\n</g>\n",
+                r##"<circle cx="10" cy="16" fill="none" r="6" stroke="#00ff00" stroke-width="2"/>"##,
+                "\n</g>"
+            ),
+            clip = clip,
+        )
+    );
+}
+
+#[test]
+fn test_make_buttons_shadow() {
+    let style: WindowStyleConfig = toml::from_str(
+        r##"
+        [window]
+        margin = 0
+        border = { width = 0, radius = 0, colors = { outer = "#000000", inner = "#000000" } }
+        header = { height = 32, color = "#000000", border = { width = 0, color = "#000000" } }
+        title = { color = "#000000", font = { family = ["sans-serif"], size = 10 } }
+
+        [window.buttons]
+        position = "left"
+        shape = "circle"
+        size = 5
+        roundness = 2
+
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        shadow = { color = { dark = "#00000000", light = "#ff000080" }, y = 1, blur = 0.5, spread = -1 }
+
+        [[window.buttons.items]]
+        offset = 30
+        fill = "#abcdef"
+        shadow = { color = "#00ff00" }
+
+        [window.shadow]
+        enabled = false
+        color = "#000000"
+        x = 0
+        y = 0
+        blur = 0
+        "##,
+    )
+    .unwrap();
+
+    let mut options = Options::sample();
+    options.window = style.window;
+    options.mode = Mode::Light;
+
+    // A blurred shadow, moved and shrunk, under the button.
+    let svg = buttons_svg(&options);
+    let filters = url_ids(&svg, "filter");
+    // A sharp shadow needs no filter.
+    assert_eq!(filters.len(), 1, "{svg}");
+    assert!(
+        svg.contains(&format!(
+            concat!(
+                r##"<filter height="138%" id="{id}" width="138%" x="-19%" y="-19%">"##,
+                "\n",
+                r##"<feGaussianBlur stdDeviation="0.5"/>"##,
+                "\n</filter>\n",
+                r##"<circle cx="10" cy="17" fill="#ff000080" filter="url(#{id})" r="4"/>"##,
+            ),
+            id = filters[0],
+        )),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(r##"<circle cx="30" cy="16" fill="#00ff00" r="5"/>"##),
+        "{svg}"
+    );
+
+    // A transparent shadow is not drawn.
+    options.mode = Mode::Dark;
+    let svg = buttons_svg(&options);
+    assert!(!svg.contains("<filter"), "{svg}");
+    assert_eq!(svg.matches("<circle cx=\"10\"").count(), 1, "{svg}");
+
+    // Square shadows shrink their size and corners.
+    options.mode = Mode::Light;
+    options.window.buttons.shape = Some(WindowButtonShape::Square);
+    let svg = buttons_svg(&options);
+    assert!(
+        svg.contains(&format!(
+            r##"<rect fill="#ff000080" filter="url(#{id})" height="3" rx="1" ry="1" width="3" x="8.5" y="15.5"/>"##,
+            id = url_ids(&svg, "filter")[0],
+        )),
+        "{svg}"
+    );
+}
+
+#[test]
+fn test_make_buttons_shadows_under_all_buttons() {
+    let options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        shadow = { color = "#ff0000", x = -3, blur = 1 }
+
+        [[window.buttons.items]]
+        offset = 20
+        fill = "#abcdef"
+        shadow = { color = "#00ff00", x = -3, blur = 1 }
+        "##,
+    );
+
+    // A shadow that reaches the button before it is drawn under it, as all shadows come first.
+    let svg = buttons_svg(&options);
+    let position = |text: &str| svg.find(text).unwrap_or_else(|| panic!("{text} in {svg}"));
+    let shadows = [
+        position(r##"fill="#ff0000""##),
+        position(r##"fill="#00ff00""##),
+    ];
+    let buttons = [
+        position(r##"fill="#123456""##),
+        position(r##"fill="#abcdef""##),
+    ];
+    assert!(shadows.iter().max() < buttons.iter().min(), "{svg}");
+}
+
+#[test]
+fn test_make_buttons_shared_shadow_filter() {
+    let options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        shadow = { color = "#ff0000", y = 1, blur = 0.5 }
+
+        [[window.buttons.items]]
+        offset = 30
+        fill = "#abcdef"
+        shadow = { color = "#00ff00", y = 1, blur = 0.5 }
+
+        [[window.buttons.items]]
+        offset = 50
+        fill = "#abcdef"
+        shadow = { color = "#00ff00", y = 1, blur = 1 }
+        "##,
+    );
+
+    // Shadows of the same size and blur share a filter wherever they are.
+    let svg = buttons_svg(&options);
+    let filters = url_ids(&svg, "filter");
+    assert_eq!(filters.len(), 3, "{svg}");
+    assert_eq!(filters[0], filters[1], "{svg}");
+    assert_ne!(filters[1], filters[2], "{svg}");
+    assert_eq!(svg.matches("<filter ").count(), 2, "{svg}");
+}
+
+/// Returns the numeric attribute `name` of the first `tag` element in `svg` that contains `marker`.
+fn element_attr(svg: &str, tag: &str, marker: &str, name: &str) -> f32 {
+    element_attr_text(svg, tag, marker, name).parse().unwrap()
+}
+
+/// Returns the text of the attribute `name` of the first `tag` element in `svg` that contains `marker`.
+fn element_attr_text<'a>(svg: &'a str, tag: &str, marker: &str, name: &str) -> &'a str {
+    let element = svg
+        .split(&format!("<{tag} "))
+        .skip(1)
+        .map(|rest| rest.split('>').next().unwrap())
+        .find(|element| element.contains(marker))
+        .unwrap_or_else(|| panic!("no <{tag}> with {marker} in {svg}"));
+    let value = element
+        .split(&format!(" {name}=\""))
+        .nth(1)
+        .or_else(|| element.strip_prefix(&format!("{name}=\"")))
+        .unwrap_or_else(|| panic!("no {name} in <{tag} {element}>"));
+    value.split('"').next().unwrap()
+}
+
+/// Asserts that the filter region reaches three standard deviations around the box on every side.
+///
+/// The region is in coordinates, or in percents of the box.
+fn assert_blur_region_covers(svg: &str, filter: &str, sigma: f32, shape: [f32; 4]) {
+    let [left, top, right, bottom] = shape;
+    let marker = format!(r#"id="{filter}""#);
+    let attr = |name, origin: f32, size: f32| {
+        let text = element_attr_text(svg, "filter", &marker, name);
+        match text.strip_suffix('%') {
+            Some(percent) => origin + size * percent.parse::<f32>().unwrap() / 100.0,
+            None => text.parse().unwrap(),
+        }
+    };
+    let (width, height) = (right - left, bottom - top);
+    let fx = attr("x", left, width);
+    let fy = attr("y", top, height);
+    let fw = attr("width", 0.0, width);
+    let fh = attr("height", 0.0, height);
+    let margin = sigma * 3.0;
+    assert!(left - fx >= margin, "left: {svg}");
+    assert!(top - fy >= margin, "top: {svg}");
+    assert!(fx + fw - right >= margin, "right: {svg}");
+    assert!(fy + fh - bottom >= margin, "bottom: {svg}");
+}
+
+#[test]
+fn test_shadow_filter_region_low_precision() {
+    // The window shadow, with a blur and offsets that are rounded when written.
+    let svg = render_with_options(1.0, true, |options| {
+        Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+        options.window.shadow.blur = Number::from(0.5);
+        options.window.shadow.x = Number::from(-0.5);
+        options.window.shadow.y = Number::from(-0.5);
+    });
+    let marker = r#"filter="url(#shadow)""#;
+    let sigma = element_attr(&svg, "feGaussianBlur", "stdDeviation", "stdDeviation");
+    let x = element_attr(&svg, "rect", marker, "x");
+    let y = element_attr(&svg, "rect", marker, "y");
+    let width = element_attr(&svg, "rect", marker, "width");
+    let height = element_attr(&svg, "rect", marker, "height");
+    assert_blur_region_covers(&svg, "shadow", sigma, [x, y, x + width, y + height]);
+
+    // A button shadow, round and square.
+    let style: WindowStyleConfig = toml::from_str(
+        r##"
+        [window]
+        margin = 0
+        border = { width = 0, radius = 0, colors = { outer = "#000000", inner = "#000000" } }
+        header = { height = 32, color = "#000000", border = { width = 0, color = "#000000" } }
+        title = { color = "#000000", font = { family = ["sans-serif"], size = 10 } }
+
+        [window.buttons]
+        position = "left"
+        shape = "circle"
+        size = 5
+
+        [[window.buttons.items]]
+        offset = 10.5
+        fill = "#123456"
+        shadow = { color = "#000000", x = 0.5, y = -0.5, blur = 0.5, spread = -0.5 }
+
+        [window.shadow]
+        enabled = false
+        color = "#000000"
+        x = 0
+        y = 0
+        blur = 0
+        "##,
+    )
+    .unwrap();
+    let mut options = Options::sample();
+    options.window = style.window;
+    Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+
+    let svg = buttons_svg(&options);
+    let id = url_ids(&svg, "filter")[0].to_owned();
+    let marker = &format!(r#"filter="url(#{id})""#);
+    let sigma = element_attr(&svg, "feGaussianBlur", "stdDeviation", "stdDeviation");
+    let cx = element_attr(&svg, "circle", marker, "cx");
+    let cy = element_attr(&svg, "circle", marker, "cy");
+    let r = element_attr(&svg, "circle", marker, "r");
+    assert_blur_region_covers(&svg, &id, sigma, [cx - r, cy - r, cx + r, cy + r]);
+
+    options.window.buttons.shape = Some(WindowButtonShape::Square);
+    let svg = buttons_svg(&options);
+    let id = url_ids(&svg, "filter")[0].to_owned();
+    let marker = &format!(r#"filter="url(#{id})""#);
+    let x = element_attr(&svg, "rect", marker, "x");
+    let y = element_attr(&svg, "rect", marker, "y");
+    let size = element_attr(&svg, "rect", marker, "width");
+    assert_blur_region_covers(&svg, &id, sigma, [x, y, x + size, y + size]);
+}
+
+#[test]
+fn test_make_buttons_shadow_shrunk_to_nothing() {
+    let style: WindowStyleConfig = toml::from_str(
+        r##"
+        [window]
+        margin = 0
+        border = { width = 0, radius = 0, colors = { outer = "#000000", inner = "#000000" } }
+        header = { height = 32, color = "#000000", border = { width = 0, color = "#000000" } }
+        title = { color = "#000000", font = { family = ["sans-serif"], size = 10 } }
+
+        [window.buttons]
+        position = "left"
+        shape = "circle"
+        size = 5
+        roundness = 1
+
+        [[window.buttons.items]]
+        offset = 10
+        fill = "#123456"
+        shadow = { color = "#ff0000", blur = 1, spread = -6 }
+
+        [[window.buttons.items]]
+        offset = 30
+        fill = "#abcdef"
+        shadow = { color = "#00ff00", blur = 1, spread = -2 }
+
+        [window.shadow]
+        enabled = false
+        color = "#000000"
+        x = 0
+        y = 0
+        blur = 0
+        "##,
+    )
+    .unwrap();
+    let mut options = Options::sample();
+    options.window = style.window;
+
+    for shape in [WindowButtonShape::Circle, WindowButtonShape::Square] {
+        options.window.buttons.shape = Some(shape);
+        let svg = buttons_svg(&options);
+        // A shadow shrunk past the button's size is not drawn, and no size is negative.
+        assert!(!svg.contains("#ff0000"), "{svg}");
+        assert_eq!(svg.matches("<filter ").count(), 1, "{svg}");
+        for size in ["r", "rx", "ry", "width", "height"] {
+            assert!(!svg.contains(&format!(" {size}=\"-")), "{size}: {svg}");
+        }
+        // A shadow that is still there after shrinking is drawn.
+        assert!(
+            svg.contains(&format!(
+                r##"fill="#00ff00" filter="url(#{id})""##,
+                id = url_ids(&svg, "filter")[0],
+            )),
+            "{svg}"
+        );
+    }
 }

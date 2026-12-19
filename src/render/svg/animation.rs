@@ -15,8 +15,9 @@ use svg::{Document, Node, node::element};
 
 // local imports
 use super::{
-    Layers, SharedDefinitions, SvgRenderer, WindowLayers, background_opacity, collect_font_faces,
-    id, resolve_ids,
+    Layers, SharedDefinitions, SvgRenderer, WindowLayers,
+    font::collect_font_faces,
+    resources::{background_opacity, id, paths::share_paths, resolve_ids},
 };
 use crate::Convert;
 use crate::{
@@ -25,7 +26,6 @@ use crate::{
 };
 
 // sub-modules
-mod artwork;
 mod crossfade;
 
 /// Timing of an animation.
@@ -98,7 +98,8 @@ pub fn render_paint_playback(
 
     let faces = collect_font_faces(&renderer.options.font, used_faces)?;
     let mut definitions = artwork.finish();
-    artwork::share_paths(&mut frames, &mut definitions);
+    let mut documents: Vec<_> = frames.iter_mut().map(|frame| &mut frame.document).collect();
+    share_paths(&mut documents, &mut definitions);
     let document = assemble(frames, timing, &faces, definitions, window, background)?;
     Ok(resolve_ids(&document))
 }

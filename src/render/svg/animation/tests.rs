@@ -628,3 +628,34 @@ fn render_rejects_missing_and_extra_durations() {
         assert_eq!(error.to_string(), "frame and duration counts must match");
     }
 }
+
+#[test]
+fn render_capture_shares_profitable_paths_across_frames() {
+    let capture = capture_events(&[(0.0, "┼┐┼┐┼┐┼┐┼┐┼┐┼┐┼┐\r\nA"), (1.0, "B"), (2.0, "C")]);
+    let result = render(&capture, &test_render_options(), test_font()).unwrap();
+    let document = roxmltree::Document::parse(&result).unwrap();
+    let root = document.root_element();
+    let definitions = root
+        .children()
+        .find(|node| node.has_tag_name("defs"))
+        .unwrap();
+    let path = definitions
+        .children()
+        .find(|node| node.has_tag_name("path"))
+        .unwrap();
+    let href = format!("#{}", path.attribute("id").unwrap());
+    let frames: Vec<_> = root
+        .children()
+        .filter(|node| node.has_tag_name("g"))
+        .collect();
+    assert_eq!(frames.len(), 3);
+    for frame in frames {
+        assert_eq!(
+            frame
+                .descendants()
+                .filter(|node| node.has_tag_name("use") && node.attribute("href") == Some(&href))
+                .count(),
+            1
+        );
+    }
+}

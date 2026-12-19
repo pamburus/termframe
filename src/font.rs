@@ -17,8 +17,10 @@ use url::Url;
 use crate::fontformat::FontFormat;
 
 mod download;
+mod prepare;
 
 pub use download::CachedDownloader;
+pub use prepare::prepare;
 
 /// Represents a font file with its location and data.
 #[allow(dead_code)]
@@ -251,7 +253,7 @@ impl Font<'_> {
     where
         C: IntoIterator<Item = char>,
     {
-        let mut glyphs = std::collections::HashSet::new();
+        let mut glyphs = std::collections::BTreeSet::new();
         glyphs.insert(0);
 
         for ch in chars {

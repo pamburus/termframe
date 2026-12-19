@@ -1,4 +1,5 @@
-use termframe::font::FontFile;
+use base64::prelude::*;
+use termframe::font::{FontFile, Location};
 use url::Url;
 
 use crate::support::termframe::{Termframe, has_line, repo_file};
@@ -20,21 +21,25 @@ fn unconfigured_font_uses_generic_metrics() {
 
 #[test]
 fn unconfigured_font_uses_metrics_of_fallback_font() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
     let (svg, errors) = Termframe::new([
         "--mode",
         "dark",
         "--font-family",
         "Unconfigured Font",
-        "JetBrains Mono",
+        "Fixture Mono",
+        "--config",
     ])
+    .arg(config)
     .stdin_file("assets/test/input/sample.ansi")
     .success();
     assert!(
-        svg.contains(r#"font-family="Unconfigured Font, JetBrains Mono""#),
+        svg.contains(r#"font-family="Unconfigured Font, Fixture Mono""#),
         "{svg}"
     );
     assert!(
-        errors.contains(r#"using metrics of font family "JetBrains Mono" instead"#),
+        errors.contains(r#"using metrics of font family "Fixture Mono" instead"#),
         "{errors}"
     );
 }
@@ -43,34 +48,52 @@ fn unconfigured_font_uses_metrics_of_fallback_font() {
 fn font_glyphs_replace_builtin_glyphs() {
     // The golden output is rendered with the built-in glyphs.
     let builtin = std::fs::read_to_string(repo_file("assets/test/output/dark/glyphs.svg")).unwrap();
-    let font = Termframe::new(["--mode", "dark", "--builtin-glyphs", "false"])
-        .stdin_file("assets/test/input/glyphs.ansi")
-        .stdout();
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let font = Termframe::new([
+        "--mode",
+        "dark",
+        "--builtin-glyphs",
+        "false",
+        "--embed-fonts",
+        "true",
+        "--font-family",
+        "Fixture Mono",
+        "--config",
+    ])
+    .arg(config)
+    .stdin_file("assets/test/input/glyphs.ansi")
+    .stdout();
     assert!(font.matches("<path").count() < builtin.matches("<path").count());
+    assert!(font.contains('█'), "{font}");
+    assert!(font.contains("font-family=\"Fixture Mono\""), "{font}");
+    assert!(font.contains("data:font/"), "{font}");
 }
 
 #[test]
 fn embedded_fonts_are_subset() {
-    let render = |subset: &str| {
-        Termframe::new([
-            "--mode",
-            "dark",
-            "-W",
-            "80",
-            "-H",
-            "24",
-            "--embed-fonts",
-            "true",
-            "--subset-fonts",
-            subset,
-        ])
-        .stdin_file("assets/test/input/sample.ansi")
-        .stdout()
-    };
-    let subset = render("true");
-    assert!(subset.contains("@font-face"), "{subset}");
-    assert!(subset.contains("data:font/"), "{subset}");
-    assert!(subset.len() < render("false").len());
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let input = dir.path().join("input.txt");
+    std::fs::write(&input, "A").unwrap();
+    let svg = Termframe::new([
+        "--embed-fonts",
+        "true",
+        "--subset-fonts",
+        "true",
+        "--font-family",
+        "Fixture Mono",
+        "--config",
+    ])
+    .arg(&config)
+    .stdin_file(input)
+    .stdout();
+    assert_eq!(svg.matches("@font-face").count(), 1);
+    let bytes = embedded_font_bytes(&svg);
+    let file = FontFile::load_bytes(&bytes, Location::from("subset.ttf")).unwrap();
+    let mut font = file.font().unwrap();
+    assert!(font.has_char('A'));
+    assert!(!font.has_char('Q'));
 }
 
 #[test]
@@ -129,4 +152,142 @@ fn font_file_load_uses_supplied_agent_config() {
         err.downcast_ref::<Error>(),
         Some(Error::StatusCode(418))
     ));
+}
+
+const LOCAL_FONT: &str = "assets/test/input/fonts/TestVariable.woff2";
+
+fn local_font_config(dir: &std::path::Path, font: &std::path::Path) -> std::path::PathBuf {
+    let config = dir.join("fonts.toml");
+    let url = Url::from_file_path(font).unwrap();
+    std::fs::write(
+        &config,
+        format!("[[fonts]]\nfamily = \"Fixture Mono\"\nfiles = [\"{url}\"]\n"),
+    )
+    .unwrap();
+    config
+}
+
+fn embedded_font_bytes(svg: &str) -> Vec<u8> {
+    let encoded = svg.split_once(";base64,").unwrap().1;
+    let end = encoded
+        .find(|ch: char| !ch.is_ascii_alphanumeric() && !"+/=".contains(ch))
+        .unwrap();
+    BASE64_STANDARD.decode(&encoded[..end]).unwrap()
+}
+
+#[test]
+fn animation_embeds_one_face_with_glyphs_from_later_frames() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let cast = dir.path().join("glyphs.cast");
+    std::fs::write(
+        &cast,
+        "{\"version\":2,\"width\":20,\"height\":5}\n[0,\"o\",\"A\"]\n[0.5,\"o\",\"Z\"]\n",
+    )
+    .unwrap();
+
+    let render = |embed, subset| {
+        Termframe::new([
+            "--font-family",
+            "Fixture Mono",
+            "--embed-fonts",
+            embed,
+            "--subset-fonts",
+            subset,
+            "--config",
+        ])
+        .arg(&config)
+        .arg("--cast")
+        .arg(&cast)
+        .stdout()
+    };
+
+    let linked = render("false", "true");
+    assert!(linked.contains("file://"));
+    assert!(!linked.contains("data:font/"));
+
+    let full_svg = render("true", "false");
+    let subset_svg = render("true", "true");
+    for svg in [&full_svg, &subset_svg] {
+        assert_eq!(svg.matches("@font-face").count(), 1);
+        assert!(svg.contains("font-weight: 100 800"), "{svg}");
+    }
+    assert!(full_svg.contains("data:font/woff2;base64,"));
+    assert!(subset_svg.contains("data:font/ttf;base64,"));
+    let full = embedded_font_bytes(&full_svg);
+    assert_eq!(full, std::fs::read(repo_file(LOCAL_FONT)).unwrap());
+    let full_file = FontFile::load_bytes(&full, Location::from(LOCAL_FONT)).unwrap();
+    assert!(full_file.font().unwrap().has_char('Q'));
+    let subset = embedded_font_bytes(&subset_svg);
+    let file = FontFile::load_bytes(&subset, Location::from("subset.ttf")).unwrap();
+    let mut font = file.font().unwrap();
+    assert!(font.has_char('A'));
+    assert!(font.has_char('Z'));
+    assert!(!font.has_char('Q'));
+}
+
+#[test]
+fn invalid_font_does_not_truncate_animation_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let invalid = dir.path().join("invalid.ttf");
+    std::fs::write(&invalid, b"invalid font data").unwrap();
+    let config = local_font_config(dir.path(), &invalid);
+    let destination = dir.path().join("output.svg");
+    std::fs::write(&destination, b"existing output").unwrap();
+
+    let error = Termframe::new(["--font-family", "Fixture Mono", "--config"])
+        .arg(config)
+        .arg("--cast")
+        .arg(repo_file("assets/test/input/cast/basic.cast"))
+        .arg("-o")
+        .arg(&destination)
+        .error();
+    assert!(error.contains("failed to parse font"), "{error}");
+    assert!(error.contains("invalid.ttf"), "{error}");
+    assert_eq!(std::fs::read(destination).unwrap(), b"existing output");
+}
+
+#[test]
+fn preparation_uses_primary_metrics_and_preserves_face_attributes() {
+    use termframe::{config, font, render::FontWeight};
+
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("weights.toml");
+    std::fs::write(
+        &config,
+        r#"[font]
+family = ["Primary Mono", "Fallback Mono"]
+[[fonts]]
+family = "Primary Mono"
+files = ["TestBold.ttf", "TestMedium.ttf"]
+[[fonts]]
+family = "Fallback Mono"
+files = ["TestItalicAxis.ttf"]
+"#,
+    )
+    .unwrap();
+    let settings = config::at(&[config]).no_default(true).load().unwrap();
+    let options = font::prepare(&settings, "A", |file| {
+        Ok(FontFile::load_file(
+            repo_file("assets/test/input/fonts").join(file),
+        )?)
+    })
+    .unwrap();
+
+    assert!(
+        options
+            .faces
+            .iter()
+            .any(|face| face.weight == FontWeight::Bold)
+    );
+    assert!(
+        options
+            .faces
+            .iter()
+            .any(|face| face.weight == FontWeight::Fixed(500))
+    );
+    assert!(options.faces.iter().any(|face| face.style.is_none()));
+    assert_eq!(options.metrics.width, 0.6);
+    assert_eq!(options.metrics.ascender, 0.8);
+    assert_eq!(options.metrics.descender, -0.2);
 }

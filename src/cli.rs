@@ -405,8 +405,6 @@ impl config::Patch for Opt {
     fn patch(&self, settings: Settings) -> Settings {
         let mut settings = settings;
 
-        settings.terminal.width = self.width;
-        settings.terminal.height = self.height;
         if !self.font_family.is_empty() {
             settings.font.family = FontFamilyOption::Multiple(self.font_family.clone());
         }

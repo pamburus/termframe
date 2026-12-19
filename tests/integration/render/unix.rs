@@ -78,3 +78,30 @@ fn hidden_command_still_supplies_the_default_title() {
     assert!(explicit.contains(">hello </tspan>"), "{explicit}");
     assert!(!explicit.contains("printf"), "{explicit}");
 }
+
+#[test]
+fn command_uses_initial_pty_size_before_fitting_svg() {
+    let render = |width, height| {
+        Termframe::new([
+            "--mode",
+            "dark",
+            "--window=false",
+            "--show-command=false",
+            "-W",
+            width,
+            "-H",
+            height,
+            "--",
+            "sh",
+            "-c",
+            "set -- $(stty size) && printf 'PTY=%sx%s' \"$2\" \"$1\"",
+        ])
+        .stdout()
+    };
+
+    let fitted = render("20..80:4@41", "4..40:2@11");
+    assert!(fitted.contains("PTY=44x12"), "{fitted}");
+    let fixed = render("20", "4");
+    assert!(fixed.contains("PTY=20x4"), "{fixed}");
+    assert_eq!(fitted.lines().next(), fixed.lines().next());
+}

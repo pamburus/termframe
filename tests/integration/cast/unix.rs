@@ -95,11 +95,78 @@ fn record_streams_v3_to_svg_with_playback_options() {
     assert!(status.contains("::: Started termframe recording session with asciinema"));
     assert!(status.contains("::: SVG output: stdout"));
     assert!(status.contains("::: The SVG will be rendered when the command exits"));
+    let (_, after_session) = status
+        .split_once("::: Ended termframe recording session with asciinema")
+        .unwrap_or_else(|| panic!("{status}"));
+    assert!(
+        after_session.contains("::: SVG written to stdout"),
+        "{status}"
+    );
     assert!(!status.contains("recording.cast"));
     assert!(svg.contains("hello"));
     assert!(svg.contains("world"));
     assert!(svg.contains("<g class=\"crossfade\">"));
     assert!(!svg.contains("ignored padding"));
+}
+
+#[test]
+fn record_announces_session_end_before_opening_blocked_svg_output() {
+    use std::{
+        io::{self, Read},
+        os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = dir.path().join("asciinema");
+    fs::write(
+        &recorder,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n%s\\n' '{RECORDED_HEADER}' '[0,\"o\",\"hello\"]' > \"$6\"\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&recorder, fs::Permissions::from_mode(0o700)).unwrap();
+    let fifo = dir.path().join("output.svg");
+    nix::unistd::mkfifo(&fifo, nix::sys::stat::Mode::S_IRWXU).unwrap();
+    let log = dir.path().join("stderr");
+    let mut reader = None;
+    let mut svg = Vec::new();
+    let mut drain = |reader: &mut fs::File| {
+        if let Err(error) = reader.read_to_end(&mut svg) {
+            assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        }
+    };
+    let result = command(&["--record", "-o", fifo.to_str().unwrap()])
+        .env("PATH", dir.path())
+        .recording()
+        .stderr(fs::File::create(&log).unwrap())
+        .run_with(|_| {
+            if reader.is_none()
+                && fs::read_to_string(&log)
+                    .unwrap()
+                    .contains("::: Ended termframe recording session with asciinema")
+            {
+                // Open both ends so the test can drain available bytes without a
+                // blocking open or a reader thread that could outlive the child.
+                reader = Some(
+                    fs::OpenOptions::new()
+                        .read(true)
+                        .write(true)
+                        .custom_flags(nix::libc::O_NONBLOCK)
+                        .open(&fifo)
+                        .unwrap(),
+                );
+            }
+            if let Some(reader) = &mut reader {
+                drain(reader);
+            }
+        });
+
+    let status = fs::read_to_string(log).unwrap();
+    assert!(result.status.success(), "{status}");
+    drain(&mut reader.unwrap());
+    assert!(String::from_utf8(svg).unwrap().contains("hello"));
+    assert!(status.contains(&format!("::: SVG written to {}", fifo.display())));
 }
 
 const RECORDED_HEADER: &str = r#"{"version":3,"term":{"cols":20,"rows":3}}"#;
@@ -190,6 +257,8 @@ fn saved_recording(dir: &Path, error: &str) -> std::path::PathBuf {
 fn record_saves_the_session_when_the_svg_cannot_be_written() {
     let (dir, result) = record_to_unwritable_output(RECORDED_HEADER, "");
     let error = String::from_utf8(result.stderr).unwrap();
+    assert!(error.contains("::: Ended termframe recording session with asciinema"));
+    assert!(!error.contains("::: SVG written to"));
     let saved = saved_recording(dir.path(), &error);
     let rendered = cast_command(&saved, &[]).stdout();
     assert!(rendered.contains("kept"));
@@ -247,7 +316,11 @@ fn record_reports_when_the_session_cannot_be_saved() {
 
 #[test]
 fn record_finishes_when_stderr_is_not_drained() {
-    use std::{io::Write, os::unix::fs::PermissionsExt};
+    use std::{
+        io::Write,
+        os::unix::fs::PermissionsExt,
+        time::{Duration, Instant},
+    };
 
     use nix::{
         fcntl::{FcntlArg, OFlag, fcntl},
@@ -268,16 +341,23 @@ fn record_finishes_when_stderr_is_not_drained() {
     fcntl(&writer, FcntlArg::F_SETFL(OFlag::O_NONBLOCK)).unwrap();
     let mut stderr = fs::File::from(writer);
     while stderr.write(&[0; 4096]).is_ok() {}
+    while stderr.write(&[0]).is_ok() {}
     fcntl(&stderr, FcntlArg::F_SETFL(OFlag::empty())).unwrap();
 
     let output = dir.path().join("recorded.svg");
+    let mut svg_arrived = None;
     let result = command(&["--record", "-o", output.to_str().unwrap()])
         .env("PATH", dir.path())
-        // Keep the start notice as the only write to stderr.
+        // Disable logging so only recording notices write to stderr.
         .env("TERMFRAME_DEBUG_LOG", "off")
         .recording()
         .stderr(stderr)
-        .run();
+        .run_with(|_| {
+            if output.metadata().is_ok_and(|metadata| metadata.len() > 0) {
+                svg_arrived.get_or_insert_with(Instant::now);
+            }
+        });
+    assert!(svg_arrived.is_none_or(|arrival| arrival.elapsed() < Duration::from_millis(1500)));
     assert!(result.status.success(), "{}", result.status);
     assert!(fs::read_to_string(output).unwrap().contains("done"));
 }

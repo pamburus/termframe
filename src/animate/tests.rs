@@ -32,3 +32,23 @@ fn default_title_drops_xml_invalid_characters_in_the_svg() {
     assert!(svg.contains("界é.cast"), "{svg}");
     assert_well_formed(&svg);
 }
+
+#[test]
+fn writing_svg_reports_a_deferred_output_error() {
+    struct FailsOnFlush(Vec<u8>);
+
+    impl Write for FailsOnFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+    }
+
+    let mut output = FailsOnFlush(Vec::new());
+    let error = write_svg(&mut output, b"<svg/>").unwrap_err();
+    assert_eq!(output.0, b"<svg/>");
+    assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+}

@@ -57,18 +57,8 @@ pub(super) fn run(
     } = appearance;
 
     let mut terminal = Terminal::new(term::Options {
-        cols: Some(
-            settings
-                .terminal
-                .width
-                .initial_or(width.min().or_else(|| width.max()).unwrap_or(240)),
-        ),
-        rows: Some(
-            settings
-                .terminal
-                .height
-                .initial_or(height.min().or_else(|| height.max()).unwrap_or(1024)),
-        ),
+        cols: Some(initial_size(width, 240)),
+        rows: Some(initial_size(height, 1024)),
         background: Some(theme.bg.convert()),
         foreground: Some(theme.fg.convert()),
         env: settings.env.clone(),
@@ -153,3 +143,15 @@ pub(super) fn run(
 
     Ok(())
 }
+
+fn initial_size(dimension: DimensionWithInitial<u16>, fallback: u16) -> u16 {
+    dimension.initial_or(
+        dimension
+            .min()
+            .or_else(|| dimension.max())
+            .unwrap_or(fallback),
+    )
+}
+
+#[cfg(test)]
+mod tests;

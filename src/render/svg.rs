@@ -29,92 +29,160 @@ use crate::config::{
 
 pub use super::{Options, Result};
 
+// sub-modules
+pub mod animation;
+
 /// A renderer for generating SVG representations of terminal surfaces.
 pub struct SvgRenderer {
     options: Options,
 }
 
-#[cfg_attr(test, derive(Clone))]
-pub(crate) struct RenderedSvg {
-    pub(crate) document: Document,
-    pub(crate) size: (f32, f32),
+/// Reuses equal groups by reference, so that several renderings placed in one document can share them.
+pub trait SharedDefinitions {
+    /// Returns a reference to the group, defining it once.
+    fn share(&mut self, group: element::Group) -> element::Use;
 }
 
-const ANIMATION_CLIP: &str = "cast-window-interior";
-
-/// Window layers painted below and above the animated terminal.
-pub struct AnimationWindow {
-    transform: String,
-    backdrop: element::Use,
-    border: element::Use,
-    terminal_top: f32,
+/// The parts of a rendered terminal screen, which the caller puts together into a document.
+pub struct Layers {
+    /// The terminal screen.
+    pub screen: Screen,
+    /// Style rules of the palette.
+    pub style: String,
+    /// Indices of the font faces that the screen uses.
+    pub font_faces: HashSet<usize>,
 }
 
-impl AnimationWindow {
-    /// Vertical origin of the terminal inside the clipped window.
-    pub fn terminal_top(&self) -> f32 {
-        self.terminal_top
+/// The terminal screen and its default background.
+pub struct Screen {
+    size: (f32, f32),
+    font_size: f32,
+    font_family: String,
+    background: element::Rectangle,
+    content: element::SVG,
+}
+
+/// The window layers, in paint order around the terminal screen.
+pub struct WindowLayers {
+    /// Size of the whole picture, including the window, in pixels.
+    pub size: (f32, f32),
+    /// Placement of the window in the picture.
+    pub transform: String,
+    /// Shadow below the window.
+    pub shadow: Vec<Box<dyn Node>>,
+    /// Window body background.
+    pub background: element::Rectangle,
+    /// Title bar background, with the clip path it is drawn through.
+    pub header: Vec<Box<dyn Node>>,
+    /// Reference to the clip path of the title bar.
+    pub header_clip: String,
+    /// Line between the title bar and the terminal, if any.
+    pub divider: Option<element::Line>,
+    /// Title and buttons.
+    pub decorations: Vec<Box<dyn Node>>,
+    /// Outer and inner frame borders, painted above the terminal.
+    pub border: [element::Rectangle; 2],
+    /// Window body shape.
+    pub shape: element::Rectangle,
+    /// Vertical origin of the terminal inside the window.
+    pub terminal_top: f32,
+}
+
+impl Screen {
+    /// Returns the size of the screen, in pixels.
+    pub fn size(&self) -> (f32, f32) {
+        self.size
     }
 
-    /// Opens the static window and its clipped terminal area.
-    pub fn open(&self) -> String {
-        format!(
-            "<g transform=\"{}\">{}<g clip-path=\"{}\">",
-            self.transform,
-            self.backdrop,
-            url(ANIMATION_CLIP)
-        )
-    }
-
-    /// Closes the terminal area and paints the border above it.
-    pub fn close(&self) -> String {
-        format!("</g>{}</g>", self.border)
-    }
-}
-
-/// SVG groups shared by the frames of one animation.
-#[derive(Default)]
-pub struct SharedArtwork {
-    groups: IndexSet<String>,
-    definitions: element::Definitions,
-    crossfade: bool,
-    window: Option<AnimationWindow>,
-}
-
-impl SharedArtwork {
-    /// Creates shared artwork for a cut or crossfade animation.
-    pub fn new(crossfade: bool) -> Self {
-        Self {
-            crossfade,
-            ..Self::default()
+    /// Returns the screen element, with its default background if `background` is set.
+    ///
+    /// Inside a window, `top` is the vertical origin of the screen in it.
+    pub fn into_svg(self, background: bool, top: Option<f32>) -> element::SVG {
+        let mut svg = element::SVG::new()
+            .set("font-size", self.font_size)
+            .set("font-family", self.font_family);
+        if background {
+            svg = svg.add(self.background);
         }
-    }
-
-    fn reference(&mut self, group: element::Group) -> element::Use {
-        let (index, inserted) = self.groups.insert_full(group.to_string());
-        let id = id(&format!("a{index:x}"));
-        if inserted {
-            self.definitions.append(group.set("id", id.as_str()));
+        svg = svg.add(self.content).set("class", TERMINAL_CLASS);
+        if let Some(top) = top {
+            svg = svg
+                .set("width", self.size.0)
+                .set("height", self.size.1)
+                .set("y", top);
+            svg.unassign("xmlns");
         }
-        element::Use::new().set("href", format!("#{id}"))
-    }
-
-    /// Returns the shared definitions and any static window layers.
-    pub fn finish(self) -> (Option<element::Definitions>, Option<AnimationWindow>) {
-        (
-            (!self.groups.is_empty()).then_some(self.definitions),
-            self.window,
-        )
+        svg
     }
 }
 
-impl RenderedSvg {
-    pub(crate) fn into_document(self) -> Document {
-        self.document
-            .set("width", self.size.0)
-            .set("height", self.size.1)
+impl Layers {
+    /// Puts the layers together into a standalone document, inside the window if there is one.
+    fn into_document(
+        self,
+        window: Option<WindowLayers>,
+        font: &super::FontOptions,
+    ) -> Result<Document> {
+        let (document, size) = match window {
+            Some(window) => {
+                let screen = self.screen.into_svg(false, Some(window.terminal_top));
+                let size = window.size;
+                (Document::new().add(window.around(screen)), size)
+            }
+            None => {
+                let size = self.screen.size;
+                (self.screen.into_svg(true, None), size)
+            }
+        };
+        let mut style = self.style;
+        let faces = collect_font_faces(font, self.font_faces)?;
+        if !faces.is_empty() {
+            if !style.is_empty() {
+                style += "\n";
+            }
+            style += &faces.join("\n");
+        }
+        Ok(document
+            .add(element::Style::new(style))
+            .set("width", size.0)
+            .set("height", size.1))
     }
 }
+
+impl WindowLayers {
+    /// Adds the layers painted below the screen to the group.
+    pub fn underlay(&self, mut group: element::Group) -> element::Group {
+        for node in &self.shadow {
+            group = group.add(node.clone());
+        }
+        group = group.add(self.background.clone());
+        for node in &self.header {
+            group = group.add(node.clone());
+        }
+        if let Some(divider) = &self.divider {
+            group = group.add(divider.clone());
+        }
+        for node in &self.decorations {
+            group = group.add(node.clone());
+        }
+        group
+    }
+
+    /// Adds the layers painted above the screen to the group.
+    pub fn overlay(&self, group: element::Group) -> element::Group {
+        let [outer, inner] = &self.border;
+        group.add(outer.clone()).add(inner.clone())
+    }
+
+    /// Returns the window with the screen inside it.
+    fn around(&self, screen: element::SVG) -> element::Group {
+        self.overlay(self.underlay(element::Group::new()).add(screen))
+            .set("transform", self.transform.as_str())
+    }
+}
+
+/// Class of the terminal screen element.
+const TERMINAL_CLASS: &str = "terminal";
 
 impl SvgRenderer {
     /// Creates a new `SvgRenderer` with the given options.
@@ -124,17 +192,36 @@ impl SvgRenderer {
 
     /// Renders the given terminal surface to the specified target as an SVG.
     pub fn render(&self, surface: &Surface, target: &mut dyn std::io::Write) -> Result<()> {
-        let rendered = self.render_frame(surface, None)?;
-        let doc = rendered.into_document().to_string();
+        let layers = self.render_layers(surface, None, None)?;
+        let window = self.render_window(layers.screen.size(), "");
+        let doc = layers
+            .into_document(window, &self.options.font)?
+            .to_string();
         Ok(target.write_all(resolve_ids(&doc).as_bytes())?)
     }
 
-    /// Animated frames scope palette variables and share font faces across the document.
-    pub(crate) fn render_frame(
+    /// Renders the window around a screen of the given size, if the window is enabled.
+    ///
+    /// The ids of its definitions start with `ids`, which keeps them apart from the
+    /// definitions of other windows in the same document.
+    pub fn render_window(&self, screen: (f32, f32), ids: &str) -> Option<WindowLayers> {
+        let opt = &self.options;
+        opt.settings
+            .window
+            .enabled
+            .then(|| make_window(opt, screen.0, screen.1, ids))
+    }
+
+    /// Renders the given terminal surface into layers for the caller to put together.
+    ///
+    /// The palette rules apply within a container of the given `class`, if any.
+    /// The text rows are given to `shared`, if any, to be defined once and referenced.
+    pub fn render_layers(
         &self,
         surface: &Surface,
-        mut frame: Option<(&str, &mut HashSet<usize>, &mut SharedArtwork)>,
-    ) -> Result<RenderedSvg> {
+        class: Option<&str>,
+        mut shared: Option<&mut dyn SharedDefinitions>,
+    ) -> Result<Layers> {
         let opt = &self.options;
         let cfg = &opt.settings;
 
@@ -421,8 +508,8 @@ impl SvgRenderer {
             }
 
             sl = sl.add(tl);
-            group = if let Some((_, _, artwork)) = &mut frame {
-                group.add(artwork.reference(element::Group::new().add(sl)))
+            group = if let Some(shared) = &mut shared {
+                group.add(shared.share(element::Group::new().add(sl)))
             } else {
                 group.add(sl)
             };
@@ -444,67 +531,27 @@ impl SvgRenderer {
         let font_family_list =
             xml_text(&opt.font.family.join(", "), "font family", "").into_owned();
 
-        let class = "terminal";
-        let mut screen = element::SVG::new()
-            .set("font-size", opt.font.size.r2p(fp))
-            .set("font-family", font_family_list);
-        if !cfg.window.enabled
-            && !frame
-                .as_ref()
-                .is_some_and(|(_, _, artwork)| artwork.crossfade)
-        {
-            screen = screen.add(background);
-        }
-        screen = screen.add(content).set("class", class);
-
-        let mut rendered = if cfg.window.enabled {
-            let mut screen = screen
-                .set("width", width)
-                .set("height", height)
-                .set("y", opt.window.header.height.r2p(fp));
-            screen.unassign("xmlns");
-
-            make_window(
-                opt,
-                width,
-                height,
-                screen,
-                frame.as_mut().map(|(_, _, artwork)| &mut **artwork),
-            )
+        let palette = match class {
+            Some(class) => palette.template(&format!("{class} .{TERMINAL_CLASS}")),
+            None => palette.template(TERMINAL_CLASS),
+        };
+        let style = if palette.vars.is_empty() {
+            String::new()
         } else {
-            RenderedSvg {
-                document: screen,
+            palette.render()?
+        };
+
+        Ok(Layers {
+            style,
+            font_faces: used_font_faces,
+            screen: Screen {
                 size: (width, height),
-            }
-        };
-
-        let mut ss = Default::default();
-
-        let palette = match &frame {
-            Some((scope, _, _)) => palette.template(&format!("{scope} .{class}")),
-            None => palette.template(class),
-        };
-        if !palette.vars.is_empty() {
-            ss = palette.render()?;
-        }
-
-        let animated = frame.is_some();
-        if let Some((_, shared, _)) = frame {
-            shared.extend(used_font_faces);
-        } else {
-            let faces = collect_font_faces(&opt.font, used_font_faces)?;
-            if !faces.is_empty() {
-                if !ss.is_empty() {
-                    ss += "\n";
-                }
-                ss += &faces.join("\n");
-            }
-        }
-
-        if !animated || !ss.is_empty() {
-            rendered.document = rendered.document.add(element::Style::new(ss));
-        }
-        Ok(rendered)
+                font_size: opt.font.size.r2p(fp),
+                font_family: font_family_list,
+                background,
+                content,
+            },
+        })
     }
 }
 
@@ -989,23 +1036,9 @@ pub(crate) fn background_opacity(cfg: &Settings) -> Option<f32> {
 }
 
 /// Creates an SVG representation of a window with the given options.
-fn make_window(
-    opt: &Options,
-    width: f32,
-    height: f32,
-    screen: element::SVG,
-    mut artwork: Option<&mut SharedArtwork>,
-) -> RenderedSvg {
-    // Within a cast, the window options are fixed and only its background can
-    // change. Give each background variant its own shadow and clip IDs.
-    let scope = if artwork.is_some() {
-        format!(
-            "cast-window-{}-",
-            opt.bg().to_css_hex().to_string().trim_start_matches('#')
-        )
-    } else {
-        String::new()
-    };
+///
+/// The ids of its definitions start with `scope`.
+fn make_window(opt: &Options, width: f32, height: f32, scope: &str) -> WindowLayers {
     let scoped_id = |name: &str| id(&format!("{scope}{name}"));
     let cfg = &opt.settings;
     let fp = cfg.rendering.svg.precision; // floating point precision
@@ -1023,18 +1056,8 @@ fn make_window(
         (width + margin.left + margin.right).r2p(fp),
         (height + margin.top + margin.bottom).r2p(fp),
     );
-    let crossfade = artwork.as_ref().is_some_and(|artwork| artwork.crossfade);
-    if artwork
-        .as_ref()
-        .is_some_and(|artwork| artwork.window.is_some())
-    {
-        return RenderedSvg {
-            document: screen,
-            size,
-        };
-    }
 
-    let mut window = element::Group::new();
+    let mut shadow_layers: Vec<Box<dyn Node>> = Vec::new();
 
     let bg_opacity = background_opacity(cfg);
 
@@ -1056,7 +1079,11 @@ fn make_window(
         let shadow_id = scoped_id("shadow");
         let region = blur_region([x, y, x + width, y + height], blur, fp);
         let (sx, sy, sw, sh) = region;
-        window = window.add(blur_filter(region, blur).set("id", shadow_id.as_str()));
+        shadow_layers.push(
+            blur_filter(region, blur)
+                .set("id", shadow_id.as_str())
+                .into(),
+        );
         let mut shadow_rect = body()
             .set("x", x)
             .set("y", y)
@@ -1069,7 +1096,7 @@ fn make_window(
         // the window body when the background is not fully opaque.
         if bg_opacity.is_some() {
             let mask_id = scoped_id("shadow-mask");
-            window = window.add(
+            shadow_layers.push(
                 element::Mask::new()
                     .set("id", mask_id.as_str())
                     .set("maskUnits", "userSpaceOnUse")
@@ -1085,11 +1112,12 @@ fn make_window(
                             .set("height", sh)
                             .set("fill", "white"),
                     )
-                    .add(body().set("fill", "black")),
+                    .add(body().set("fill", "black"))
+                    .into(),
             );
             shadow_rect = shadow_rect.set("mask", format!("url(#{mask_id})"));
         }
-        window = window.add(shadow_rect);
+        shadow_layers.push(shadow_rect.into());
     }
 
     let header_id = scoped_id("header");
@@ -1099,19 +1127,19 @@ fn make_window(
     if let Some(opacity) = bg_opacity {
         background = background.set("fill-opacity", opacity);
     }
-    if crossfade {
-        background = background.set("clip-path", format!("url(#{header_id})"));
-    }
-    window = window.add(background);
 
     // header
     let header = &opt.window.header;
-    window = window.add(
-        element::ClipPath::new().set("id", header_id.as_str()).add(
-            element::Rectangle::new()
-                .set("width", width)
-                .set("height", header.height.r2p(fp)),
-        ),
+    let mut header_layers: Vec<Box<dyn Node>> = Vec::new();
+    header_layers.push(
+        element::ClipPath::new()
+            .set("id", header_id.as_str())
+            .add(
+                element::Rectangle::new()
+                    .set("width", width)
+                    .set("height", header.height.r2p(fp)),
+            )
+            .into(),
     );
     let header_shape = element::Rectangle::new()
         .set("rx", radius)
@@ -1122,16 +1150,21 @@ fn make_window(
     // Keep the title bar on an opaque background, so that a translucent header color
     // looks the same whatever the background opacity is.
     if bg_opacity.is_some() {
-        window = window.add(
+        header_layers.push(
             header_shape
                 .clone()
-                .set("fill", opt.bg().to_css_hex().to_string()),
+                .set("fill", opt.bg().to_css_hex().to_string())
+                .into(),
         );
     }
-    window = window.add(header_shape.set(
-        "fill",
-        header.color.resolve(opt.mode).to_css_hex().to_string(),
-    ));
+    header_layers.push(
+        header_shape
+            .set(
+                "fill",
+                header.color.resolve(opt.mode).to_css_hex().to_string(),
+            )
+            .into(),
+    );
     let divider = header.border.as_ref().map(|border| {
         element::Line::new()
             .set("x1", "0")
@@ -1144,15 +1177,7 @@ fn make_window(
             )
             .set("stroke-width", border.width.r2p(fp))
     });
-    let mut overlay = element::Group::new();
-    if let Some(divider) = divider {
-        if crossfade {
-            // The divider straddles the terminal's top edge.
-            overlay = overlay.add(divider);
-        } else {
-            window = window.add(divider);
-        }
-    }
+    let mut decorations: Vec<Box<dyn Node>> = Vec::new();
 
     let hh2 = (opt.window.header.height / 2.0).r2p(fp);
 
@@ -1190,12 +1215,12 @@ fn make_window(
                     xml_text(weight, "title font weight", "").into_owned(),
                 )
             }
-            window = window.add(title_elem);
+            decorations.push(title_elem.into());
         }
     }
 
     // buttons
-    window = window.add(make_buttons(opt, width, &scope));
+    decorations.push(make_buttons(opt, width, scope).into());
 
     // Frame border stays above the terminal content.
     let gap = border.width + border.gap.unwrap_or_default();
@@ -1233,34 +1258,19 @@ fn make_window(
         .set("stroke-width", border.width.r2p(fp))
         .set("rx", (border.radius - gap).r2p(fp))
         .set("ry", (border.radius - gap).r2p(fp));
-    let window = if let Some(artwork) = &mut artwork {
-        let backdrop = artwork.reference(window);
-        let border = artwork.reference(overlay.add(outer).add(inner));
-        if crossfade {
-            artwork.definitions.append(
-                element::ClipPath::new()
-                    .set("id", id(ANIMATION_CLIP))
-                    .add(body()),
-            );
-            artwork.window = Some(AnimationWindow {
-                transform,
-                backdrop,
-                border,
-                terminal_top: header.height.r2p(fp),
-            });
-            return RenderedSvg {
-                document: screen,
-                size,
-            };
-        }
-        element::Group::new().add(backdrop).add(screen).add(border)
-    } else {
-        window.add(screen).add(outer).add(inner)
+    WindowLayers {
+        size,
+        transform,
+        shadow: shadow_layers,
+        background,
+        header: header_layers,
+        header_clip: format!("url(#{header_id})"),
+        divider,
+        decorations,
+        border: [outer, inner],
+        shape: body(),
+        terminal_top: header.height.r2p(fp),
     }
-    .set("transform", transform);
-
-    let document = Document::new().add(window);
-    RenderedSvg { document, size }
 }
 
 /// Creates the window buttons for the SVG representation.

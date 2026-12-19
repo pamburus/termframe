@@ -1,57 +1,57 @@
 <svg height="902.4" width="853.6" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="910.4" id="tf389722e1-shadow" width="861.6" x="-36" y="-24">
+<filter filterUnits="userSpaceOnUse" height="910.4" id="tf599557e3-shadow" width="861.6" x="-36" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#000000b3" filter="url(#tf389722e1-shadow)" height="838.4" rx="16" ry="16" width="789.6" x="0" y="12"/>
+<rect fill="#000000b3" filter="url(#tf599557e3-shadow)" height="838.4" rx="16" ry="16" width="789.6" x="0" y="12"/>
 <rect fill="#282c34" height="838.4" rx="16" ry="16" width="789.6"/>
-<clipPath id="tf389722e1-header">
+<clipPath id="tf599557e3-header">
 <rect height="32" width="789.6"/>
 </clipPath>
-<rect clip-path="url(#tf389722e1-header)" fill="#2a2a2d" height="64" rx="16" ry="16" width="789.6"/>
+<rect clip-path="url(#tf599557e3-header)" fill="#2a2a2d" height="64" rx="16" ry="16" width="789.6"/>
 <line stroke="#00000066" stroke-width="0.5" x1="0" x2="789.6" y1="32" y2="32"/><text dominant-baseline="central" fill="#9f9fa1" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" x="394.8" y="16">termframe --help</text>
 <g>
 <circle cx="16" cy="16" fill="#f6594e" r="7"/>
-<clipPath id="tf389722e1-clip-06cab632">
+<clipPath id="tf599557e3-clip-06cab632">
 <circle cx="16" cy="16" r="7"/>
 </clipPath>
-<filter id="tf389722e1-blur-50861fe4">
+<filter id="tf599557e3-blur-50861fe4">
 <feGaussianBlur stdDeviation="0.23"/>
 </filter>
-<filter id="tf389722e1-blur-8d5c01f3">
+<filter id="tf599557e3-blur-8d5c01f3">
 <feGaussianBlur stdDeviation="0.33"/>
 </filter>
-<filter height="362%" id="tf389722e1-blur-77903a28" width="184%" x="-42%" y="-131%">
+<filter height="362%" id="tf599557e3-blur-77903a28" width="184%" x="-42%" y="-131%">
 <feGaussianBlur stdDeviation="2"/>
 </filter>
-<filter height="226%" id="tf389722e1-blur-eaa0e88c" width="130%" x="-15%" y="-63%">
+<filter height="226%" id="tf599557e3-blur-eaa0e88c" width="130%" x="-15%" y="-63%">
 <feGaussianBlur stdDeviation="1.16"/>
 </filter>
-<g clip-path="url(#tf389722e1-clip-06cab632)">
-<ellipse cx="16" cy="18.2" fill="none" filter="url(#tf389722e1-blur-50861fe4)" rx="9" ry="9.1" stroke="#fffffc" stroke-width="1"/>
-<ellipse cx="16" cy="14.25" fill="none" filter="url(#tf389722e1-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#fffffc" stroke-width="1"/>
-<ellipse cx="16" cy="21.2" fill="#fc9e9466" filter="url(#tf389722e1-blur-77903a28)" rx="7.3" ry="2.3"/>
-<ellipse cx="16" cy="9.1" fill="#f4d5c413" filter="url(#tf389722e1-blur-eaa0e88c)" rx="12" ry="2.8"/>
+<g clip-path="url(#tf599557e3-clip-06cab632)">
+<ellipse cx="16" cy="18.2" fill="none" filter="url(#tf599557e3-blur-50861fe4)" rx="9" ry="9.1" stroke="#fffffc" stroke-width="1"/>
+<ellipse cx="16" cy="14.25" fill="none" filter="url(#tf599557e3-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#fffffc" stroke-width="1"/>
+<ellipse cx="16" cy="21.2" fill="#fc9e9466" filter="url(#tf599557e3-blur-77903a28)" rx="7.3" ry="2.3"/>
+<ellipse cx="16" cy="9.1" fill="#f4d5c413" filter="url(#tf599557e3-blur-eaa0e88c)" rx="12" ry="2.8"/>
 </g>
 <circle cx="39" cy="16" fill="#fcbe02" r="7"/>
-<clipPath id="tf389722e1-clip-b1523847">
+<clipPath id="tf599557e3-clip-b1523847">
 <circle cx="39" cy="16" r="7"/>
 </clipPath>
-<g clip-path="url(#tf389722e1-clip-b1523847)">
-<ellipse cx="39" cy="18.2" fill="none" filter="url(#tf389722e1-blur-50861fe4)" rx="9" ry="9.1" stroke="#fefeb8fe" stroke-width="1"/>
-<ellipse cx="39" cy="14.25" fill="none" filter="url(#tf389722e1-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#fdfdbcfe" stroke-width="1"/>
-<ellipse cx="39" cy="21.2" fill="#fdfc307f" filter="url(#tf389722e1-blur-77903a28)" rx="7.3" ry="2.3"/>
-<ellipse cx="39" cy="9.1" fill="#f7f74725" filter="url(#tf389722e1-blur-eaa0e88c)" rx="12" ry="2.8"/>
+<g clip-path="url(#tf599557e3-clip-b1523847)">
+<ellipse cx="39" cy="18.2" fill="none" filter="url(#tf599557e3-blur-50861fe4)" rx="9" ry="9.1" stroke="#fefeb8fe" stroke-width="1"/>
+<ellipse cx="39" cy="14.25" fill="none" filter="url(#tf599557e3-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#fdfdbcfe" stroke-width="1"/>
+<ellipse cx="39" cy="21.2" fill="#fdfc307f" filter="url(#tf599557e3-blur-77903a28)" rx="7.3" ry="2.3"/>
+<ellipse cx="39" cy="9.1" fill="#f7f74725" filter="url(#tf599557e3-blur-eaa0e88c)" rx="12" ry="2.8"/>
 </g>
 <circle cx="62" cy="16" fill="#1fbd09" r="7"/>
-<clipPath id="tf389722e1-clip-326e2783">
+<clipPath id="tf599557e3-clip-326e2783">
 <circle cx="62" cy="16" r="7"/>
 </clipPath>
-<g clip-path="url(#tf389722e1-clip-326e2783)">
-<ellipse cx="62" cy="18.2" fill="none" filter="url(#tf389722e1-blur-50861fe4)" rx="9" ry="9.1" stroke="#ddfec6fe" stroke-width="1"/>
-<ellipse cx="62" cy="14.25" fill="none" filter="url(#tf389722e1-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#dcfec0fc" stroke-width="1"/>
-<ellipse cx="62" cy="21.2" fill="#5cfc4972" filter="url(#tf389722e1-blur-77903a28)" rx="7.3" ry="2.3"/>
-<ellipse cx="62" cy="9.1" fill="#5df75027" filter="url(#tf389722e1-blur-eaa0e88c)" rx="12" ry="2.8"/>
+<g clip-path="url(#tf599557e3-clip-326e2783)">
+<ellipse cx="62" cy="18.2" fill="none" filter="url(#tf599557e3-blur-50861fe4)" rx="9" ry="9.1" stroke="#ddfec6fe" stroke-width="1"/>
+<ellipse cx="62" cy="14.25" fill="none" filter="url(#tf599557e3-blur-8d5c01f3)" rx="8.6" ry="8.6" stroke="#dcfec0fc" stroke-width="1"/>
+<ellipse cx="62" cy="21.2" fill="#5cfc4972" filter="url(#tf599557e3-blur-77903a28)" rx="7.3" ry="2.3"/>
+<ellipse cx="62" cy="9.1" fill="#5df75027" filter="url(#tf599557e3-blur-eaa0e88c)" rx="12" ry="2.8"/>
 </g>
 </g>
 <svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="806.4" width="789.6" y="32">
@@ -205,10 +205,10 @@
 <text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--fps</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;FPS&gt;</tspan><tspan>             </tspan><tspan fill="#dcdfe4">Sample </tspan><tspan fill="#dcdfe4">the </tspan><tspan fill="#dcdfe4">terminal </tspan><tspan fill="#dcdfe4">at </tspan><tspan fill="#dcdfe4">this </tspan><tspan fill="#dcdfe4">many </tspan><tspan fill="#dcdfe4">frames </tspan><tspan fill="#dcdfe4">per </tspan><tspan fill="#dcdfe4">second </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">20</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="748.8">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--crossfade</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;FRACTION&gt;</tspan><tspan>  </tspan><tspan fill="#dcdfe4">Crossfade </tspan><tspan fill="#dcdfe4">by </tspan><tspan fill="#dcdfe4">a </tspan><tspan fill="#dcdfe4">fraction </tspan><tspan fill="#dcdfe4">of </tspan><tspan fill="#dcdfe4">a </tspan><tspan fill="#dcdfe4">frame </tspan><tspan fill="#dcdfe4">(0 </tspan><tspan fill="#dcdfe4">to </tspan><tspan fill="#dcdfe4">1) </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">0.0</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--crossfade</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;FRACTION&gt;</tspan><tspan>  </tspan><tspan fill="#dcdfe4">Crossfade </tspan><tspan fill="#dcdfe4">by </tspan><tspan fill="#dcdfe4">a </tspan><tspan fill="#dcdfe4">fraction </tspan><tspan fill="#dcdfe4">of </tspan><tspan fill="#dcdfe4">a </tspan><tspan fill="#dcdfe4">frame </tspan><tspan fill="#dcdfe4">(0 </tspan><tspan fill="#dcdfe4">to </tspan><tspan fill="#dcdfe4">1) </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">0</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="763.2">
-<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--max-idle</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SECONDS&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Cap </tspan><tspan fill="#dcdfe4">playback </tspan><tspan fill="#dcdfe4">pauses, </tspan><tspan fill="#dcdfe4">including </tspan><tspan fill="#dcdfe4">the </tspan><tspan fill="#dcdfe4">final </tspan><tspan fill="#dcdfe4">hold </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">1</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--max-idle</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SECONDS&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Cap </tspan><tspan fill="#dcdfe4">playback </tspan><tspan fill="#dcdfe4">pauses, </tspan><tspan fill="#dcdfe4">and </tspan><tspan fill="#dcdfe4">hold </tspan><tspan fill="#dcdfe4">the </tspan><tspan fill="#dcdfe4">final </tspan><tspan fill="#dcdfe4">screen </tspan><tspan fill="#dcdfe4">this </tspan><tspan fill="#dcdfe4">long </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">1</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="777.6">
 <text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#56b6c2" font-weight="bold">--start-at</tspan><tspan> </tspan><tspan fill="#56b6c2">&lt;SECONDS&gt;</tspan><tspan>    </tspan><tspan fill="#dcdfe4">Start </tspan><tspan fill="#dcdfe4">playback </tspan><tspan fill="#dcdfe4">at </tspan><tspan fill="#dcdfe4">this </tspan><tspan fill="#dcdfe4">recording </tspan><tspan fill="#dcdfe4">timestamp </tspan><tspan fill="#56b6c2" opacity="0.5">[default: </tspan><tspan fill="#56b6c2">0</tspan><tspan fill="#56b6c2" opacity="0.5">]</tspan></text>

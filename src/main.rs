@@ -3,7 +3,6 @@ use std::{
     borrow::Cow,
     collections::HashMap,
     io::{self, IsTerminal, stdout},
-    path::Path,
     process,
     rc::Rc,
 };
@@ -25,7 +24,7 @@ use config::{
     Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
     winstyle::WindowStyleConfig,
 };
-use error::{AppInfoProvider, Error, Result, UsageRequest, UsageResponse};
+use error::{AppInfoProvider, Result, UsageRequest, UsageResponse};
 use font::FontFile;
 use fontformat::FontFormat;
 use render::{CharSet, CharSetFn, svg::SvgRenderer};
@@ -35,6 +34,8 @@ use termwiz::color::SrgbaTuple;
 use theme::{AdaptiveTheme, Theme};
 
 // private modules
+mod animate;
+mod animation;
 mod appdirs;
 mod cast;
 mod cli;
@@ -44,11 +45,16 @@ mod error;
 mod font;
 mod fontformat;
 mod help;
+mod output;
 mod render;
 mod term;
 mod theme;
 mod ureqmw;
 mod xerr;
+
+// test utilities
+#[cfg(test)]
+mod testing;
 
 /// Entry point of the application
 fn main() {
@@ -66,16 +72,7 @@ struct AppInfo;
 impl AppInfoProvider for AppInfo {
     /// Suggests usage information based on the request
     fn usage_suggestion(&self, request: UsageRequest) -> Option<UsageResponse> {
-        match request {
-            UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
-            UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
-            UsageRequest::RenderCast(path) => Some((
-                "--cast".into(),
-                shell_escape::escape(path.to_string_lossy().into_owned().into())
-                    .into_owned()
-                    .into(),
-            )),
-        }
+        cli::usage(request)
     }
 }
 
@@ -147,72 +144,16 @@ impl App {
         };
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
 
-        if opt.record || opt.cast.is_some() {
-            let output = Self::output_path(opt.output.as_deref().map(Path::new));
-            let (recording, title, recorded) = if let Some(path) = opt.cast.as_deref() {
-                let path = Path::new(path);
-                // Writing the SVG truncates the output first, so it must not be the recording being read,
-                // whether that is named by its path or given on stdin.
-                // Only regular files are opened for the comparison: opening a named pipe blocks.
-                let is_file = |path: &Path| std::fs::metadata(path).is_ok_and(|m| m.is_file());
-                let input = || {
-                    if path == Path::new("-") {
-                        same_file::Handle::stdin().ok()
-                    } else {
-                        is_file(path)
-                            .then(|| same_file::Handle::from_path(path).ok())
-                            .flatten()
-                    }
-                };
-                if let Some(output) = output
-                    && is_file(output)
-                    && let Some(input) = input()
-                    && same_file::Handle::from_path(output).is_ok_and(|output| output == input)
-                {
-                    return Err(anyhow::anyhow!(
-                        "the output {} is the cast being rendered; choose another output file",
-                        output.display()
-                    )
-                    .into());
-                }
-                let title = (path != Path::new("-"))
-                    .then(|| cast::default_title(path))
-                    .flatten();
-                (cast::parse_file(path), title, None)
-            } else {
-                let command = command::to_title(opt.command.as_deref(), &opt.args);
-                let cast::Recorded { recording, cast } = cast::record(command.as_deref(), output)?;
-                (recording, command, Some(cast))
-            };
-            let options = cast::RenderOptions {
-                settings,
+        if let Some(request) = opt.animation() {
+            let appearance = animate::Appearance {
+                settings: settings.clone(),
                 theme,
                 window,
                 mode,
-                title: opt.title.or(title),
-                max_idle: opt.max_idle,
-                crossfade: opt.crossfade / opt.fps,
             };
-            let result = recording.map_err(Into::into).and_then(|recording| {
-                self.render_cast(&recording, &options, opt.fps, opt.start_at, output)
+            return animate::run(request, appearance, |text| {
+                self.make_font_options(&settings, text)
             });
-            // A live session cannot be repeated, so keep it when it could not be turned into an SVG.
-            let Err(error) = result else {
-                return result;
-            };
-            let Some(cast) = recorded.filter(|cast| !cast.is_empty()) else {
-                return Err(error);
-            };
-            return match cast::save_cast(&cast) {
-                Ok(path) => Err(Error::RecordingSaved {
-                    error: Box::new(error),
-                    path,
-                }),
-                Err(save_error) => {
-                    log::warn!("failed to save the recording: {save_error:#}");
-                    Err(error)
-                }
-            };
         }
 
         let mut terminal = Terminal::new(term::Options {
@@ -294,10 +235,11 @@ impl App {
         }
 
         let content = terminal.surface().screen_chars_to_string();
+        let output = opt.output();
 
         let options = render::Options {
             settings: settings.clone(),
-            font: self.make_font_options(&settings, content.chars().filter(|c| *c != '\n'))?,
+            font: self.make_font_options(&settings, &content)?,
             theme,
             window,
             title: opt
@@ -308,50 +250,16 @@ impl App {
             foreground: Some(terminal.foreground().convert()),
         };
 
-        let mut output = Self::output(opt.output.as_deref().map(Path::new))?;
         let renderer = SvgRenderer::new(options);
-        renderer.render(terminal.surface(), &mut output)?;
+        renderer.render(terminal.surface(), &mut output.open()?)?;
 
         Ok(())
     }
 
-    /// Prepare fonts from all captured screens before writing the animation.
-    fn render_cast(
-        &self,
-        recording: &cast::Recording,
-        options: &cast::RenderOptions,
-        fps: f64,
-        start_at: f64,
-        output: Option<&Path>,
-    ) -> Result<()> {
-        let animated = cast::render_recording(recording, options, fps, start_at, |capture| {
-            self.make_font_options(
-                &options.settings,
-                cast::capture_chars(capture).chars().filter(|c| *c != '\n'),
-            )
-            .map_err(anyhow::Error::from)
-        })?;
-        Self::output(output)?.write_all(animated.as_bytes())?;
-        Ok(())
-    }
-
-    fn output_path(path: Option<&Path>) -> Option<&Path> {
-        path.filter(|p| !p.as_os_str().is_empty() && p.as_os_str() != "-")
-    }
-
-    fn output(path: Option<&Path>) -> Result<Box<dyn io::Write>> {
-        Ok(if let Some(output) = Self::output_path(path) {
-            Box::new(std::fs::File::create(output)?)
-        } else {
-            Box::new(stdout())
-        })
-    }
-
-    /// Creates font options based on the settings and characters
-    fn make_font_options<C>(&self, settings: &Settings, chars: C) -> Result<render::FontOptions>
-    where
-        C: IntoIterator<Item = char>,
-    {
+    /// Creates font options based on the settings and the text to render
+    fn make_font_options(&self, settings: &Settings, text: &str) -> Result<render::FontOptions> {
+        // Line breaks separate rows and are not drawn.
+        let chars = text.chars().filter(|c| *c != '\n');
         let mut width: Option<f32> = None;
         let mut ascender: f32 = 0.0;
         let mut descender: f32 = 0.0;

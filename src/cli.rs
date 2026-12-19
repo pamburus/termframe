@@ -11,52 +11,19 @@ use clap_complete::Shell;
 use enumset_ext::convert::str::EnumSet;
 
 // local imports
-use crate::config::{
-    self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
+use crate::{
+    animate::{self, Input, Source},
+    command,
+    config::{
+        self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
+        animation::{Crossfade, Fps, MaxIdle},
+    },
+    error::{UsageRequest, UsageResponse},
+    output::Output,
 };
 
 const ANIMATION_OPTIONS: &str = "Animation Options";
 const ANIMATION_INPUT: &str = "animation_input";
-
-fn parse_seconds(value: &str) -> Result<Duration, String> {
-    let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
-    Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())
-}
-
-fn parse_max_idle(value: &str) -> Result<Duration, String> {
-    let duration = parse_seconds(value)?;
-    if duration.is_zero() {
-        return Err("must be greater than zero".to_owned());
-    }
-    Ok(duration)
-}
-
-fn parse_start_at(value: &str) -> Result<f64, String> {
-    let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
-    Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())?;
-    Ok(seconds)
-}
-
-fn parse_crossfade(value: &str) -> Result<f64, String> {
-    let fraction = value.parse::<f64>().map_err(|err| err.to_string())?;
-    if !(0.0..=1.0).contains(&fraction) {
-        return Err("must be between 0 and 1".to_owned());
-    }
-    Ok(fraction)
-}
-
-fn parse_fps(value: &str) -> Result<f64, String> {
-    let fps = value.parse::<f64>().map_err(|err| err.to_string())?;
-    if !(fps > 0.0 && fps <= config::MAX_SAMPLE_FPS)
-        || Duration::try_from_secs_f64(fps.recip()).is_err()
-    {
-        return Err(format!(
-            "must be positive and at most {}",
-            config::MAX_SAMPLE_FPS
-        ));
-    }
-    Ok(fps)
-}
 
 const STYLES: Styles = Styles::styled()
     .header(AnsiColor::Green.on_default().bold())
@@ -300,18 +267,18 @@ pub struct Opt {
     #[arg(long_help = format!(
         "Sample the terminal at this many frames per second.\n\n\
          Consecutive identical screens share a frame. Maximum: {}.",
-        config::MAX_SAMPLE_FPS
+        Fps::MAX
     ))]
-    #[arg(long, default_value_t = config::DEFAULT_FPS, value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_fps)]
-    pub fps: f64,
+    #[arg(long, default_value_t = cfg().animation.fps, overrides_with = "fps", value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    pub fps: Fps,
 
     /// Crossfade by a fraction of a frame (0 to 1).
-    #[arg(long, default_value = "0.0", value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_crossfade)]
-    pub crossfade: f64,
+    #[arg(long, default_value_t = cfg().animation.crossfade, overrides_with = "crossfade", value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    pub crossfade: Crossfade,
 
-    /// Cap playback pauses, including the final hold.
-    #[arg(long, default_value = "1", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_max_idle)]
-    pub max_idle: Duration,
+    /// Cap playback pauses, and hold the final screen this long.
+    #[arg(long, default_value_t = cfg().animation.max_idle, overrides_with = "max_idle", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    pub max_idle: MaxIdle,
 
     /// Start playback at this recording timestamp.
     ///
@@ -392,6 +359,39 @@ pub struct Opt {
     pub args: Vec<String>,
 }
 
+impl Opt {
+    /// Returns where the SVG is written.
+    pub fn output(&self) -> Output {
+        match self.output.as_deref() {
+            None | Some("" | STDIO) => Output::Stdout,
+            Some(path) => Output::File(path.into()),
+        }
+    }
+
+    /// Returns the animation request, if a recording is to be animated.
+    pub fn animation(&self) -> Option<animate::Request> {
+        let source = if let Some(cast) = &self.cast {
+            Source::Cast(if cast == STDIO {
+                Input::Stdin
+            } else {
+                Input::File(cast.into())
+            })
+        } else if self.record {
+            Source::Record {
+                command: command::to_title(self.command.as_deref(), &self.args),
+            }
+        } else {
+            return None;
+        };
+        Some(animate::Request {
+            source,
+            output: self.output(),
+            title: self.title.clone(),
+            start_at: self.start_at,
+        })
+    }
+}
+
 impl config::Patch for Opt {
     /// Applies the options from the command line arguments to the given settings.
     ///
@@ -438,6 +438,9 @@ impl config::Patch for Opt {
             settings.window.margin = Some(PaddingOption::Uniform(margin.into()));
         }
         settings.mode = self.mode;
+        settings.animation.fps = self.fps;
+        settings.animation.crossfade = self.crossfade;
+        settings.animation.max_idle = self.max_idle;
 
         settings
     }
@@ -511,6 +514,22 @@ impl BootstrapOpt {
         }
 
         result
+    }
+}
+
+/// Command-line usage that lets the user do what is requested.
+pub fn usage(request: UsageRequest) -> Option<UsageResponse> {
+    match request {
+        UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
+        UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
+        UsageRequest::RenderCast(path) => Some((
+            "--cast".into(),
+            shell_escape::escape(path.to_string_lossy().into_owned().into())
+                .into_owned()
+                .into(),
+        )),
+        UsageRequest::SampleRate => Some(("--fps".into(), "".into())),
+        UsageRequest::StartAt => Some(("--start-at".into(), "".into())),
     }
 }
 
@@ -615,6 +634,16 @@ fn trim(s: &str) -> Result<String, String> {
 fn cfg() -> &'static Settings {
     config::global::get()
 }
+
+/// Parses a recording timestamp, in seconds.
+fn parse_start_at(value: &str) -> Result<f64, String> {
+    let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
+    Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())?;
+    Ok(seconds)
+}
+
+/// Path that stands for the standard input or output.
+const STDIO: &str = "-";
 
 #[cfg(test)]
 mod tests;

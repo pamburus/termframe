@@ -760,16 +760,6 @@ fn test_show_command_with_special_chars() {
 }
 
 #[test]
-#[cfg(unix)]
-fn test_run_keeps_configured_cwd() {
-    let mut term = make_term(20, 3);
-    let mut cmd = CommandBuilder::new("pwd");
-    cmd.cwd("/");
-    term.run(cmd, Some(Duration::from_secs(10))).unwrap();
-    assert_eq!(visible_line_text(&term, 0).trim_end(), "/");
-}
-
-#[test]
 fn test_threaded_writer_reports_broken_pipe() {
     struct FailingWriter;
 

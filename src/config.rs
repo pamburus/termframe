@@ -15,6 +15,7 @@ use serde::Deserialize;
 use crate::appdirs::AppDirs;
 
 // sub-modules
+pub mod animation;
 pub mod load;
 pub mod mode;
 pub mod theme;
@@ -93,6 +94,7 @@ pub struct Settings {
     pub window: Window,
     pub env: HashMap<String, String>,
     pub rendering: Rendering,
+    pub animation: animation::Animation,
     pub fonts: Fonts,
 }
 
@@ -561,9 +563,3 @@ pub trait Patch {
 
 #[cfg(test)]
 mod tests;
-
-/// Default recording samples per second.
-pub const DEFAULT_FPS: f64 = 20.0;
-
-/// Highest supported recording sampling rate.
-pub const MAX_SAMPLE_FPS: f64 = 120.0;

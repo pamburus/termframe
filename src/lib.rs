@@ -5,7 +5,10 @@ use csscolorparser::Color;
 use termwiz::color::SrgbaTuple;
 
 // Public exports
+pub mod animate;
+pub mod animation;
 pub mod appdirs;
+pub mod cast;
 pub mod cli;
 pub mod command;
 pub mod config;
@@ -13,12 +16,17 @@ pub mod error;
 pub mod font;
 pub mod fontformat;
 pub mod help;
+pub mod output;
 pub mod render;
 pub mod syntax;
 pub mod term;
 pub mod theme;
 pub mod ureqmw;
 pub mod xerr;
+
+// test utilities
+#[cfg(test)]
+pub(crate) mod testing;
 
 // Re-export key types needed for tests
 pub use config::Source;

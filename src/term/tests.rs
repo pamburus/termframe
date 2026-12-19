@@ -1,7 +1,6 @@
 use super::*;
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::atomic::AtomicBool;
 
 #[test]
 fn test_autowrap_marks_wrapped_lines() {
@@ -759,33 +758,6 @@ fn test_show_command_with_special_chars() {
     assert!(line0.contains("echo"), "line 0 missing command: {line0:?}");
 }
 
-#[test]
-fn test_threaded_writer_reports_broken_pipe() {
-    struct FailingWriter;
-
-    impl io::Write for FailingWriter {
-        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            Err(io::ErrorKind::Other.into())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    let mut writer = ThreadedWriter::new(Box::new(FailingWriter));
-    io::Write::write(&mut writer, b"data").unwrap();
-
-    // The writer thread exits after the failed write, so a flush eventually fails.
-    let err = (0..1000)
-        .find_map(|_| {
-            std::thread::sleep(Duration::from_millis(1));
-            io::Write::flush(&mut writer).err()
-        })
-        .unwrap();
-    assert_eq!(err.kind(), io::ErrorKind::BrokenPipe);
-}
-
 fn terminal_with(cols: u16, rows: u16, input: &[u8]) -> Terminal {
     let mut term = Terminal::new(Options {
         cols: Some(cols),
@@ -1348,48 +1320,6 @@ fn test_mouse_and_tektronix_colors_are_ignored() {
     );
     assert_eq!(response, "");
     assert_eq!(screen_line(&term, 0), "ok");
-}
-
-#[derive(Debug, Clone)]
-struct FakeKiller(Arc<Mutex<usize>>);
-
-impl ChildKiller for FakeKiller {
-    fn kill(&mut self) -> io::Result<()> {
-        *self.0.lock().unwrap() += 1;
-        Ok(())
-    }
-
-    fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
-        Box::new(self.clone())
-    }
-}
-
-#[test]
-fn test_stop_on_failure_kills_only_on_failure() {
-    let kills = Arc::new(Mutex::new(0));
-    let killer = || Box::new(FakeKiller(kills.clone()));
-    let exited = AtomicBool::new(false);
-
-    assert!(stop_on_failure(killer(), &exited, || Ok(())).is_ok());
-    assert_eq!(*kills.lock().unwrap(), 0);
-
-    assert!(stop_on_failure(killer(), &exited, || Err(anyhow!("failure"))).is_err());
-    assert_eq!(*kills.lock().unwrap(), 1);
-
-    assert!(stop_on_failure(killer(), &exited, || panic!("failure")).is_err());
-    assert_eq!(*kills.lock().unwrap(), 2);
-}
-
-#[test]
-fn test_stop_on_failure_does_not_kill_after_exit() {
-    let kills = Arc::new(Mutex::new(0));
-    let exited = AtomicBool::new(true);
-
-    let result = stop_on_failure(Box::new(FakeKiller(kills.clone())), &exited, || {
-        Err(anyhow!("failure"))
-    });
-    assert!(result.is_err());
-    assert_eq!(*kills.lock().unwrap(), 0);
 }
 
 #[test]

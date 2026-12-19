@@ -18,3 +18,10 @@ fn man_page_is_printed() {
     let output = Termframe::new(["--man-page"]).stdout();
     assert!(output.contains(".TH termframe 1"), "{output}");
 }
+
+#[cfg(unix)]
+#[test]
+fn no_source_with_interactive_stdin_shows_help() {
+    let output = Termframe::new(std::iter::empty::<&str>()).interactive_stdout();
+    assert_eq!(output, Termframe::new(["--help"]).stdout());
+}

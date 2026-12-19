@@ -2,7 +2,7 @@
 
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom, Write},
     os::unix::process::CommandExt,
     path::Path,
     process::{Command, Output, Stdio},
@@ -108,5 +108,19 @@ impl Recording {
             stdout: read_output(&mut stdout),
             stderr: read_output(&mut stderr),
         }
+    }
+}
+
+impl Termframe {
+    /// Runs with an open terminal as standard input and checks for success.
+    pub fn interactive_stdout(mut self) -> String {
+        let pty = nix::pty::openpty(None, None).unwrap();
+        self.command.stdin(Stdio::from(pty.slave));
+        let mut master = File::from(pty.master);
+        // A regression that reads from the terminal should see EOF instead of hanging.
+        master.write_all(b"\x04").unwrap();
+        let output = self.stdout();
+        drop(master);
+        output
     }
 }

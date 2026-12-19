@@ -60,3 +60,21 @@ fn command_runs_in_the_current_directory() {
         .stdout();
     assert!(output.contains(&name), "{output}");
 }
+
+#[test]
+fn hidden_command_still_supplies_the_default_title() {
+    let render = |title| {
+        let mut args = vec!["--mode", "dark", "--show-command=false"];
+        if let Some(title) = title {
+            args.extend(["--title", title]);
+        }
+        args.extend(["--", "printf", "%s", "hello"]);
+        Termframe::new(args).stdout()
+    };
+    let default = render(None);
+    assert!(default.contains(">printf '%s' hello</text>"), "{default}");
+    let explicit = render(Some("explicit title"));
+    assert!(explicit.contains(">explicit title</text>"), "{explicit}");
+    assert!(explicit.contains(">hello </tspan>"), "{explicit}");
+    assert!(!explicit.contains("printf"), "{explicit}");
+}

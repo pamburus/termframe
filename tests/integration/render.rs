@@ -117,3 +117,42 @@ fn characters_xml_does_not_allow_are_dropped() {
 
 #[cfg(unix)]
 mod unix;
+
+#[test]
+fn widened_constrained_render_matches_fixed_width() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("wrap.txt");
+    std::fs::write(&input, "abcdefghijklm\n").unwrap();
+    let render = |width| {
+        Termframe::new([
+            "--mode",
+            "dark",
+            "--window=false",
+            "-H",
+            "auto",
+            "-W",
+            width,
+        ])
+        .stdin_file(&input)
+        .stdout()
+    };
+    let narrow = render("5");
+    let wide = render("10");
+    let fitted = render("9..10@9");
+    let dimension = |svg: &str, attribute: &str| {
+        let root = svg.lines().next().unwrap();
+        root.split_once(attribute)
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .parse::<f64>()
+            .unwrap()
+    };
+    let height = |svg: &str| dimension(svg, r#"height=""#);
+    let width = |svg: &str| dimension(svg, r#"width=""#);
+    assert_eq!(width(&fitted), width(&wide));
+    assert!(height(&narrow) > height(&wide));
+    assert_eq!(fitted, wide);
+}

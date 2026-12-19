@@ -18,6 +18,7 @@ use crate::appdirs::AppDirs;
 pub mod animation;
 pub mod load;
 pub mod mode;
+mod schema;
 pub mod theme;
 pub mod types;
 pub mod winstyle;
@@ -81,17 +82,20 @@ pub mod global {
 }
 
 /// Settings structure containing various configuration options.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Settings {
     pub terminal: Terminal,
     pub mode: mode::ModeSetting,
     pub theme: ThemeSetting,
     pub font: Font,
+    #[schemars(schema_with = "schema::settings_padding")]
     pub padding: PaddingOption,
     pub command: Command,
     pub syntax: Syntax,
     pub window: Window,
+    #[schemars(extend("propertyNames" = {"minLength": 1}))]
     pub env: HashMap<String, String>,
     pub rendering: Rendering,
     pub animation: animation::Animation,
@@ -143,26 +147,30 @@ impl Default for &'static Settings {
 }
 
 /// Command display settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Command {
     pub show: bool,
     pub prompt: String,
 }
 
 // Syntax highlighting settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Syntax {
     pub theme: Option<ThemeSetting>,
 }
 
 /// Rendering settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Rendering {
     pub line_height: Number,
     pub faint_opacity: Number,
+    #[schemars(extend("minimum" = 0, "maximum" = 1))]
     pub background_opacity: Number,
     pub bold_is_bright: bool,
     pub builtin_glyphs: bool,
@@ -170,8 +178,9 @@ pub struct Rendering {
 }
 
 /// SVG settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Svg {
     pub stroke: Option<Number>,
     pub precision: u8,
@@ -181,8 +190,9 @@ pub struct Svg {
 }
 
 /// Window settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Window {
     pub enabled: bool,
     pub shadow: bool,
@@ -191,12 +201,16 @@ pub struct Window {
 }
 
 /// Theme setting enumeration.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[serde(untagged)]
 pub enum ThemeSetting {
     Fixed(String),
-    Adaptive { light: String, dark: String },
+    #[schemars(transform = schema::allow_partial)]
+    Adaptive {
+        light: String,
+        dark: String,
+    },
 }
 
 impl ThemeSetting {
@@ -260,8 +274,10 @@ impl From<&str> for ThemeSetting {
 pub type Fonts = Vec<FontFace>;
 
 /// Font face structure.
-#[derive(Debug, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+// The bundled definitions carry license metadata alongside the settings used at runtime.
+#[schemars(extend("additionalProperties" = true))]
 pub struct FontFace {
     pub family: String,
     pub files: Vec<String>,
@@ -269,7 +285,7 @@ pub struct FontFace {
 }
 
 /// Font face fallback structure.
-#[derive(Debug, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub struct FontFaceFallback {
     pub family: String,
@@ -277,16 +293,18 @@ pub struct FontFaceFallback {
 }
 
 /// Terminal settings structure.
-#[derive(Debug, Deserialize, Clone, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Terminal {
     pub width: DimensionWithInitial<u16>,
     pub height: DimensionWithInitial<u16>,
 }
 
 /// Font settings structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct Font {
     pub family: FontFamilyOption,
     pub size: Number,
@@ -294,7 +312,7 @@ pub struct Font {
 }
 
 /// Font family option enumeration.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[serde(untagged)]
 pub enum FontFamilyOption {
@@ -329,8 +347,9 @@ impl FontFamilyOption {
 }
 
 /// Font weights structure.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = schema::allow_partial)]
 pub struct FontWeights {
     pub normal: FontWeight,
     pub bold: FontWeight,
@@ -348,7 +367,7 @@ impl Default for FontWeights {
 }
 
 /// Font weight enumeration.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[derive(Default)]
 pub enum FontWeight {
@@ -370,7 +389,7 @@ impl fmt::Display for FontWeight {
 }
 
 /// Padding option enumeration.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[serde(untagged)]
 pub enum PaddingOption {
@@ -413,7 +432,7 @@ impl Default for PaddingOption {
 }
 
 /// Padding structure.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub struct Padding {
     pub top: Number,

@@ -4,11 +4,14 @@
 use std::{fmt, str::FromStr, time::Duration};
 
 // third-party imports
+use garde::Validate;
+use schemars::JsonSchema;
 use serde::Deserialize;
 
 /// Animation settings structure.
-#[derive(Debug, Deserialize, Clone, Copy)]
+#[derive(Debug, Deserialize, Clone, Copy, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(transform = super::schema::allow_partial)]
 pub struct Animation {
     /// Screen samples per second.
     pub fps: Fps,
@@ -19,8 +22,9 @@ pub struct Animation {
 }
 
 /// Screen samples per second.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd, JsonSchema)]
 #[serde(try_from = "Float")]
+#[schemars(try_from = "FpsRate")]
 pub struct Fps(f64);
 
 impl Fps {
@@ -33,11 +37,21 @@ impl Fps {
     }
 }
 
+#[derive(Validate, JsonSchema)]
+struct FpsRate(
+    #[garde(range(max = Fps::MAX))]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    f64,
+);
+
 impl TryFrom<f64> for Fps {
     type Error = Error;
 
     fn try_from(fps: f64) -> Result<Self, Error> {
-        if fps > 0.0 && fps <= Self::MAX && Duration::try_from_secs_f64(fps.recip()).is_ok() {
+        if fps > 0.0
+            && FpsRate(fps).validate().is_ok()
+            && Duration::try_from_secs_f64(fps.recip()).is_ok()
+        {
             Ok(Self(fps))
         } else {
             Err(Error::FpsOutOfRange)
@@ -46,8 +60,9 @@ impl TryFrom<f64> for Fps {
 }
 
 /// Crossfade between screens, as a fraction of a frame, from 0 (cut) to 1.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd, JsonSchema)]
 #[serde(try_from = "Float")]
+#[schemars(try_from = "CrossfadeFraction")]
 pub struct Crossfade(f64);
 
 impl Crossfade {
@@ -57,11 +72,14 @@ impl Crossfade {
     }
 }
 
+#[derive(Validate, JsonSchema)]
+struct CrossfadeFraction(#[garde(range(min = 0.0, max = 1.0))] f64);
+
 impl TryFrom<f64> for Crossfade {
     type Error = Error;
 
     fn try_from(fraction: f64) -> Result<Self, Error> {
-        if (0.0..=1.0).contains(&fraction) {
+        if fraction.is_finite() && CrossfadeFraction(fraction).validate().is_ok() {
             Ok(Self(fraction))
         } else {
             Err(Error::CrossfadeOutOfRange)
@@ -70,8 +88,9 @@ impl TryFrom<f64> for Crossfade {
 }
 
 /// Longest time a screen is held, including the final one.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd, JsonSchema)]
 #[serde(try_from = "Float")]
+#[schemars(try_from = "f64", extend("exclusiveMinimum" = 0))]
 pub struct MaxIdle(Duration);
 
 impl MaxIdle {

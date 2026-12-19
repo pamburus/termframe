@@ -6,7 +6,7 @@ use serde::Deserialize;
 use thiserror::Error;
 
 /// Range type for parsing range syntax like "80..", "..120", "80..120" from strings or deserializing from structs.
-#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize, schemars::JsonSchema)]
 pub struct PartialRange<T> {
     pub min: Option<T>,
     pub max: Option<T>,

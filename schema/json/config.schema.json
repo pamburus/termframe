@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Settings",
+  "description": "Settings structure containing various configuration options.",
   "type": "object",
-  "additionalProperties": false,
   "properties": {
-    "mode": {
-      "type": "string",
-      "enum": ["auto", "dark", "light"]
+    "animation": {
+      "$ref": "#/definitions/Animation"
     },
-    "terminal": {
-      "$ref": "#/definitions/terminal"
+    "command": {
+      "$ref": "#/definitions/Command"
     },
     "env": {
       "type": "object",
@@ -16,275 +16,214 @@
         "type": "string"
       },
       "propertyNames": {
-        "type": "string",
         "minLength": 1
       }
     },
     "font": {
-      "$ref": "#/definitions/font"
-    },
-    "padding": {
-      "$ref": "#/definitions/padding"
-    },
-    "theme": {
-      "$ref": "#/definitions/theme"
-    },
-    "command": {
-      "$ref": "#/definitions/command"
-    },
-    "syntax": {
-      "$ref": "#/definitions/syntax"
-    },
-    "window": {
-      "$ref": "#/definitions/window"
-    },
-    "rendering": {
-      "$ref": "#/definitions/rendering"
-    },
-    "animation": {
-      "$ref": "#/definitions/animation"
+      "$ref": "#/definitions/Font"
     },
     "fonts": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/fontItem"
-      }
-    }
-  },
-  "definitions": {
-    "terminal": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "width": {
-          "$ref": "#/definitions/dimension"
-        },
-        "height": {
-          "$ref": "#/definitions/dimension"
-        }
+        "$ref": "#/definitions/FontFace"
       }
     },
-    "dimension": {
-      "oneOf": [
-        {
-          "type": "number"
-        },
-        {
-          "type": "string",
-          "enum": ["auto"]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "min": {
-              "type": "number"
-            },
-            "max": {
-              "type": "number"
-            },
-            "step": {
-              "type": "number"
-            },
-            "initial": {
-              "type": "number"
-            }
-          }
-        }
-      ]
-    },
-    "font": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "family": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "size": {
-          "type": "number"
-        },
-        "weights": {
-          "$ref": "#/definitions/weights"
-        }
-      }
-    },
-    "weights": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "normal": {
-          "$ref": "#/definitions/fontWeight"
-        },
-        "bold": {
-          "$ref": "#/definitions/fontWeight"
-        },
-        "faint": {
-          "$ref": "#/definitions/fontWeight"
-        }
-      }
-    },
-    "fontWeight": {
-      "type": "string",
-      "enum": [
-        "normal",
-        "bold",
-        "100",
-        "200",
-        "300",
-        "400",
-        "500",
-        "600",
-        "700",
-        "800",
-        "900"
-      ]
+    "mode": {
+      "$ref": "#/definitions/ModeSetting"
     },
     "padding": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "horizontal": {
-          "type": "number"
-        },
-        "vertical": {
-          "type": "number"
-        }
-      }
-    },
-    "theme": {
-      "oneOf": [
+      "description": "Padding option enumeration.",
+      "anyOf": [
         {
-          "type": "string"
+          "$ref": "#/definitions/Number"
         },
         {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
-            "dark": {
-              "type": "string"
+            "horizontal": {
+              "$ref": "#/definitions/Number"
             },
-            "light": {
-              "type": "string"
+            "vertical": {
+              "$ref": "#/definitions/Number"
             }
-          }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/definitions/Padding"
         }
       ]
     },
-    "command": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "show": {
-          "type": "boolean"
-        },
-        "prompt": {
-          "type": "string"
-        }
-      }
+    "rendering": {
+      "$ref": "#/definitions/Rendering"
     },
     "syntax": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "theme": {
-          "$ref": "#/definitions/theme"
-        }
-      }
+      "$ref": "#/definitions/Syntax"
+    },
+    "terminal": {
+      "$ref": "#/definitions/Terminal"
+    },
+    "theme": {
+      "$ref": "#/definitions/ThemeSetting"
     },
     "window": {
+      "$ref": "#/definitions/Window"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Animation": {
+      "description": "Animation settings structure.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "shadow": {
-          "type": "boolean"
-        },
-        "style": {
-          "type": "string"
-        }
-      }
-    },
-    "rendering": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "line-height": {
-          "type": "number"
-        },
-        "bold-is-bright": {
-          "type": "boolean"
-        },
-        "builtin-glyphs": {
-          "type": "boolean"
-        },
-        "faint-opacity": {
-          "type": "number"
-        },
-        "background-opacity": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "svg": {
-          "$ref": "#/definitions/svg"
-        }
-      }
-    },
-    "animation": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "fps": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "maximum": 120
-        },
         "crossfade": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
+          "description": "Crossfade between screens, as a fraction of a frame.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Crossfade"
+            }
+          ]
+        },
+        "fps": {
+          "description": "Screen samples per second.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Fps"
+            }
+          ]
         },
         "max-idle": {
-          "type": "number",
-          "exclusiveMinimum": 0
+          "description": "Longest time a screen is held.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/MaxIdle"
+            }
+          ]
         }
-      }
+      },
+      "additionalProperties": false
     },
-    "svg": {
+    "Command": {
+      "description": "Command display settings structure.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
-        "embed-fonts": {
-          "type": "boolean"
-        },
-        "subset-fonts": {
-          "type": "boolean"
-        },
-        "var-palette": {
-          "type": "boolean"
-        },
-        "precision": {
-          "type": "number"
-        },
-        "stroke": {
-          "type": "number"
-        }
-      }
-    },
-    "fontItem": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "family": {
+        "prompt": {
           "type": "string"
         },
-        "license": {
-          "$ref": "#/definitions/license"
+        "show": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Crossfade": {
+      "description": "Crossfade between screens, as a fraction of a frame, from 0 (cut) to 1.",
+      "type": "number",
+      "format": "double",
+      "maximum": 1.0,
+      "minimum": 0.0
+    },
+    "Dimension": {
+      "description": "Dimension enumeration supporting fixed values, auto-sizing, and range constraints.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "auto"
+          ]
+        },
+        {
+          "$ref": "#/definitions/SteppedRange"
+        },
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      ]
+    },
+    "DimensionWithInitial": {
+      "description": "A dimension specification augmented with an optional default value.\n\nThis type wraps the existing `Dimension<T>` enum (which expresses either\nan automatic value, a fixed value, or a stepped range constraint) and\nassociates it with an optional `initial` value that can be used as an\ninitial/preferred value when not overridden by the CLI.\n\nKey points:\n- `initial` is not a constraint; it is a preference/initial value.\n- `dim` contains the constraints (or fixed/auto sentinel).\n- Use `initial_or(fallback)` to obtain an initial value snapped/clamped\n  to the constraints, preferring `initial` if present, then `Fixed`, else\n  falling back to the provided value.\n\nSerde behavior (backward-compatible):\n- Accepts all existing `Dimension<T>` syntaxes (string/number/range/table without `initial`)\n  and maps them to `DimensionWithInitial { dim, initial: None }`.\n- Also accepts a table form with optional `{ min, max, step, initial }`.\n  When only `initial` is specified (no min/max/step), `dim` becomes `Auto` and\n  `initial` is preserved.\n  Otherwise, `dim` is constructed as `Limited(SteppedRange { min, max, step })`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "initial": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "max": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "min": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "step": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/Dimension"
+        }
+      ]
+    },
+    "Font": {
+      "description": "Font settings structure.",
+      "type": "object",
+      "properties": {
+        "family": {
+          "$ref": "#/definitions/FontFamilyOption"
+        },
+        "size": {
+          "$ref": "#/definitions/Number"
+        },
+        "weights": {
+          "$ref": "#/definitions/FontWeights"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FontFace": {
+      "description": "Font face structure.",
+      "type": "object",
+      "properties": {
+        "fallback": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FontFaceFallback"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "family": {
+          "type": "string"
         },
         "files": {
           "type": "array",
@@ -293,20 +232,337 @@
           }
         }
       },
-      "required": ["family", "license", "files"]
+      "additionalProperties": true,
+      "required": [
+        "family",
+        "files"
+      ]
     },
-    "license": {
+    "FontFaceFallback": {
+      "description": "Font face fallback structure.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
-        "type": {
+        "family": {
           "type": "string"
         },
-        "link": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "family",
+        "files"
+      ]
+    },
+    "FontFamilyOption": {
+      "description": "Font family option enumeration.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "FontWeight": {
+      "description": "Font weight enumeration.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "normal",
+            "bold"
+          ]
+        },
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      ]
+    },
+    "FontWeights": {
+      "description": "Font weights structure.",
+      "type": "object",
+      "properties": {
+        "bold": {
+          "$ref": "#/definitions/FontWeight"
+        },
+        "faint": {
+          "$ref": "#/definitions/FontWeight"
+        },
+        "normal": {
+          "$ref": "#/definitions/FontWeight"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Fps": {
+      "description": "Screen samples per second.",
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": 0,
+      "maximum": 120.0
+    },
+    "MaxIdle": {
+      "description": "Longest time a screen is held, including the final one.",
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": 0
+    },
+    "ModeSetting": {
+      "description": "Represents the mode setting of the application.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "dark",
+        "light"
+      ]
+    },
+    "Number": {
+      "description": "This type is needed to workaround issues with loading integer types as float in TOML format.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        {
+          "type": "number",
+          "format": "float"
+        }
+      ]
+    },
+    "Padding": {
+      "description": "Padding structure.",
+      "type": "object",
+      "properties": {
+        "bottom": {
+          "$ref": "#/definitions/Number"
+        },
+        "left": {
+          "$ref": "#/definitions/Number"
+        },
+        "right": {
+          "$ref": "#/definitions/Number"
+        },
+        "top": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "required": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ]
+    },
+    "PaddingOption": {
+      "description": "Padding option enumeration.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "horizontal": {
+              "$ref": "#/definitions/Number"
+            },
+            "vertical": {
+              "$ref": "#/definitions/Number"
+            }
+          },
+          "required": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        {
+          "$ref": "#/definitions/Padding"
+        }
+      ]
+    },
+    "Rendering": {
+      "description": "Rendering settings structure.",
+      "type": "object",
+      "properties": {
+        "background-opacity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ],
+          "maximum": 1,
+          "minimum": 0
+        },
+        "bold-is-bright": {
+          "type": "boolean"
+        },
+        "builtin-glyphs": {
+          "type": "boolean"
+        },
+        "faint-opacity": {
+          "$ref": "#/definitions/Number"
+        },
+        "line-height": {
+          "$ref": "#/definitions/Number"
+        },
+        "svg": {
+          "$ref": "#/definitions/Svg"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SteppedRange": {
+      "description": "Range type for parsing range syntax like \"80..\", \"..120\", \"80..120\" from strings or deserializing from structs.",
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "step": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Svg": {
+      "description": "SVG settings structure.",
+      "type": "object",
+      "properties": {
+        "embed-fonts": {
+          "type": "boolean"
+        },
+        "precision": {
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subset-fonts": {
+          "type": "boolean"
+        },
+        "var-palette": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Syntax": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ThemeSetting"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Terminal": {
+      "description": "Terminal settings structure.",
+      "type": "object",
+      "properties": {
+        "height": {
+          "$ref": "#/definitions/DimensionWithInitial"
+        },
+        "width": {
+          "$ref": "#/definitions/DimensionWithInitial"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ThemeSetting": {
+      "description": "Theme setting enumeration.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dark": {
+              "type": "string"
+            },
+            "light": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Window": {
+      "description": "Window settings structure.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PaddingOption"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shadow": {
+          "type": "boolean"
+        },
+        "style": {
           "type": "string"
         }
       },
-      "required": ["type", "link"]
+      "additionalProperties": false
     }
   }
 }

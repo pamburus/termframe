@@ -10,7 +10,8 @@ use crate::config::types::snap::SnapUp;
 // crate imports
 use super::range::{PartialRange, RangeParseError};
 
-#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize, schemars::JsonSchema)]
+#[schemars(deny_unknown_fields)]
 pub struct SteppedRange<T> {
     #[serde(flatten)]
     pub range: PartialRange<T>,

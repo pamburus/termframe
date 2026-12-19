@@ -16,7 +16,7 @@ pub use dimension::Dimension;
 pub use dimension_with_initial::DimensionWithInitial;
 
 /// This type is needed to workaround issues with loading integer types as float in TOML format.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq)]
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Number {
     Int(u16),

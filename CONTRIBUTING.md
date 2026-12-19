@@ -87,6 +87,13 @@ For example, right after the `0.11.1` release, `just bump` for a fix sets the ve
 
 Each pull request that changes the product bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
 
+## Configuration schemas
+
+The JSON schemas in `schema/json` are generated from the Rust deserialization types.
+After changing a configuration field or constraint, run
+`cargo run --locked -p generate-schemas` and commit the refreshed schemas.
+CI checks that the published schemas match the generated ones.
+
 ## Help screenshots
 
 The README shows the output of `termframe --help` as screenshots in `doc/help-dark.svg` and `doc/help-light.svg`. A change that affects the help output, such as adding, removing or renaming a command-line option or changing its help text, must regenerate them with `just help` and commit the updated files in the same pull request.

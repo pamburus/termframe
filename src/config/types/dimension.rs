@@ -19,7 +19,7 @@ pub enum DimensionParseError<E> {
 }
 
 /// Dimension enumeration supporting fixed values, auto-sizing, and range constraints.
-#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Dimension<T> {
     Auto,

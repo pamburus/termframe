@@ -1,21 +1,13 @@
 use std::{
     collections::{HashMap, VecDeque},
-    io::{self, BufRead, BufReader, BufWriter},
-    mem,
-    panic::{self, AssertUnwindSafe},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-        mpsc::{Sender, channel},
-    },
-    thread,
+    io::{self, BufRead},
     time::Duration,
 };
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use finl_unicode::grapheme_clusters::Graphemes;
 use num_traits::FromPrimitive;
-use portable_pty::{ChildKiller, CommandBuilder, PtySize, native_pty_system};
+use portable_pty::CommandBuilder;
 use termwiz::{
     cell::{AttributeChange, CellAttributes},
     color::{ColorAttribute, SrgbaTuple},
@@ -32,6 +24,8 @@ use termwiz::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod session;
+
 /// Options for configuring the terminal.
 #[derive(Debug, Default)]
 pub struct Options {
@@ -45,11 +39,11 @@ pub struct Options {
 /// Represents a terminal with a surface, parser, state, and size.
 pub struct Terminal {
     env: HashMap<String, String>,
+    session_size: (u16, u16),
     surface: Surface,
     primary_screen: Option<(Surface, State)>,
     parser: Parser,
     state: State,
-    size: PtySize,
 }
 
 fn parse_actions(parser: &mut Parser, bytes: &[u8]) -> Vec<Action> {
@@ -124,21 +118,13 @@ impl Terminal {
             .foreground
             .unwrap_or(SrgbaTuple::from_hsla(0.0, 0.0, 0.75, 1.0));
 
-        // Define terminal size.
-        let size = PtySize {
-            cols,
-            rows,
-            pixel_width: 0,
-            pixel_height: 0,
-        };
-
         Self {
             env: options.env,
+            session_size: (cols, rows),
             surface: Surface::new(cols.into(), rows.into()),
             primary_screen: None,
             parser: Parser::new(),
             state: State::new(background, foreground, rows as usize),
-            size,
         }
     }
 
@@ -285,50 +271,9 @@ impl Terminal {
         for (key, value) in &self.env {
             cmd.env(key, value);
         }
-
-        if cmd.get_cwd().is_none() {
-            cmd.cwd(".");
-        }
-
-        // Create a PTY pair using portable-pty.
-        let pty = native_pty_system();
-        let pair = pty.openpty(self.size)?;
-
-        let reader = BufReader::new(pair.master.try_clone_reader()?);
-        let mut child = pair.slave.spawn_command(cmd)?;
-        let killer = child.clone_killer();
-
-        let writer = pair.master.take_writer()?;
-        let writer = ThreadedWriter::new(Box::new(writer));
-        let writer = DetachableWriter::new(Box::new(BufWriter::new(writer)));
-
-        let exited = &AtomicBool::new(false);
-        thread::scope(|s| {
-            let wr = writer.clone();
-            let feed_killer = child.clone_killer();
-            let thread =
-                s.spawn(move || stop_on_failure(feed_killer, exited, || self.feed(reader, wr)));
-
-            with_timeout(timeout, killer, s, || {
-                let status = child.wait();
-                exited.store(true, Ordering::SeqCst);
-                status
-            })?;
-
-            log::debug!("drop writer");
-            writer.detach().flush()?;
-
-            log::debug!("drop child");
-            drop(child);
-
-            log::debug!("drop pty pair");
-            drop(pair);
-
-            log::debug!("join processing thread");
-            thread.join().expect("output processing panics are caught")
-        })?;
-
-        Ok(())
+        session::run(cmd, timeout, self.session_size, |reader, writer| {
+            self.feed(reader, writer)
+        })
     }
 
     pub fn recommended_width(&self) -> u16 {
@@ -380,8 +325,7 @@ impl Terminal {
     pub fn set_width(&mut self, width: u16) {
         // Rewrap using keep-height strategy; do not change the viewport height here.
         self.rewrap_surface(width as usize);
-        // Update only reported columns
-        self.size.cols = width;
+        self.session_size.0 = width;
     }
 
     pub fn recommended_height(&self) -> u16 {
@@ -414,7 +358,7 @@ impl Terminal {
     pub fn set_height(&mut self, height: u16) {
         let w = self.surface.dimensions().0;
         self.unscroll_to_window(w, height as usize);
-        self.size.rows = height;
+        self.session_size.1 = height;
     }
 
     /// Build owned transcript lines (scrollback + visible).
@@ -1153,143 +1097,6 @@ impl State {
         while self.scrollback.len() > self.scrollback_limit {
             self.scrollback.pop_front();
         }
-    }
-}
-
-/// A writer that sends data to a separate thread for writing.
-struct ThreadedWriter {
-    sender: Sender<WriterMessage>,
-}
-
-impl ThreadedWriter {
-    /// Creates a new threaded writer.
-    fn new(mut writer: Box<dyn io::Write + Send>) -> Self {
-        let (sender, receiver) = channel::<WriterMessage>();
-
-        std::thread::spawn(move || {
-            while let Ok(msg) = receiver.recv() {
-                match msg {
-                    WriterMessage::Data(buf) => {
-                        if writer.write(&buf).is_err() {
-                            break;
-                        }
-                    }
-                    WriterMessage::Flush => {
-                        if writer.flush().is_err() {
-                            break;
-                        }
-                    }
-                }
-            }
-        });
-
-        Self { sender }
-    }
-}
-
-impl io::Write for ThreadedWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.sender
-            .send(WriterMessage::Data(buf.to_vec()))
-            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err))?;
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.sender
-            .send(WriterMessage::Flush)
-            .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err))?;
-        Ok(())
-    }
-}
-
-/// Messages that can be sent to the threaded writer.
-enum WriterMessage {
-    Data(Vec<u8>),
-    Flush,
-}
-
-/// A writer that can be detached and replaced.
-#[derive(Clone)]
-struct DetachableWriter {
-    inner: Arc<Mutex<Box<dyn io::Write + Send>>>,
-}
-
-impl DetachableWriter {
-    /// Creates a new detachable writer.
-    fn new(writer: Box<dyn io::Write + Send>) -> Self {
-        Self {
-            inner: Arc::new(Mutex::new(writer)),
-        }
-    }
-
-    /// Detaches the current writer and replaces it with a sink.
-    fn detach(&self) -> Box<dyn io::Write + Send> {
-        self.replace(Box::new(io::sink()))
-    }
-
-    /// Replaces the current writer with a new one.
-    fn replace(&self, writer: Box<dyn io::Write + Send>) -> Box<dyn io::Write + Send> {
-        let mut inner = self.inner.lock().unwrap();
-        mem::replace(&mut inner, writer)
-    }
-}
-
-impl io::Write for DetachableWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.inner.lock().unwrap().write(buf)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.inner.lock().unwrap().flush()
-    }
-}
-
-/// Runs output processing and stops the program if processing fails or panics,
-/// so that waiting for the program does not hang.
-///
-/// Once the program has exited and been reaped, its process id may belong to
-/// another process, so `exited` must be set as soon as the wait returns, and no
-/// signal is sent after that.
-fn stop_on_failure(
-    mut killer: Box<dyn ChildKiller + Send + Sync>,
-    exited: &AtomicBool,
-    process: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    let result = panic::catch_unwind(AssertUnwindSafe(process))
-        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
-    if let Err(err) = &result {
-        log::debug!("output processing failed: {err:#}");
-        if !exited.load(Ordering::SeqCst) {
-            let _ = killer.kill();
-        }
-    }
-    result
-}
-
-fn with_timeout<'scope, R, F>(
-    timeout: Option<Duration>,
-    mut killer: Box<dyn ChildKiller + Send + Sync>,
-    s: &'scope thread::Scope<'scope, '_>,
-    f: F,
-) -> R
-where
-    F: FnOnce() -> R,
-{
-    if let Some(timeout) = timeout {
-        let t = s.spawn(move || {
-            thread::park_timeout(timeout);
-            let _ = killer.kill();
-        });
-        let result = f();
-        log::debug!("unpark timeout thread");
-        t.thread().unpark();
-        log::debug!("join timeout thread");
-        t.join().unwrap();
-        log::debug!("done");
-        result
-    } else {
-        f()
     }
 }
 

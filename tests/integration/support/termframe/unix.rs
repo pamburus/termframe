@@ -5,7 +5,7 @@ use std::{
     io::{Read, Seek, SeekFrom},
     os::unix::process::CommandExt,
     path::Path,
-    process::{Output, Stdio},
+    process::{Command, Output, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -26,20 +26,35 @@ impl Termframe {
 
     /// Turns the command into a recording run.
     pub fn recording(self) -> Recording {
-        Recording {
-            command: self,
-            stderr: None,
-        }
+        Recording::new(self.command)
     }
 }
 
 /// A `termframe` recording run, bounded in time, so that tests of blocking recorder I/O cannot hang.
 pub struct Recording {
-    command: Termframe,
+    command: Command,
     stderr: Option<Stdio>,
 }
 
 impl Recording {
+    /// Runs the fixture in a new session without a controlling terminal.
+    pub fn new(mut command: Command) -> Self {
+        command.stdin(Stdio::null());
+        // setsid is async-signal-safe and also creates the group used for timeout cleanup.
+        unsafe {
+            command.pre_exec(|| {
+                if nix::libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        Self {
+            command,
+            stderr: None,
+        }
+    }
+
     /// Sends the standard error of the run to `stderr` instead of capturing it.
     pub fn stderr(mut self, stderr: impl Into<Stdio>) -> Self {
         self.stderr = Some(stderr.into());
@@ -57,8 +72,6 @@ impl Recording {
         let mut stderr = tempfile::tempfile().unwrap();
         let mut child = self
             .command
-            .command
-            .process_group(0)
             .stdout(stdout.try_clone().unwrap())
             .stderr(
                 self.stderr

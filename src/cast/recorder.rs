@@ -1,5 +1,8 @@
 //! Records a live terminal session as an asciicast.
 
+// std imports
+use std::sync::atomic::AtomicBool;
+
 // third-party imports
 use anyhow::Result;
 
@@ -17,8 +20,28 @@ pub struct Recorded {
 /// Records an interactive terminal session running `command`, or the user's shell.
 ///
 /// `started` is called, on a thread of its own, once the session has started.
+/// The caller must give the recording exclusive use of its terminal until it returns.
+/// On Unix, keep the host process group in the foreground when using a controlling terminal.
 pub fn record(command: Option<&str>, started: impl FnOnce() + Send + 'static) -> Result<Recorded> {
-    imp::record(command, started)
+    record_with_cancellation(command, started, &AtomicBool::new(false))
+}
+
+/// Records a session with caller-controlled cancellation.
+///
+/// On Unix, a flag already set at entry prevents startup and returns an interrupted
+/// error. Cancellation while waiting for the child or draining its output returns
+/// the bytes read so far with an interrupted recording result. Once the child and
+/// output are complete, cancellation can shorten the wait for the start callback
+/// without changing the result. Windows always reports that recording is unsupported.
+/// The caller owns signal handlers and process exit policy and must give the
+/// recording exclusive use of its terminal until it returns. When using a controlling
+/// terminal on Unix, keep the host process group in the foreground until then.
+pub fn record_with_cancellation(
+    command: Option<&str>,
+    started: impl FnOnce() + Send + 'static,
+    cancelled: &AtomicBool,
+) -> Result<Recorded> {
+    imp::record(command, started, cancelled)
 }
 
 #[cfg(unix)]

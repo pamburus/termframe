@@ -171,6 +171,353 @@ fn record_announces_session_end_before_opening_blocked_svg_output() {
 
 const RECORDED_HEADER: &str = r#"{"version":3,"term":{"cols":20,"rows":3}}"#;
 
+#[test]
+fn library_recording_preserves_host_sigterm_handling() {
+    use std::{
+        os::unix::fs::PermissionsExt,
+        process::Command,
+        sync::{
+            atomic::{AtomicBool, Ordering},
+            mpsc,
+        },
+        thread,
+        time::{Duration, Instant},
+    };
+
+    use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, raise, sigaction};
+
+    static RECEIVED: AtomicBool = AtomicBool::new(false);
+    extern "C" fn host_handler(_: std::ffi::c_int) {
+        RECEIVED.store(true, Ordering::SeqCst);
+    }
+
+    fn assert_host_handler() {
+        let mut action = std::mem::MaybeUninit::<nix::libc::sigaction>::uninit();
+        // A null new action queries the existing disposition without modifying it.
+        let handler = unsafe {
+            assert_eq!(
+                nix::libc::sigaction(nix::libc::SIGTERM, std::ptr::null(), action.as_mut_ptr()),
+                0
+            );
+            action.assume_init().sa_sigaction
+        };
+        assert_eq!(handler, host_handler as *const () as usize);
+    }
+
+    const CHILD: &str = "TERMFRAME_TEST_LIBRARY_RECORDING_CHILD";
+    if let Some(ack) = std::env::var_os(CHILD) {
+        let action = SigAction::new(
+            SigHandler::Handler(host_handler),
+            SaFlags::SA_RESTART,
+            SigSet::empty(),
+        );
+        // The subprocess isolates the process-wide handler. It only sets an atomic flag.
+        unsafe { sigaction(Signal::SIGTERM, &action) }.unwrap();
+        let (sent, received) = mpsc::channel();
+        let recorded = termframe::cast::record(None, {
+            let ack = ack.clone();
+            move || {
+                assert_host_handler();
+                raise(Signal::SIGTERM).unwrap();
+                sent.send(RECEIVED.swap(false, Ordering::SeqCst)).unwrap();
+                fs::write(ack, "").unwrap();
+            }
+        })
+        .unwrap();
+        assert!(received.recv_timeout(Duration::from_secs(2)).unwrap());
+        assert!(recorded.recording.is_ok());
+        assert_host_handler();
+        raise(Signal::SIGTERM).unwrap();
+        assert!(RECEIVED.load(Ordering::SeqCst));
+        use termframe::{
+            animate::{self, Appearance, Request, Source},
+            config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
+            output::Output,
+            render::{FontMetrics, FontOptions},
+            theme::AdaptiveTheme,
+        };
+
+        RECEIVED.store(false, Ordering::SeqCst);
+        let svg = Path::new(&ack).with_extension("svg");
+        let mode = Mode::Dark;
+        let request = || Request {
+            source: Source::Record {
+                command: Some("demo".into()),
+            },
+            output: Output::File(svg.clone()),
+            title: None,
+            start_at: 0.0,
+        };
+        let appearance = || Appearance {
+            settings: std::rc::Rc::new(Settings::default()),
+            theme: AdaptiveTheme::default().resolve(mode),
+            window: WindowStyleConfig::default().window,
+            mode,
+        };
+        let fonts = |_: &str| {
+            Ok(FontOptions {
+                family: vec!["monospace".into()],
+                size: 12.0,
+                metrics: FontMetrics {
+                    width: 7.2,
+                    ascender: 9.6,
+                    descender: -2.4,
+                },
+                faces: Vec::new(),
+                weights: Default::default(),
+            })
+        };
+        animate::run(request(), appearance(), fonts).unwrap();
+        assert_host_handler();
+        assert!(RECEIVED.load(Ordering::SeqCst));
+        assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
+        for backend in [None, Some("custom-recorder")] {
+            fs::remove_file(&svg).unwrap();
+            animate::run_with_recorder(request(), appearance(), fonts, backend, |_, started| {
+                started();
+                let cast = format!("{RECORDED_HEADER}\n[0,\"o\",\"demo\"]\n").into_bytes();
+                let recording = termframe::cast::parse(cast.as_slice());
+                Ok(termframe::cast::Recorded { recording, cast })
+            })
+            .unwrap();
+            assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
+        }
+        let log = Path::new(&ack).with_extension("stderr");
+        let expected = [
+            "::: Started termframe recording session with asciinema",
+            "::: Ended termframe recording session with asciinema",
+            "::: Started termframe recording session",
+            "::: Ended termframe recording session",
+            "::: Started termframe recording session with custom-recorder",
+            "::: Ended termframe recording session with custom-recorder",
+        ];
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let stderr = fs::read_to_string(&log).unwrap();
+            if expected
+                .iter()
+                .all(|notice| stderr.lines().any(|line| line == *notice))
+            {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "missing recording notices: {stderr}"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        return;
+    }
+
+    // A subprocess isolates the signal disposition from the other tests.
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = dir.path().join("asciinema");
+    fs::write(
+        &recorder,
+        format!(
+            r#"#!/bin/sh
+if [ "$6" = --command ]; then
+    kill -TERM "$PPID"
+    printf '%s\n%s\n' '{RECORDED_HEADER}' '[0,"o","demo"]' > "$8"
+    exit
+fi
+i=0
+while [ "$i" -lt 200 ]; do
+    i=$((i+1))
+    if [ -f "${CHILD}" ]; then
+        printf '%s\n' '{RECORDED_HEADER}' > "$6"
+        exit
+    fi
+    /bin/sleep 0.01
+done
+exit 1
+"#,
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&recorder, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    child
+        .args([
+            "--exact",
+            "cast::unix::library_recording_preserves_host_sigterm_handling",
+        ])
+        .env(CHILD, dir.path().join("handled"))
+        .env("PATH", dir.path());
+    let stderr = dir.path().join("handled.stderr");
+    let result = crate::support::termframe::Recording::new(child)
+        .stderr(fs::File::create(&stderr).unwrap())
+        .run();
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    assert!(
+        result.status.success(),
+        "{}: {stdout}\n{}",
+        result.status,
+        fs::read_to_string(stderr).unwrap()
+    );
+    assert!(stdout.contains("1 passed"), "{stdout}");
+}
+
+#[test]
+fn library_recording_can_cancel_before_startup() {
+    use std::{
+        io,
+        sync::{atomic::AtomicBool, mpsc},
+        time::Duration,
+    };
+
+    let (sent, received) = mpsc::channel();
+
+    let result = termframe::cast::record_with_cancellation(
+        None,
+        move || sent.send(()).unwrap(),
+        &AtomicBool::new(true),
+    );
+    let Err(error) = result else {
+        panic!("cancelled recording should fail before startup");
+    };
+    assert_eq!(
+        error.downcast_ref::<io::Error>().unwrap().kind(),
+        io::ErrorKind::Interrupted
+    );
+    assert_eq!(
+        received.recv_timeout(Duration::from_secs(2)),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    );
+}
+
+#[test]
+fn library_recording_reports_cancellation_while_running() {
+    check_library_recording_cancellation("running");
+}
+
+#[test]
+fn library_recording_reports_cancellation_while_draining() {
+    check_library_recording_cancellation("draining");
+}
+
+#[test]
+fn library_recording_reports_cancellation_while_draining_after_failure() {
+    check_library_recording_cancellation("draining_after_failure");
+}
+
+fn check_library_recording_cancellation(phase: &str) {
+    use std::{
+        io,
+        os::unix::fs::PermissionsExt,
+        process::Command,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+        thread,
+        time::{Duration, Instant},
+    };
+
+    use nix::{errno::Errno, sys::signal::kill, unistd::Pid};
+
+    const CHILD: &str = "TERMFRAME_TEST_LIBRARY_CANCEL_PHASE";
+    if std::env::var_os(CHILD).is_some() {
+        assert!(
+            fs::File::open("/dev/tty").is_err(),
+            "fixture has a controlling terminal"
+        );
+        let draining = phase != "running";
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancel = cancelled.clone();
+        let result = termframe::cast::record_with_cancellation(
+            None,
+            move || {
+                let deadline = Instant::now() + Duration::from_secs(4);
+                loop {
+                    if let Ok(pid) = fs::read_to_string("recorder.pid")
+                        && let Ok(pid) = pid.trim().parse()
+                        && (kill(Pid::from_raw(pid), None) == Err(Errno::ESRCH)) == draining
+                    {
+                        cancel.store(true, Ordering::Relaxed);
+                        return;
+                    }
+                    assert!(
+                        Instant::now() < deadline,
+                        "recorder did not reach the cancellation point"
+                    );
+                    thread::sleep(Duration::from_millis(10));
+                }
+            },
+            &cancelled,
+        )
+        .unwrap();
+        if draining {
+            fs::write("done", "").unwrap();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !Path::new("writer.closed").exists() {
+                assert!(Instant::now() < deadline, "FIFO writer did not close");
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+        let error = result.recording.unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<io::Error>().unwrap().kind(),
+            io::ErrorKind::Interrupted
+        );
+        let fixture = fs::read("sample.cast").unwrap();
+        assert!(fixture.starts_with(&result.cast));
+        assert!(result.cast.starts_with(
+            format!("{RECORDED_HEADER}\n[0,\"o\",\"demo 0\"]\n[0,\"o\",\"demo 1\"]\n").as_bytes()
+        ));
+        assert!(fs::read_dir("pipes").unwrap().next().is_none());
+        return;
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let recorder = dir.path().join("asciinema");
+    fs::create_dir(dir.path().join("pipes")).unwrap();
+    let mut fixture = format!("{RECORDED_HEADER}\n");
+    for index in 0..16384 {
+        use std::fmt::Write;
+        writeln!(fixture, r#"[0,"o","demo {index}"]"#).unwrap();
+    }
+    fs::write(dir.path().join("sample.cast"), fixture).unwrap();
+    fs::write(
+        &recorder,
+        r#"#!/bin/sh
+exec 3>"$6"
+/bin/cat sample.cast >&3
+if [ "$TERMFRAME_TEST_LIBRARY_CANCEL_PHASE" = running ]; then
+    echo $$ > recorder.pid
+    exec /bin/sleep 8
+fi
+(
+    while [ -f sample.cast ] && [ ! -f done ]; do
+        /bin/sleep 0.01
+    done
+    exec 3>&-
+    : > writer.closed
+) &
+echo $$ > recorder.pid
+if [ "$TERMFRAME_TEST_LIBRARY_CANCEL_PHASE" = draining_after_failure ]; then
+    exit 7
+fi
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&recorder, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    child
+        .args([
+            "--exact",
+            &format!("cast::unix::library_recording_reports_cancellation_while_{phase}"),
+        ])
+        .env(CHILD, phase)
+        .env("PATH", dir.path())
+        .env("TMPDIR", dir.path().join("pipes"))
+        .current_dir(dir.path());
+    let result = crate::support::termframe::Recording::new(child).run();
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    assert!(result.status.success(), "{}: {stdout}", result.status);
+    assert!(stdout.contains("1 passed"), "{stdout}");
+}
+
 /// Records a cast with `header` and one output event using a fake asciinema that runs
 /// `after` once the cast is written, and writes the SVG to a directory that doesn't exist.
 fn record_to_unwritable_output(
@@ -483,6 +830,25 @@ while :; do /bin/sleep 0.02; done
 
 #[test]
 fn forced_recorder_shutdown_restores_tty_with_an_inherited_fifo_writer() {
+    check_recorder_shutdown(false, true, false);
+}
+
+#[test]
+fn forced_recorder_shutdown_leaves_foreground_tty_untouched() {
+    check_recorder_shutdown(true, true, false);
+}
+
+#[test]
+fn forced_recorder_shutdown_restores_non_controlling_stdin_pty() {
+    check_recorder_shutdown(false, false, false);
+}
+
+#[test]
+fn failed_recorder_restores_tty_before_an_inherited_writer_closes() {
+    check_recorder_shutdown(false, true, true);
+}
+
+fn check_recorder_shutdown(background: bool, controlling_terminal: bool, fail: bool) {
     use std::{
         os::unix::fs::PermissionsExt,
         thread,
@@ -502,10 +868,16 @@ fn forced_recorder_shutdown_restores_tty_with_an_inherited_fifo_writer() {
         &recorder,
         r#"#!/bin/sh
 trap '' TERM
-stty raw -echo || exit 2
+if [ "$BACKGROUND" = 0 ]; then
+    stty raw -echo || exit 2
+fi
 exec 3>"$6"
 /bin/sleep 5 &
 printf '%s\n%s\n%s\n%s\n' "$PPID" "$$" "$!" "$6" > "$READY"
+if [ "$FAIL" = 1 ]; then
+    while [ ! -f "$FAIL_NOW" ]; do /bin/sleep 0.01; done
+    exit 7
+fi
 exec /bin/sleep 5
 "#,
     )
@@ -516,9 +888,25 @@ exec /bin/sleep 5
     let pty = native_pty_system().openpty(PtySize::default()).unwrap();
     let original = pty.master.get_termios().unwrap();
     let finished = dir.path().join("finished");
+    let fail_now = dir.path().join("fail");
     // Keep a shell as the controlling-terminal owner, as in an interactive invocation.
     let mut command = CommandBuilder::new("/bin/sh");
-    command.args(["-c", r#""$TERMFRAME" --config - --record -o "$OUTPUT"; printf '%s' "$?" > "$FINISHED"; exec /bin/sleep 5"#]);
+    command.set_controlling_tty(controlling_terminal);
+    command.args([
+        "-c",
+        r#"
+if [ "$BACKGROUND" = 1 ]; then
+    set -m
+    "$TERMFRAME" --config - --record -o "$OUTPUT" &
+    wait "$!"
+else
+    "$TERMFRAME" --config - --record -o "$OUTPUT"
+fi
+printf '%s' "$?" > "$FINISHED"
+exec /bin/sleep 5
+"#,
+    ]);
+    command.env("BACKGROUND", if background { "1" } else { "0" });
     crate::support::termframe::isolate_environment(|name, value| match value {
         Some(value) => command.env(name, value),
         None => command.env_remove(name),
@@ -528,6 +916,8 @@ exec /bin/sleep 5
     command.env("FINISHED", &finished);
     command.env("PATH", format!("{}:/bin:/usr/bin", dir.path().display()));
     command.env("READY", &ready);
+    command.env("FAIL", if fail { "1" } else { "0" });
+    command.env("FAIL_NOW", &fail_now);
     let child = pty.slave.spawn_command(command).unwrap();
     let session = scopeguard::guard((pty, child), |(pty, mut child)| {
         drop(pty);
@@ -557,11 +947,46 @@ exec /bin/sleep 5
             let _ = kill(pid, Signal::SIGKILL);
         }
     });
-    assert_ne!(session.0.master.get_termios().unwrap(), original);
-    kill(parent, Signal::SIGTERM).unwrap();
-    // A repeated signal during the recorder's grace period must not skip cleanup.
-    thread::sleep(Duration::from_millis(100));
-    kill(parent, Signal::SIGTERM).unwrap();
+    let before_cancel = session.0.master.get_termios().unwrap();
+    if background {
+        use nix::unistd::{getpgid, tcgetpgrp};
+        use std::os::fd::BorrowedFd;
+        let raw_fd = session.0.master.as_raw_fd().unwrap();
+        // The PTY session owns the master for the duration of the query.
+        let master = unsafe { BorrowedFd::borrow_raw(raw_fd) };
+        let foreground = tcgetpgrp(master).unwrap();
+        assert_ne!(getpgid(Some(parent)).unwrap(), foreground);
+        assert_eq!(before_cancel, original);
+    } else {
+        assert_ne!(before_cancel, original);
+    }
+    if fail {
+        fs::write(fail_now, "").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while pipe.exists()
+            || session.0.master.get_termios().unwrap().input_flags != original.input_flags
+        {
+            assert!(
+                Instant::now() < deadline,
+                "recorder did not restore terminal before draining"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            !finished.exists(),
+            "recorder did not wait for the remaining writer"
+        );
+        assert!(
+            kill(descendant, None).is_ok(),
+            "writer exited before terminal restoration"
+        );
+        kill(descendant, Signal::SIGKILL).unwrap();
+    } else {
+        kill(parent, Signal::SIGTERM).unwrap();
+        // A repeated signal during the recorder's grace period must not skip cleanup.
+        thread::sleep(Duration::from_millis(100));
+        kill(parent, Signal::SIGTERM).unwrap();
+    }
     let deadline = Instant::now() + Duration::from_secs(3);
     let status = loop {
         if let Ok(status) = fs::read_to_string(&finished)
@@ -575,12 +1000,14 @@ exec /bin/sleep 5
         );
         thread::sleep(Duration::from_millis(10));
     };
-    assert_eq!(status, "143");
+    assert_eq!(status, if fail { "1" } else { "143" });
     assert_eq!(kill(recorder, None), Err(Errno::ESRCH));
-    assert!(
-        kill(descendant, None).is_ok(),
-        "writer stopped before the check"
-    );
+    if !fail {
+        assert!(
+            kill(descendant, None).is_ok(),
+            "writer stopped before the check"
+        );
+    }
     let restored = session.0.master.get_termios().unwrap();
     // BSD can add PENDIN when canonical mode is re-enabled; every other flag must match.
     let added_pendin = nix::libc::PENDIN & !original.local_flags.bits();

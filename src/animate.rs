@@ -75,9 +75,28 @@ pub struct Appearance {
 ///
 /// The fonts are prepared by `fonts` from the characters that the animation shows.
 /// A live session cannot be repeated, so one that cannot be rendered is saved as an asciicast.
+/// The built-in live recorder requires exclusive use of the terminal. On Unix, the
+/// host process group must stay in the foreground when using a controlling terminal.
 pub fn run<F>(request: Request, appearance: Appearance, fonts: F) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
+{
+    run_with_recorder(request, appearance, fonts, Some("asciinema"), cast::record)
+}
+
+/// Animates a recording using a caller-provided live recorder.
+///
+/// Supply a backend name to include it in the start and end notices.
+pub fn run_with_recorder<F, R>(
+    request: Request,
+    appearance: Appearance,
+    fonts: F,
+    backend: Option<&str>,
+    record: R,
+) -> Result<()>
+where
+    F: FnOnce(&str) -> Result<FontOptions>,
+    R: FnOnce(Option<&str>, Box<dyn FnOnce() + Send>) -> anyhow::Result<cast::Recorded>,
 {
     let title = request.title.clone();
     match &request.source {
@@ -88,9 +107,14 @@ where
             render(&recording, &request, appearance, title, fonts)
         }
         Source::Record { command } => {
-            let cast::Recorded { recording, cast } = cast::record(
+            let backend = backend.map_or_else(String::new, |name| format!(" with {name}"));
+            let cast::Recorded { recording, cast } = record(
                 command.as_deref(),
-                announcement(command.as_deref(), &request.output),
+                Box::new(announcement(
+                    command.as_deref(),
+                    &request.output,
+                    backend.clone(),
+                )),
             )?;
             let (written, wait_for_result) = mpsc::channel();
             let (done, wait_for_notice) = mpsc::channel();
@@ -98,7 +122,7 @@ where
             // Keep stderr off the render path, since a reader can stop draining it.
             let notice = thread::Builder::new().spawn(move || {
                 write_notice(format_args!(
-                    "::: Ended termframe recording session with asciinema"
+                    "::: Ended termframe recording session{backend}"
                 ));
                 if wait_for_result.recv().is_ok() {
                     write_notice(format_args!("::: SVG written to {output}"));
@@ -217,7 +241,11 @@ fn default_title(input: &Input) -> Option<String> {
 }
 
 /// Returns the notice printed once the recording session has started.
-fn announcement(command: Option<&str>, output: &Output) -> impl FnOnce() + Send + 'static {
+fn announcement(
+    command: Option<&str>,
+    output: &Output,
+    backend: String,
+) -> impl FnOnce() + Send + 'static {
     let output = output.to_string();
     let instructions = if command.is_some() {
         "The SVG will be rendered when the command exits"
@@ -226,7 +254,7 @@ fn announcement(command: Option<&str>, output: &Output) -> impl FnOnce() + Send 
     };
     move || {
         write_notice(format_args!(
-            "::: Started termframe recording session with asciinema\n::: SVG output: {output}\n::: {instructions}"
+            "::: Started termframe recording session{backend}\n::: SVG output: {output}\n::: {instructions}"
         ));
     }
 }

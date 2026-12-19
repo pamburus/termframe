@@ -137,3 +137,5 @@ pub fn has_line(output: &str, line: &str) -> bool {
 // Recording and the commands that tests run need Unix.
 #[cfg(unix)]
 mod unix;
+#[cfg(unix)]
+pub use unix::Recording;

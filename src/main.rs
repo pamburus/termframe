@@ -19,7 +19,8 @@ use rayon::prelude::*;
 
 // local imports
 use termframe::{
-    Convert, animate,
+    Convert,
+    app::{animate, screenshot},
     appearance::Appearance,
     cast, cli,
     config::{
@@ -35,7 +36,6 @@ use termframe::{
     theme::{AdaptiveTheme, Theme},
 };
 
-mod screenshot;
 mod termination;
 
 /// Entry point of the application

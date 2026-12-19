@@ -5,7 +5,8 @@ use csscolorparser::Color;
 use termwiz::color::SrgbaTuple;
 
 // Public exports
-pub mod animate;
+pub mod app;
+pub use app::animate;
 pub mod animation;
 pub mod appdirs;
 pub mod appearance;

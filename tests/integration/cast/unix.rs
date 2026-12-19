@@ -180,7 +180,6 @@ fn library_recording_preserves_host_sigterm_handling() {
             atomic::{AtomicBool, Ordering},
             mpsc,
         },
-        thread,
         time::{Duration, Instant},
     };
 
@@ -230,7 +229,7 @@ fn library_recording_preserves_host_sigterm_handling() {
         raise(Signal::SIGTERM).unwrap();
         assert!(RECEIVED.load(Ordering::SeqCst));
         use termframe::{
-            animate::{self, Appearance, Request, Source},
+            animate::{self, Appearance, LiveRecorder, Notices, Request, Source},
             config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
             output::Output,
             render::{FontMetrics, FontOptions},
@@ -271,17 +270,31 @@ fn library_recording_preserves_host_sigterm_handling() {
                 weights: Default::default(),
             })
         };
-        animate::run(request(), appearance(), fonts).unwrap();
+        let (send_notice, receive_notice) = mpsc::channel::<String>();
+        let notices = Notices::write(move |message| {
+            let _ = send_notice.send(message.to_owned());
+        });
+        animate::run(request(), appearance(), fonts, notices.clone()).unwrap();
         assert_host_handler();
         assert!(RECEIVED.load(Ordering::SeqCst));
         assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
-        for backend in [None, Some("custom-recorder")] {
-            fs::remove_file(&svg).unwrap();
-            animate::run_with_recorder(
-                request(),
-                appearance(),
-                fonts,
-                backend,
+        let unnamed_svg = svg.with_extension("unnamed.svg");
+        for (backend, notices) in [
+            (None, notices.clone()),
+            (Some("custom-recorder"), notices),
+            (Some("quiet-recorder"), Notices::Ignore),
+        ] {
+            let mut request = request();
+            let rendered_path = if backend.is_none() {
+                &unnamed_svg
+            } else {
+                &svg
+            };
+            if rendered_path == &svg {
+                fs::remove_file(rendered_path).unwrap();
+            }
+            request.output = Output::File(rendered_path.clone());
+            let recorder = LiveRecorder::new(
                 |encoded, started| {
                     assert_eq!(encoded, Some("printf 'two words'"));
                     started();
@@ -290,37 +303,41 @@ fn library_recording_preserves_host_sigterm_handling() {
                     let recording = termframe::cast::parse(cast.as_slice());
                     Ok(termframe::cast::Recorded { recording, cast })
                 },
-            )
-            .unwrap();
-            let rendered = fs::read_to_string(&svg).unwrap();
+                notices,
+            );
+            let recorder = match backend {
+                Some(name) => recorder.with_backend(name),
+                None => recorder,
+            };
+            animate::run_with_recorder(request, appearance(), fonts, recorder).unwrap();
+            let rendered = fs::read_to_string(rendered_path).unwrap();
             let document = roxmltree::Document::parse(&rendered).unwrap();
             assert!(document.descendants().any(|node| {
                 node.has_tag_name("text") && node.text() == Some("printf 'two words'")
             }));
         }
-        let log = Path::new(&ack).with_extension("stderr");
+        let start_notice = |backend, path: &Path| {
+            format!(
+                "::: Started termframe recording session{backend}\n::: SVG output: {}\n::: The SVG will be rendered when the command exits",
+                path.display()
+            )
+        };
         let expected = [
-            "::: Started termframe recording session with asciinema",
-            "::: Ended termframe recording session with asciinema",
-            "::: Started termframe recording session",
-            "::: Ended termframe recording session",
-            "::: Started termframe recording session with custom-recorder",
-            "::: Ended termframe recording session with custom-recorder",
+            start_notice(" with asciinema", &svg),
+            "::: Ended termframe recording session with asciinema".into(),
+            start_notice("", &unnamed_svg),
+            format!("::: SVG written to {}", unnamed_svg.display()),
+            "::: Ended termframe recording session".into(),
+            start_notice(" with custom-recorder", &svg),
+            "::: Ended termframe recording session with custom-recorder".into(),
         ];
         let deadline = Instant::now() + Duration::from_secs(2);
-        loop {
-            let stderr = fs::read_to_string(&log).unwrap();
-            if expected
-                .iter()
-                .all(|notice| stderr.lines().any(|line| line == *notice))
-            {
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "missing recording notices: {stderr}"
-            );
-            thread::sleep(Duration::from_millis(10));
+        let mut messages = std::collections::HashSet::new();
+        while !expected.iter().all(|notice| messages.contains(notice)) {
+            let message = receive_notice
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("missing recording notices");
+            messages.insert(message);
         }
         return;
     }
@@ -365,13 +382,17 @@ exit 1
         .stderr(fs::File::create(&stderr).unwrap())
         .run();
     let stdout = String::from_utf8_lossy(&result.stdout);
+    let stderr = fs::read_to_string(stderr).unwrap();
     assert!(
         result.status.success(),
-        "{}: {stdout}\n{}",
-        result.status,
-        fs::read_to_string(stderr).unwrap()
+        "{}: {stdout}\n{stderr}",
+        result.status
     );
     assert!(stdout.contains("1 passed"), "{stdout}");
+    assert!(
+        !stderr.lines().any(|line| line.starts_with("::: ")),
+        "unexpected recording notices on library stderr: {stderr}"
+    );
 }
 
 #[test]
@@ -675,6 +696,13 @@ fn record_reports_when_the_session_cannot_be_saved() {
     );
     let error = String::from_utf8(result.stderr).unwrap();
     assert!(error.contains("failed to save the recording"), "{error}");
+    let open_error = std::io::Error::from_raw_os_error(nix::errno::Errno::ENOENT as i32);
+    assert!(
+        error
+            .lines()
+            .any(|line| line.ends_with(&open_error.to_string())),
+        "{error}"
+    );
 }
 
 #[test]

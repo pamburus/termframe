@@ -99,10 +99,21 @@ fn cast_refuses_to_write_over_its_input() {
 
 #[test]
 fn cast_reads_from_stdin() {
-    let stdin = command(&["--cast", "-", "-o", "-"])
-        .stdin_file(FIXTURE)
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("demo.cast");
+    fs::write(
+        &path,
+        "{\"version\":2,\"width\":80,\"height\":5}\n[0,\"o\",\"hi\"]\n",
+    )
+    .unwrap();
+    let options = ["--window=true", "-o", "-", "--title", "Cast playback"];
+    let stdin = command(&options)
+        .arg("--cast")
+        .arg("-")
+        .stdin_file(&path)
         .stdout();
-    let file = cast_command(&repo_file(FIXTURE), &["-o", "-"]).stdout();
+    let file = cast_command(&path, &options).stdout();
+    assert!(file.contains(">Cast playback</text>"), "{file}");
     assert_eq!(stdin, file);
 }
 

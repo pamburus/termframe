@@ -2,11 +2,9 @@
 
 // std imports
 use std::{
-    io::{self, Write},
+    fs::File,
+    io::{self, BufReader},
     path::{Path, PathBuf},
-    sync::mpsc,
-    thread,
-    time::Duration,
 };
 
 // third-party imports
@@ -18,10 +16,13 @@ use crate::Convert;
 use crate::{
     animation::{self, CaptureOptions},
     cast::{self, Recording},
-    error::{Error, Result},
+    error::Result,
     output::Output,
-    render::{self, FontOptions, svg::animation as svg},
+    render::{self, FontOptions, svg},
 };
+
+mod live;
+pub use live::{LiveRecorder, Notices};
 
 /// Resolved appearance for animation.
 pub use crate::appearance::Appearance;
@@ -65,23 +66,26 @@ pub struct Request {
 /// A live session cannot be repeated, so one that cannot be rendered is saved as an asciicast.
 /// The built-in live recorder requires exclusive use of the terminal. On Unix, the
 /// host process group must stay in the foreground when using a controlling terminal.
-pub fn run<F>(request: Request, appearance: Appearance, fonts: F) -> Result<()>
+pub fn run<F>(request: Request, appearance: Appearance, fonts: F, notices: Notices) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
 {
-    run_with_recorder(request, appearance, fonts, Some("asciinema"), cast::record)
+    run_with_recorder(
+        request,
+        appearance,
+        fonts,
+        LiveRecorder::new(cast::record, notices).with_backend("asciinema"),
+    )
 }
 
 /// Animates a recording using a caller-provided live recorder.
 ///
-/// Supply a backend name to include it in the start and end notices.
 /// The recorder callback receives the supplied command line unchanged.
 pub fn run_with_recorder<F, R>(
     request: Request,
     appearance: Appearance,
     fonts: F,
-    backend: Option<&str>,
-    record: R,
+    recorder: LiveRecorder<R>,
 ) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
@@ -96,43 +100,10 @@ where
             render(&recording, &request, appearance, title, fonts)
         }
         Source::Record { command } => {
-            let backend = backend.map_or_else(String::new, |name| format!(" with {name}"));
-            let cast::Recorded { recording, cast } = record(
-                command.as_deref(),
-                Box::new(announcement(
-                    command.as_deref(),
-                    &request.output,
-                    backend.clone(),
-                )),
-            )?;
-            let (written, wait_for_result) = mpsc::channel();
-            let (done, wait_for_notice) = mpsc::channel();
-            let output = request.output.to_string();
-            // Keep stderr off the render path, since a reader can stop draining it.
-            let notice = thread::Builder::new().spawn(move || {
-                write_notice(format_args!(
-                    "::: Ended termframe recording session{backend}"
-                ));
-                if wait_for_result.recv().is_ok() {
-                    write_notice(format_args!("::: SVG written to {output}"));
-                }
-                let _ = done.send(());
-            });
             let title = title.or_else(|| command.clone());
-            let result = recording
-                .map_err(Error::from)
-                .and_then(|recording| render(&recording, &request, appearance, title, fonts));
-            if result.is_ok() {
-                let _ = written.send(());
-            }
-            drop(written);
-            if notice.is_ok() {
-                let _ = wait_for_notice.recv_timeout(Duration::from_millis(50));
-            }
-            match result {
-                Err(error) if !cast.is_empty() => Err(rescue(error, &cast)),
-                result => result,
-            }
+            recorder.run(command.as_deref(), &request.output, |recording| {
+                render(recording, &request, appearance, title, fonts)
+            })
         }
     }
 }
@@ -159,7 +130,7 @@ where
             start_at: request.start_at,
         },
     )?;
-    let timing = svg::Timing {
+    let timing = svg::animation::Timing {
         durations: capture.durations(*settings.max_idle),
         crossfade: settings.crossfade.seconds(settings.fps),
     };
@@ -174,7 +145,7 @@ where
         foreground: None,
     };
     super::render_to_output(&request.output, || {
-        Ok(svg::render(&capture, &timing, &options)?)
+        Ok(svg::animation::render(&capture, &timing, &options)?)
     })
 }
 
@@ -182,7 +153,12 @@ where
 fn read(input: &Input) -> Result<Recording> {
     Ok(match input {
         Input::Stdin => cast::parse(io::stdin().lock()).context("error reading cast from stdin")?,
-        Input::File(path) => cast::parse_file(path)?,
+        Input::File(path) => {
+            let file =
+                File::open(path).with_context(|| format!("error opening {}", path.display()))?;
+            cast::parse(BufReader::new(file))
+                .with_context(|| format!("error reading {}", path.display()))?
+        }
     })
 }
 
@@ -223,55 +199,6 @@ fn default_title(input: &Input) -> Option<String> {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.is_empty())
-}
-
-/// Returns the notice printed once the recording session has started.
-fn announcement(
-    command: Option<&str>,
-    output: &Output,
-    backend: String,
-) -> impl FnOnce() + Send + 'static {
-    let output = output.to_string();
-    let instructions = if command.is_some() {
-        "The SVG will be rendered when the command exits"
-    } else {
-        "The SVG will be rendered when the session ends; in a shell, press Ctrl+D or type 'exit'"
-    };
-    move || {
-        write_notice(format_args!(
-            "::: Started termframe recording session{backend}\n::: SVG output: {output}\n::: {instructions}"
-        ));
-    }
-}
-
-/// Writes from a notice worker without holding the lock used by diagnostics.
-#[cfg(unix)]
-fn write_notice(message: std::fmt::Arguments<'_>) {
-    use std::os::fd::AsFd;
-
-    let _ = io::stderr()
-        .as_fd()
-        .try_clone_to_owned()
-        .and_then(|fd| std::fs::File::from(fd).write_all(format!("{message}\n").as_bytes()));
-}
-
-#[cfg(not(unix))]
-fn write_notice(message: std::fmt::Arguments<'_>) {
-    let _ = writeln!(io::stderr().lock(), "{message}");
-}
-
-/// Saves the recorded session, so that it can be rendered again, and reports it with the error.
-fn rescue(error: Error, cast: &[u8]) -> Error {
-    match cast::save(cast) {
-        Ok(saved) => Error::RecordingNotRendered {
-            error: Box::new(error),
-            saved,
-        },
-        Err(save_error) => {
-            log::warn!("failed to save the recording: {save_error:#}");
-            error
-        }
-    }
 }
 
 #[cfg(test)]

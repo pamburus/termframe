@@ -30,11 +30,11 @@ fn default_title_drops_xml_invalid_characters_in_the_svg() {
         background: None,
         foreground: None,
     };
-    let timing = svg::Timing {
+    let timing = svg::animation::Timing {
         durations: vec![1.0],
         crossfade: 0.0,
     };
-    let svg = svg::render(&capture_events(&[(0.0, "x")]), &timing, &options).unwrap();
+    let svg = svg::animation::render(&capture_events(&[(0.0, "x")]), &timing, &options).unwrap();
     assert!(svg.contains("界é.cast"), "{svg}");
     assert_well_formed(&svg);
 }

@@ -1,7 +1,7 @@
 //! Asciicast recordings: reading them, recording live sessions, and saving them.
 
 // std imports
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 // third-party imports
 use anyhow::{Context, Result, bail};
@@ -41,14 +41,6 @@ pub struct Recording {
     pub height: u16,
     /// Output events in recording order.
     pub events: Vec<Event>,
-}
-
-/// Parses an asciicast recording from a file.
-pub fn parse_file(path: &Path) -> Result<Recording> {
-    let file =
-        std::fs::File::open(path).with_context(|| format!("error opening {}", path.display()))?;
-    parse(std::io::BufReader::new(file))
-        .with_context(|| format!("error reading {}", path.display()))
 }
 
 /// Saves an asciicast to a new file, readable only by the user, in the temporary directory.

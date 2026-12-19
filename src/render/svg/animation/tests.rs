@@ -511,6 +511,101 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
 }
 
 #[test]
+fn crossfade_clips_changing_transparent_backgrounds_inside_one_window() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07B")]);
+    let mut options = test_render_options();
+    options.crossfade = 0.1;
+    options.drawing.background_opacity = 0.5.into();
+    options.drawing.window.enabled = true;
+    options.drawing.window.shadow = true;
+    options.window.shadow.enabled = true;
+
+    let svg = render(&capture, &options, test_font()).unwrap();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let resolve = |id: &str| {
+        document
+            .descendants()
+            .find(|node| node.attribute("id") == Some(id))
+            .unwrap()
+    };
+    let clip_id = |reference: &str| {
+        reference
+            .strip_prefix("url(#")
+            .unwrap()
+            .strip_suffix(')')
+            .unwrap()
+            .to_owned()
+    };
+    let root = document.root_element();
+    let mut windows = root.children().filter(|node| node.has_tag_name("g"));
+    let window = windows.next().unwrap();
+    assert!(windows.next().is_none());
+    assert!(
+        window
+            .attribute("transform")
+            .unwrap()
+            .starts_with("translate(")
+    );
+    let backdrop_ref = window.first_element_child().unwrap();
+    let backdrop = resolve(
+        backdrop_ref
+            .attribute("href")
+            .unwrap()
+            .strip_prefix('#')
+            .unwrap(),
+    );
+    let interior = backdrop_ref.next_sibling_element().unwrap();
+    let clip = resolve(&clip_id(interior.attribute("clip-path").unwrap()));
+    let body = clip.first_element_child().unwrap();
+    assert!(body.attribute("rx").is_some());
+
+    let shadow = backdrop
+        .children()
+        .find(|node| node.attribute("filter").is_some())
+        .unwrap();
+    assert!(resolve(&clip_id(shadow.attribute("filter").unwrap())).has_tag_name("filter"));
+    assert!(resolve(&clip_id(shadow.attribute("mask").unwrap())).has_tag_name("mask"));
+    let header_bg = shadow.next_sibling_element().unwrap();
+    assert_eq!(header_bg.attribute("fill-opacity"), Some("0.5"));
+    let header = resolve(&clip_id(header_bg.attribute("clip-path").unwrap()))
+        .first_element_child()
+        .unwrap();
+    assert_eq!(body.attribute("width"), header.attribute("width"));
+
+    let frames = interior.first_element_child().unwrap();
+    let backgrounds: Vec<_> = frames
+        .children()
+        .filter(|node| node.has_tag_name("g"))
+        .map(|frame| {
+            let background = frame.first_element_child().unwrap();
+            let terminal = background.next_sibling_element().unwrap();
+            assert!(terminal.has_tag_name("svg"));
+            assert_eq!(background.attribute("y"), header.attribute("height"));
+            assert_eq!(terminal.attribute("y"), background.attribute("y"));
+            let pixels = |node: roxmltree::Node<'_, '_>, attribute| {
+                node.attribute(attribute).unwrap().parse::<f32>().unwrap()
+            };
+            assert!(
+                (pixels(body, "height") - pixels(terminal, "y") - pixels(terminal, "height")).abs()
+                    < 0.001
+            );
+            assert_eq!(background.attribute("fill-opacity"), Some("0.5"));
+            background.attribute("fill").unwrap()
+        })
+        .collect();
+    assert_eq!(backgrounds.len(), 2);
+    assert_ne!(backgrounds[0], backgrounds[1]);
+    assert_eq!(backgrounds[1], "#ff0000");
+    assert_eq!(
+        window_overlay(&document)
+            .last_element_child()
+            .unwrap()
+            .attribute("fill"),
+        Some("none")
+    );
+}
+
+#[test]
 fn render_rejects_missing_and_extra_durations() {
     let capture = capture_events(&[(0.0, "a"), (1.0, "b")]);
     assert_eq!(capture.frames.len(), 2);

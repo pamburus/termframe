@@ -240,7 +240,9 @@ impl SvgRenderer {
         self.foreground = Some(screen.foreground.convert());
     }
 
-    /// Renders the given terminal surface to the specified target as an SVG.
+    /// Composes a standalone SVG and writes it to the supplied destination.
+    ///
+    /// Propagates composition and write errors. The caller flushes the writer.
     pub fn render(&self, surface: &Surface, target: &mut dyn std::io::Write) -> Result<()> {
         Ok(target.write_all(self.render_document(surface)?.as_bytes())?)
     }
@@ -267,7 +269,9 @@ impl SvgRenderer {
             .then(|| make_window(opt, self.bg(), self.window_margin, screen, ids))
     }
 
-    /// Renders the given terminal surface into layers for the caller to put together.
+    /// Paints a terminal surface into layers for still or animated composition.
+    ///
+    /// The layers can be reused across frames before the document is serialized.
     ///
     /// The palette rules apply within a container of the given `class`, if any.
     /// The text rows are given to `shared`, if any, to be defined once and referenced.

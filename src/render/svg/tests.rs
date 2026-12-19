@@ -2005,6 +2005,42 @@ fn legacy_renderer_options_preserve_colors_and_window_settings() {
 }
 
 #[test]
+fn standalone_writer_calls_leave_flushing_to_the_caller() {
+    use std::io::{self, Write};
+
+    struct Writer(std::result::Result<Vec<u8>, io::ErrorKind>);
+
+    impl Write for Writer {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0
+                .as_mut()
+                .map_err(|kind| io::Error::from(*kind))?
+                .write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            panic!("the caller flushes the writer");
+        }
+    }
+
+    let renderer = SvgRenderer::from(PaintOptions::sample());
+    let surface = Surface::new(1, 1);
+    let document = renderer.render_document(&surface).unwrap();
+    for render in [SvgRenderer::render, <SvgRenderer as Render>::render] {
+        let mut output = Writer(Ok(Vec::new()));
+        render(&renderer, &surface, &mut output).unwrap();
+        assert_eq!(output.0.unwrap(), document.as_bytes());
+
+        let mut output = Writer(Err(io::ErrorKind::BrokenPipe));
+        let error = render(&renderer, &surface, &mut output).unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<io::Error>().unwrap().kind(),
+            io::ErrorKind::BrokenPipe
+        );
+    }
+}
+
+#[test]
 fn configured_bold_colors_select_the_bright_palette_entry() {
     let mut attrs = CellAttributes::default();
     attrs.set_intensity(Intensity::Bold);

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn uses_the_sampling_interval_without_stretching_a_held_frame() {
-    let timeline = Timeline::new(&[20.0, 80.0, 100.0], 1.0, 0.1).unwrap();
+    let timeline = Timeline::new(&[20.0, 80.0, 100.0], vec![10.0, 30.0, 90.0], 90.0);
     assert_eq!(timeline.starts, [0.0, 20.0, 80.0]);
     assert_eq!(timeline.ends, [10.0, 30.0, 90.0]);
     assert_eq!(timeline.loop_start, 90.0);
@@ -11,25 +11,8 @@ fn uses_the_sampling_interval_without_stretching_a_held_frame() {
 }
 
 #[test]
-fn fits_both_transitions_in_a_short_final_hold() {
-    let timeline = Timeline::new(&[90.0, 100.0], 1.0, 0.2).unwrap();
-    assert_eq!(timeline.ends, [20.0, 95.0]);
-    assert_eq!(timeline.loop_start, 95.0);
-    assert!(Timeline::new(&[100.0], 1.0, 0.1).is_none());
-    assert!(Timeline::new(&[90.0, 100.0], 1.0, 0.0).is_none());
-}
-
-#[test]
-fn caps_intermediate_overlap_at_the_next_sample() {
-    let bounds = [100.0 / 3.0, 200.0 / 3.0, 100.0];
-    let timeline = Timeline::new(&bounds, 0.75, 1.0).unwrap();
-    assert_eq!(timeline.ends[1], bounds[1]);
-    assert_eq!(timeline.ends[1], timeline.starts[2]);
-}
-
-#[test]
 fn rounded_overlap_holds_until_the_sample_and_loop_boundaries() {
-    let timeline = Timeline::new(&[50.0, 100.0], 2.0, 1e-30).unwrap();
+    let timeline = Timeline::new(&[50.0, 100.0], vec![5e-29, 50.0], 100.0);
     assert_eq!(timeline.starts[1], timeline.ends[1]);
     assert_eq!(timeline.loop_start, 100.0);
     // At a shared percentage, the last stop wins: the outgoing frame is hidden

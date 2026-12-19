@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.23"
+version = "0.12.0-alpha.24"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -70,7 +70,7 @@ clap_mangen = "0.3"
 config = { version = "0.15", features = ["json", "toml", "yaml"] }
 csscolorparser = { version = "0.9", features = ["serde"] }
 dark-light = "3"
-derive_more = { version = "2", default-features = false, features = ["deref"] }
+derive_more = { version = "2", default-features = false, features = ["deref", "deref_mut"] }
 dirs = "7"
 dirs-sys = "0.5"
 enumset = "1"
@@ -80,7 +80,6 @@ enumset-ext = { git = "https://github.com/pamburus/hl.git", rev = "4f3abc8edb1d3
 ] }
 enumset-serde = { git = "https://github.com/pamburus/hl.git", rev = "4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62" }
 finl_unicode = "1.5"
-garde = { version = "0.23", features = ["derive"] }
 env_logger = "0.11"
 exponential-backoff = "2"
 hex = "0.4"

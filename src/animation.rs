@@ -14,9 +14,15 @@ use termwiz::{color::SrgbaTuple, surface::Surface};
 // local imports
 use crate::{
     cast::{self, Recording},
-    config::animation::Fps,
     term::{self, ScreenRef, Terminal},
 };
+
+mod playback;
+mod values;
+
+pub use playback::{CapturedPlayback, Playback};
+
+pub use values::{Crossfade, Fps, MaxIdle, ValueError};
 
 /// Aggregate budget for retained terminal grids, in cells.
 const MAX_CAPTURED_CELLS: usize = 8_000_000;
@@ -63,6 +69,20 @@ impl Capture {
             .iter()
             .map(|frame| frame.screen.screen_chars_to_string())
             .collect()
+    }
+
+    /// Resolves the captured screens’ holds and transitions.
+    pub fn playback(
+        &self,
+        max_idle: MaxIdle,
+        fade: Crossfade,
+        fps: Fps,
+    ) -> anyhow::Result<CapturedPlayback<'_>> {
+        CapturedPlayback::new(
+            &self.frames,
+            &self.durations(max_idle.get()),
+            fade.seconds(fps),
+        )
     }
 
     /// Returns how long each frame stays on screen, in seconds.

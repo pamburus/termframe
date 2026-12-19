@@ -14,30 +14,15 @@ pub(super) struct Timeline {
 }
 
 impl Timeline {
-    pub(super) fn new(bounds: &[f64], total: f64, seconds: f64) -> Option<Self> {
-        if bounds.len() < 2 || seconds <= 0.0 {
-            return None;
-        }
-
-        let overlap = seconds.min(total) / total * 100.0;
-        let starts: Vec<_> = std::iter::once(0.0)
+    pub(super) fn new(bounds: &[f64], ends: Vec<f64>, loop_start: f64) -> Self {
+        let starts = std::iter::once(0.0)
             .chain(bounds.iter().copied().take(bounds.len() - 1))
             .collect();
-        let mut ends: Vec<_> = starts
-            .iter()
-            .zip(bounds)
-            .map(|(start, end)| (start + overlap).min(*end))
-            .collect();
-        // Leave time for both transitions when the recording has a short final hold.
-        let last = starts.len() - 1;
-        let final_overlap = overlap.min((100.0 - starts[last]) / 2.0);
-        ends[last] = starts[last] + final_overlap;
-        let loop_start = 100.0 - final_overlap;
-        Some(Self {
+        Self {
             starts,
             ends,
             loop_start,
-        })
+        }
     }
 
     pub(super) fn keyframes(&self, index: usize) -> String {

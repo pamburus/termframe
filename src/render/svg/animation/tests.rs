@@ -18,7 +18,8 @@ use crate::{
 /// Assembles the frames, with the placeholder of the name prefix removed, so assertions can use the
 /// plain names.
 fn assemble(frames: &[RenderedSvg], durations: &[f64]) -> Result<String> {
-    super::assemble(frames.to_vec(), durations, &[], None, 0.0, None, None)
+    let playback = Playback::new(frames.len(), durations, 0.0)?;
+    super::assemble(frames.to_vec(), &playback, &[], None, None, None)
         .map(|svg| svg.replace(&id(""), ""))
 }
 
@@ -322,7 +323,7 @@ fn assemble_hides_inactive_frames_from_hit_testing() {
 #[test]
 fn assemble_rejects_indistinguishable_frame_boundaries() {
     let frames = [frame(10.0, 5.0, "A"), frame(10.0, 5.0, "B")];
-    assert!(assemble(&frames, &[1e16, 0.05]).is_err());
+    assert!(assemble(&frames, &[f64::MIN_POSITIVE, f64::MAX]).is_err());
 }
 
 #[test]
@@ -513,4 +514,19 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
     assert_eq!(divider.attribute("stroke-width"), Some("4"));
     let background = interior.first_element_child().unwrap();
     assert_eq!(background.attribute("y"), divider.attribute("y1"));
+}
+
+#[test]
+fn render_rejects_missing_and_extra_durations() {
+    let capture = capture_events(&[(0.0, "a"), (1.0, "b")]);
+    assert_eq!(capture.frames.len(), 2);
+    let options = renderer_options(&test_render_options(), test_font());
+    for durations in [vec![1.0], vec![1.0, 1.0, 1.0]] {
+        let timing = Timing {
+            durations,
+            crossfade: 0.0,
+        };
+        let error = super::render(&capture, &timing, &options).unwrap_err();
+        assert_eq!(error.to_string(), "frame and duration counts must match");
+    }
 }

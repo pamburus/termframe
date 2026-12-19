@@ -17,8 +17,13 @@ case "$(uname -s)" in
         ;;
 esac
 export RUSTFLAGS
+# llvm-cov reads only the coverage map, so debug info would only take disk space and writes.
+export CARGO_PROFILE_DEV_DEBUG=0
 export CARGO_TARGET_DIR="target/coverage"
 export LLVM_PROFILE_FILE="${PWD:?}/target/coverage/test-%m-%p%c.profraw"
+# kache's worktree seeding remaps source paths in coverage builds (kunobi-ninja/kache#2290).
+# Remove this once kache ships a fix.
+export KACHE_SEED_INCREMENTAL=0
 MAIN_EXECUTABLE="target/coverage/debug/termframe"
 
 LLVM_BIN=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's|host: ||p')/bin

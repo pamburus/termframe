@@ -37,6 +37,10 @@ fn cast_renders_to_output_file() {
     assert!(stdout.is_empty());
 
     let svg = fs::read_to_string(&output_path).unwrap();
+    assert_eq!(
+        svg,
+        cast_command(&repo_file(FIXTURE), &["-o", "-"]).stdout()
+    );
     assert!(svg.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
     assert!(svg.contains("hello"));
     assert!(svg.contains("world"));
@@ -60,9 +64,13 @@ fn cast_rejects_malformed_recording() {
     fs::write(&cast, "not a cast header\n").unwrap();
 
     let output = dir.path().join("existing.svg");
+    let render = |input| cast_command(input, &["-o", output.to_str().unwrap()]).error();
+    assert!(render(&cast).contains("invalid cast header"));
+    assert!(!output.exists());
+
     fs::write(&output, "original").unwrap();
-    let error = cast_command(&cast, &["-o", output.to_str().unwrap()]).error();
-    assert!(error.contains("invalid cast header"), "{error}");
+    assert!(render(&cast).contains("invalid cast header"));
+    assert!(render(&dir.path().join("missing.cast")).contains("missing.cast"));
     assert_eq!(fs::read_to_string(output).unwrap(), "original");
 }
 

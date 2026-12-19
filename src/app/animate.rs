@@ -173,13 +173,9 @@ where
         background: None,
         foreground: None,
     };
-    let document = svg::render(&capture, &timing, &options)?;
-    Ok(write_svg(request.output.open()?, document.as_bytes())?)
-}
-
-fn write_svg(mut output: impl Write, document: &[u8]) -> io::Result<()> {
-    output.write_all(document)?;
-    output.flush()
+    super::render_to_output(&request.output, || {
+        Ok(svg::render(&capture, &timing, &options)?)
+    })
 }
 
 /// Reads an asciicast from the input.

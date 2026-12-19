@@ -158,9 +158,10 @@ pub fn run(
     };
 
     let renderer = SvgRenderer::new(options);
-    renderer.render(terminal.surface(), &mut output.open()?)?;
-
-    Ok(())
+    super::render_to_output(
+        &output,
+        || Ok(renderer.render_document(terminal.surface())?),
+    )
 }
 
 fn initial_size(dimension: DimensionWithInitial<u16>, fallback: u16) -> u16 {

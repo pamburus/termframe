@@ -36,6 +36,14 @@ pub struct Options {
     pub env: HashMap<String, String>,
 }
 
+/// A borrowed terminal grid and its effective default colors.
+#[derive(Clone, Copy)]
+pub struct ScreenRef<'a> {
+    pub surface: &'a Surface,
+    pub foreground: SrgbaTuple,
+    pub background: SrgbaTuple,
+}
+
 /// Represents a terminal with a surface, parser, state, and size.
 pub struct Terminal {
     env: HashMap<String, String>,
@@ -131,6 +139,15 @@ impl Terminal {
     /// Returns a reference to the terminal's surface.
     pub fn surface(&self) -> &Surface {
         &self.surface
+    }
+
+    /// Borrows the current screen without copying the grid.
+    pub fn screen(&self) -> ScreenRef<'_> {
+        ScreenRef {
+            surface: self.surface(),
+            foreground: self.foreground(),
+            background: self.background(),
+        }
     }
 
     /// Returns the background color of the terminal.

@@ -153,15 +153,12 @@ pub fn run(
         window,
         title,
         mode,
-        background: Some(terminal.background().convert()),
-        foreground: Some(terminal.foreground().convert()),
+        background: None,
+        foreground: None,
     };
 
     let renderer = SvgRenderer::new(options);
-    super::render_to_output(
-        &output,
-        || Ok(renderer.render_document(terminal.surface())?),
-    )
+    super::render_to_output(&output, || Ok(renderer.render_screen(terminal.screen())?))
 }
 
 fn initial_size(dimension: DimensionWithInitial<u16>, fallback: u16) -> u16 {

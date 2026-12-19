@@ -765,3 +765,18 @@ fn capture_rejects_an_empty_grid() {
         .unwrap();
     assert!(error.to_string().contains("must be positive"));
 }
+
+#[test]
+fn capture_retains_reverse_video_and_owns_the_snapshot() {
+    let mut terminal = terminal(20, 5);
+    let recording = recording(&[(0.0, "A"), (0.2, "\r\x1b[7mA"), (0.4, "\r\x1b[7mA")]);
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    assert_eq!(capture_times(&capture), [0.0, 0.2]);
+
+    terminal
+        .feed("\r\x1b[0mB".as_bytes(), std::io::sink())
+        .unwrap();
+    let retained = capture.frames[1].screen();
+    assert!(retained.surface.screen_chars_to_string().starts_with('A'));
+    assert!(!same_screen(retained.surface, terminal.screen().surface));
+}

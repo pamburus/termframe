@@ -15,7 +15,7 @@ use termwiz::{color::SrgbaTuple, surface::Surface};
 use crate::{
     cast::{self, Recording},
     config::animation::Fps,
-    term::{self, Terminal},
+    term::{self, ScreenRef, Terminal},
 };
 
 /// Aggregate budget for retained terminal grids, in cells.
@@ -37,6 +37,17 @@ pub struct Frame {
     pub foreground: SrgbaTuple,
     /// Terminal background color at the frame.
     pub background: SrgbaTuple,
+}
+
+impl Frame {
+    /// Borrows the retained grid and colors.
+    pub fn screen(&self) -> ScreenRef<'_> {
+        ScreenRef {
+            surface: &self.screen,
+            foreground: self.foreground,
+            background: self.background,
+        }
+    }
 }
 
 /// Frames captured from a recording.
@@ -128,11 +139,11 @@ fn sample(
         let sample = start + tick / fps;
         if sample.is_finite() { sample } else { time }
     };
-    let snapshot = |screen: &Surface, foreground, background, time| Frame {
+    let snapshot = |screen: ScreenRef<'_>, time| Frame {
         time,
-        screen: screen.clone(),
-        foreground,
-        background,
+        screen: screen.surface.clone(),
+        foreground: screen.foreground,
+        background: screen.background,
     };
     let max_frames = cell_budget / (usize::from(recording.width) * usize::from(recording.height));
     let mut frames: Vec<Frame> = Vec::new();
@@ -141,12 +152,7 @@ fn sample(
         .first()
         .is_none_or(|event| event.time > start)
     {
-        frames.push(snapshot(
-            terminal.surface(),
-            terminal.foreground(),
-            terminal.background(),
-            start,
-        ));
+        frames.push(snapshot(terminal.screen(), start));
     }
     let mut time = start;
     terminal.replay(
@@ -174,7 +180,14 @@ fn sample(
             if frames.len() >= max_frames {
                 return Err(Error::TooManyFrames.into());
             }
-            frames.push(snapshot(screen, foreground, background, time));
+            frames.push(snapshot(
+                ScreenRef {
+                    surface: screen,
+                    foreground,
+                    background,
+                },
+                time,
+            ));
             Ok(())
         },
     )?;

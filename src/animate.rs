@@ -147,7 +147,7 @@ where
         },
     )?;
     let timing = svg::Timing {
-        durations: capture.durations(settings.max_idle.get()),
+        durations: capture.durations(*settings.max_idle),
         crossfade: settings.crossfade.seconds(settings.fps),
     };
     let options = render::Options {

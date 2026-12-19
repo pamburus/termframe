@@ -313,10 +313,11 @@
       "maximum": 120.0
     },
     "MaxIdle": {
-      "description": "Longest time a screen is held, including the final one.",
+      "description": "Longest time a screen is held, including the final one, in seconds.\n\nPositive values that round to zero nanoseconds are held for one nanosecond.",
       "type": "number",
       "format": "double",
-      "exclusiveMinimum": 0
+      "exclusiveMinimum": 0,
+      "maximum": 3600.0
     },
     "ModeSetting": {
       "description": "Represents the mode setting of the application.",

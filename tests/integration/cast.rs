@@ -117,6 +117,11 @@ fn cast_validates_input_mode_and_idle_limit() {
     let fixture = repo_file(FIXTURE);
     let error = cast_command(&fixture, &["--max-idle", "0"]).error();
     assert!(error.contains("must be greater than zero"), "{error}");
+    let svg = cast_command(&fixture, &["--max-idle", "3600"]).stdout();
+    let rounded = cast_command(&fixture, &["--max-idle", "3600.0000000000005"]).stdout();
+    assert_eq!(rounded, svg);
+    let error = cast_command(&fixture, &["--max-idle", "3600.000000001"]).error();
+    assert!(error.contains("must be at most 3600 seconds"), "{error}");
     let svg = plain_names(
         &cast_command(
             &fixture,

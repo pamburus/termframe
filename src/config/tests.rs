@@ -1,3 +1,4 @@
+use super::{FileFormat, Source, animation, theme::ThemeConfig};
 use crate::config::{FontFamilyOption, FontWeight, Number, PaddingOption, Settings, ThemeSetting};
 
 #[test]
@@ -197,4 +198,92 @@ fn test_global_config() {
     let global_settings = crate::config::global::get();
     assert_eq!(global_settings.terminal.width.current, 100.into());
     assert_eq!(global_settings.terminal.height.current, 40.into());
+}
+
+#[test]
+fn settings_schema_and_loader_agree_on_animation_limits() {
+    use serde_json::json;
+
+    let schema =
+        serde_json::from_str(include_str!("../../schema/json/config.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    for (fps, crossfade, valid) in [
+        (0.5, 0.0, true),
+        (animation::Fps::MAX, 1.0, true),
+        (0.0, 0.5, false),
+        (animation::Fps::MAX + 1.0, 0.5, false),
+        (20.0, -0.1, false),
+        (20.0, 1.1, false),
+    ] {
+        let partial = json!({"animation": {"fps": fps, "crossfade": crossfade}});
+        assert_eq!(validator.is_valid(&partial), valid, "{partial}");
+        assert_eq!(
+            Settings::load([Source::string(partial.to_string(), FileFormat::Json)]).is_ok(),
+            valid,
+            "{partial}"
+        );
+    }
+}
+
+#[test]
+fn settings_schema_accepts_a_one_axis_padding_override() {
+    let schema =
+        serde_json::from_str(include_str!("../../schema/json/config.schema.json")).unwrap();
+    let partial = serde_json::json!({"padding": {"horizontal": 1.2}});
+    assert!(jsonschema::draft7::is_valid(&schema, &partial));
+    let settings = Settings::load([Source::string(
+        "[padding]\nhorizontal = 1.2",
+        FileFormat::Toml,
+    )])
+    .unwrap();
+    let padding = settings.padding.resolve();
+    assert_eq!(padding.left, Number::from(1.2));
+    assert_eq!(padding.top, Settings::default().padding.resolve().top);
+}
+
+#[test]
+fn theme_schema_checks_hex_colors_and_palette_indices() {
+    use serde_json::json;
+
+    let schema = serde_json::from_str(include_str!("../../schema/json/theme.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    let mut theme = json!({
+        "tags": ["dark"],
+        "theme": {"colors": {
+            "background": "#112233",
+            "foreground": "#ffffff",
+            "palette": {"0": "#000000", "255": "#ffffff"}
+        }}
+    });
+    assert!(validator.is_valid(&theme));
+    assert!(serde_json::from_value::<ThemeConfig>(theme.clone()).is_ok());
+
+    theme["theme"]["colors"]["bright-forground"] = json!("#ffffff");
+    assert!(!validator.is_valid(&theme));
+    theme["theme"]["colors"]
+        .as_object_mut()
+        .unwrap()
+        .remove("bright-forground");
+
+    theme["theme"]["colors"]["palette"]["256"] = json!("#ffffff");
+    assert!(!validator.is_valid(&theme));
+    theme["theme"]["colors"]["palette"]
+        .as_object_mut()
+        .unwrap()
+        .remove("256");
+
+    theme["theme"]["colors"]["background"] = json!("not-a-color");
+    assert!(!validator.is_valid(&theme));
+    assert!(serde_json::from_value::<ThemeConfig>(theme).is_err());
+}
+
+#[test]
+fn settings_schema_guides_background_opacity_to_the_display_range() {
+    let schema =
+        serde_json::from_str(include_str!("../../schema/json/config.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    for (opacity, valid) in [(-0.1, false), (0.0, true), (1.0, true), (1.5, false)] {
+        let settings = serde_json::json!({"rendering": {"background-opacity": opacity}});
+        assert_eq!(validator.is_valid(&settings), valid, "{settings}");
+    }
 }

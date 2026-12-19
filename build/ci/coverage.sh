@@ -25,6 +25,7 @@ export LLVM_PROFILE_FILE="${PWD:?}/target/coverage/test-%m-%p%c.profraw"
 # Remove this once kache ships a fix.
 export KACHE_SEED_INCREMENTAL=0
 MAIN_EXECUTABLE="target/coverage/debug/termframe"
+SCHEMA_EXECUTABLE="target/coverage/debug/generate-schemas"
 
 LLVM_BIN=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's|host: ||p')/bin
 
@@ -42,16 +43,18 @@ IGNORE=(
 )
 
 function executables() {
-    echo ${MAIN_EXECUTABLE:?}
+    printf '%s\n' "${MAIN_EXECUTABLE:?}" "${SCHEMA_EXECUTABLE:?}"
     cargo test --workspace --tests --no-run --message-format=json \
     | jq -r 'select(.profile.test == true) | .filenames[]' \
     | grep -v dSYM -
 }
 
+cargo build --locked -p generate-schemas
+LLVM_COV_OBJECTS=$(executables | xargs -I {} echo -object {})
 LLVM_COV_FLAGS=(
     "${IGNORE[@]/#/--ignore-filename-regex=}"
     "--instr-profile=${PROFDATA_FILE:?}"
-    $(executables | xargs -I {} echo -object {})
+    ${LLVM_COV_OBJECTS:?}
 )
 
 function clean() {
@@ -61,6 +64,7 @@ function clean() {
 
 function test() {
     cargo test --tests --workspace
+    "${SCHEMA_EXECUTABLE:?}" --check
 }
 
 function merge() {

@@ -2,6 +2,8 @@
 
 use std::{ffi::OsStr, fs, path::Path};
 
+use termframe::config::animation::Fps;
+
 use crate::support::termframe::{Termframe, repo_file};
 
 const FIXTURE: &str = "assets/test/input/cast/basic.cast";
@@ -115,12 +117,17 @@ fn cast_validates_input_mode_and_idle_limit() {
     let fixture = repo_file(FIXTURE);
     let error = cast_command(&fixture, &["--max-idle", "0"]).error();
     assert!(error.contains("must be greater than zero"), "{error}");
-    let svg =
-        plain_names(&cast_command(&fixture, &["--max-idle", "0.01", "--fps", "120"]).stdout());
+    let svg = plain_names(
+        &cast_command(
+            &fixture,
+            &["--max-idle", "0.01", "--fps", &Fps::MAX.to_string()],
+        )
+        .stdout(),
+    );
     assert!(svg.contains("animation:f0 0.02s"));
-    for fps in ["0", "121"] {
+    for fps in ["0", &(Fps::MAX + 1.0).to_string()] {
         let error = cast_command(&fixture, &["--fps", fps]).error();
-        assert!(error.contains("at most 120"), "{error}");
+        assert!(error.contains(&format!("at most {}", Fps::MAX)), "{error}");
     }
     for flag in ["--fps", "--max-idle", "--start-at"] {
         for invalid in ["NaN", "inf", "1e30"] {
@@ -174,10 +181,10 @@ fn cast_takes_animation_settings_from_the_config() {
 fn cast_rejects_animation_settings_out_of_range_in_the_config() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");
-    fs::write(&config, "[animation]\nfps = 500\n").unwrap();
+    fs::write(&config, format!("[animation]\nfps = {}\n", Fps::MAX + 1.0)).unwrap();
     let error = cast_command(&repo_file(FIXTURE), &["--config", config.to_str().unwrap()]).error();
     assert!(
-        error.contains("must be positive and at most 120"),
+        error.contains(&format!("must be positive and at most {}", Fps::MAX)),
         "{error}"
     );
 }

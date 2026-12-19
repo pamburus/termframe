@@ -88,10 +88,11 @@ lint *ARGS: (clippy ARGS)
 
 [doc('Run the Rust linter (clippy)')]
 clippy *ARGS: (setup "clippy")
-    cargo clippy --all-targets --all-features {{ ARGS }}
+    cargo clippy --workspace --all-targets --all-features {{ ARGS }}
 
 [doc('Check schema validation')]
-check-schema: (setup "schema")
+check-schema: (setup "schema" "cargo")
+    cargo run --locked -p generate-schemas -- --check
     tombi lint
     taplo check
 

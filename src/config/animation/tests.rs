@@ -15,7 +15,14 @@ fn default_settings_hold_the_animation_defaults() {
 fn fps_accepts_positive_rates_up_to_the_limit() {
     assert_eq!("0.5".parse::<Fps>().unwrap().get(), 0.5);
     assert_eq!(Fps::MAX.to_string().parse::<Fps>().unwrap().get(), Fps::MAX);
-    for value in ["0", "-1", "121", "NaN", "inf", "1e-300"] {
+    for value in [
+        "0",
+        "-1",
+        "NaN",
+        "inf",
+        "1e-300",
+        &(Fps::MAX + 1.0).to_string(),
+    ] {
         assert_eq!(value.parse::<Fps>(), Err(Error::FpsOutOfRange), "{value}");
     }
     assert_eq!("fast".parse::<Fps>(), Err(Error::NotANumber));
@@ -72,12 +79,12 @@ fn settings_accept_integers_and_floats() {
 #[test]
 fn settings_reject_values_out_of_range() {
     let error = Settings::load([crate::config::Source::string(
-        "[animation]\nfps = 500",
+        format!("[animation]\nfps = {}", Fps::MAX + 1.0),
         ::config::FileFormat::Toml,
     )])
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("must be positive and at most 120"),
+        format!("{error:#}").contains(&format!("must be positive and at most {}", Fps::MAX)),
         "{error:#}"
     );
 }

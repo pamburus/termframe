@@ -26,7 +26,8 @@ use super::{dimension::Dimension, range::PartialRange, snap::SnapUp, stepped_ran
 ///   When only `initial` is specified (no min/max/step), `dim` becomes `Auto` and
 ///   `initial` is preserved.
 ///   Otherwise, `dim` is constructed as `Limited(SteppedRange { min, max, step })`.
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy, schemars::JsonSchema)]
+#[schemars(try_from = "DimensionWithInitialRaw<T>")]
 pub struct DimensionWithInitial<T> {
     pub current: Dimension<T>,
     pub initial: Option<T>,
@@ -207,7 +208,7 @@ where
     }
 }
 
-#[derive(Debug, DeriveDeserialize)]
+#[derive(Debug, DeriveDeserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 enum DimensionWithInitialRaw<T> {
     // Accept table with optional initial, and optional constraints

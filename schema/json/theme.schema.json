@@ -1,84 +1,133 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThemeConfig",
+  "description": "Configuration for a theme.",
   "type": "object",
-  "additionalProperties": false,
   "properties": {
     "tags": {
+      "description": "Tags associated with the theme.",
       "type": "array",
       "items": {
-        "$ref": "#/definitions/tag"
+        "$ref": "#/definitions/Tag"
       }
     },
     "theme": {
-      "$ref": "#/definitions/theme"
+      "description": "The theme itself.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Theme"
+        }
+      ]
     }
   },
+  "additionalProperties": false,
+  "required": [
+    "tags",
+    "theme"
+  ],
   "definitions": {
-    "theme": {
+    "Adaptive": {
+      "description": "An adaptive theme with different modes.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
-        "colors": {
-          "$ref": "#/definitions/colors"
-        },
         "modes": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "dark": {
-              "$ref": "#/definitions/mode"
-            },
-            "light": {
-              "$ref": "#/definitions/mode"
-            }
-          },
-          "required": ["dark", "light"]
+          "$ref": "#/definitions/Modes"
         }
       },
-      "oneOf": [{ "required": ["colors"] }, { "required": ["modes"] }]
-    },
-    "tag": {
-      "type": "string",
-      "enum": ["dark", "light"]
-    },
-    "mode": {
-      "type": "object",
       "additionalProperties": false,
-      "properties": {
-        "colors": {
-          "$ref": "#/definitions/colors"
-        }
-      },
-      "required": ["colors"]
+      "required": [
+        "modes"
+      ]
     },
-    "colors": {
+    "Colors": {
+      "description": "Colors used in a theme.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "background": {
-          "$ref": "#/definitions/hexColor"
-        },
-        "foreground": {
-          "$ref": "#/definitions/hexColor"
+          "$ref": "#/definitions/HexColor"
         },
         "bright-foreground": {
-          "$ref": "#/definitions/hexColor"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HexColor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "foreground": {
+          "$ref": "#/definitions/HexColor"
         },
         "palette": {
           "type": "object",
-          "patternProperties": {
-            "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$": {
-              "$ref": "#/definitions/hexColor"
-            }
+          "additionalProperties": {
+            "$ref": "#/definitions/HexColor"
           },
-          "additionalProperties": false
+          "propertyNames": {
+            "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"
+          }
         }
       },
-      "required": ["background", "foreground"]
+      "additionalProperties": false,
+      "required": [
+        "background",
+        "foreground",
+        "palette"
+      ]
     },
-    "hexColor": {
+    "Fixed": {
+      "description": "A fixed theme with a set of colors.",
+      "type": "object",
+      "properties": {
+        "colors": {
+          "$ref": "#/definitions/Colors"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "colors"
+      ]
+    },
+    "HexColor": {
       "type": "string",
       "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "Modes": {
+      "description": "Different modes for an adaptive theme.",
+      "type": "object",
+      "properties": {
+        "dark": {
+          "$ref": "#/definitions/Fixed"
+        },
+        "light": {
+          "$ref": "#/definitions/Fixed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "dark",
+        "light"
+      ]
+    },
+    "Tag": {
+      "description": "Tags that can be associated with a theme.",
+      "type": "string",
+      "enum": [
+        "dark",
+        "light"
+      ]
+    },
+    "Theme": {
+      "description": "A theme which can be either fixed or adaptive.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Fixed"
+        },
+        {
+          "$ref": "#/definitions/Adaptive"
+        }
+      ]
     }
   }
 }

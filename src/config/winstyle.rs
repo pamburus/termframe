@@ -91,8 +91,9 @@ impl Categorize for Error {
 // ---
 
 /// Configuration for window styles.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowStyleConfig {
     pub window: Window,
 }
@@ -127,8 +128,9 @@ impl Load for WindowStyleConfig {
 }
 
 /// Configuration for a window.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Window {
     #[serde(default)]
     pub margin: PaddingOption,
@@ -140,8 +142,9 @@ pub struct Window {
 }
 
 /// Configuration for a window border.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowBorder {
     pub colors: WindowBorderColors,
     pub width: Number,
@@ -150,41 +153,51 @@ pub struct WindowBorder {
 }
 
 /// Colors for a window border.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowBorderColors {
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub outer: SelectiveColor,
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub inner: SelectiveColor,
 }
 
 /// Configuration for a window header.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowHeader {
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     pub height: Number,
     pub border: Option<WindowHeaderBorder>,
 }
 
 /// Configuration for a window header border.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowHeaderBorder {
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     pub width: Number,
 }
 
 /// Configuration for a window title.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowTitle {
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     pub font: Font,
 }
 
 /// Configuration for a font.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Font {
     pub family: Vec<String>,
     pub size: Number,
@@ -192,8 +205,9 @@ pub struct Font {
 }
 
 /// Configuration for window buttons.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowButtons {
     pub position: WindowButtonsPosition,
     pub shape: Option<WindowButtonShape>,
@@ -203,11 +217,14 @@ pub struct WindowButtons {
 }
 
 /// Configuration for a window button.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowButton {
     pub offset: Number,
+    #[schemars(with = "Option<Selective<super::schema::HexColor<true>>>")]
     pub fill: Option<SelectiveColor>,
+    #[schemars(with = "Option<Selective<super::schema::HexColor<true>>>")]
     pub stroke: Option<SelectiveColor>,
     pub stroke_width: Option<Number>,
     /// Blurred ellipses drawn in order over the fill within the button's shape, for shading,
@@ -218,7 +235,7 @@ pub struct WindowButton {
 }
 
 /// One item or a list of items drawn in order.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(from = "OneOrMany<T>")]
 pub struct Layers<T>(pub Vec<T>);
 
@@ -231,7 +248,7 @@ impl<T> From<OneOrMany<T>> for Layers<T> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 enum OneOrMany<T> {
     One(T),
@@ -239,9 +256,11 @@ enum OneOrMany<T> {
 }
 
 /// Shadow of a window button: a blurred copy of its shape under it.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowButtonShadow {
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     #[serde(default)]
     pub x: Number,
@@ -255,7 +274,7 @@ pub struct WindowButtonShadow {
 }
 
 /// Position of window buttons.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindowButtonsPosition {
     Left,
@@ -263,7 +282,7 @@ pub enum WindowButtonsPosition {
 }
 
 /// Shape of a window button.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindowButtonShape {
     Circle,
@@ -271,11 +290,13 @@ pub enum WindowButtonShape {
 }
 
 /// Icon for a window button.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowButtonIcon {
     pub kind: WindowButtonIconKind,
     pub size: Number,
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub stroke: SelectiveColor,
     pub stroke_width: Option<Number>,
     pub stroke_linecap: Option<LineCap>,
@@ -283,7 +304,7 @@ pub struct WindowButtonIcon {
 }
 
 /// Kind of window button icon.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindowButtonIconKind {
     Close,
@@ -292,7 +313,7 @@ pub enum WindowButtonIconKind {
 }
 
 /// Line cap style for a window button icon.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum LineCap {
     Round,
@@ -301,10 +322,12 @@ pub enum LineCap {
 }
 
 /// Configuration for a window shadow.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct WindowShadow {
     pub enabled: bool,
+    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     pub x: Number,
     pub y: Number,
@@ -312,11 +335,15 @@ pub struct WindowShadow {
 }
 
 /// Value that can be either uniform or adaptive based on the mode.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Selective<T> {
     Uniform(T),
-    Adaptive { light: T, dark: T },
+    #[schemars(extend("additionalProperties" = false))]
+    Adaptive {
+        light: T,
+        dark: T,
+    },
 }
 
 impl<T> Selective<T> {
@@ -336,20 +363,23 @@ impl<T> Selective<T> {
 pub type SelectiveColor = Selective<Color>;
 
 /// Ellipse blurred and clipped to the shape it is drawn over.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct BlurredEllipse {
     pub ellipse: Ellipse,
+    #[schemars(with = "super::schema::HexColor<true>")]
     pub color: Color,
     /// Width of the outline in points, or none for a filled ellipse.
+    #[schemars(extend("exclusiveMinimum" = 0))]
     pub width: Option<Number>,
     /// Standard deviation of the blur in points.
+    #[schemars(extend("minimum" = 0))]
     #[serde(default)]
     pub blur: Number,
 }
 
 /// Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(try_from = "EllipseSpec")]
 pub struct Ellipse {
     pub cx: Number,
@@ -359,22 +389,26 @@ pub struct Ellipse {
 }
 
 /// Ellipse as written in a window style file.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 struct EllipseSpec {
     #[serde(default)]
     cx: Number,
     #[serde(default)]
     cy: Number,
+    #[schemars(extend("exclusiveMinimum" = MIN_ELLIPSE_RADIUS))]
     rx: Number,
+    #[schemars(extend("exclusiveMinimum" = MIN_ELLIPSE_RADIUS))]
     ry: Number,
 }
+
+const MIN_ELLIPSE_RADIUS: f32 = 0.0;
 
 impl TryFrom<EllipseSpec> for Ellipse {
     type Error = &'static str;
 
     fn try_from(spec: EllipseSpec) -> Result<Self, Self::Error> {
-        if f32::from(spec.rx) <= 0.0 || f32::from(spec.ry) <= 0.0 {
+        if f32::from(spec.rx) <= MIN_ELLIPSE_RADIUS || f32::from(spec.ry) <= MIN_ELLIPSE_RADIUS {
             return Err("the radii of an ellipse must be positive");
         }
         let EllipseSpec { cx, cy, rx, ry } = spec;

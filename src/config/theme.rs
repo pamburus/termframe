@@ -88,7 +88,7 @@ impl Categorize for Error {
 }
 
 /// Tags that can be associated with a theme.
-#[derive(Debug, Ord, PartialOrd, Hash, Deserialize, EnumSetType, Display)]
+#[derive(Debug, Ord, PartialOrd, Hash, Deserialize, EnumSetType, Display, schemars::JsonSchema)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum Tag {
@@ -108,18 +108,20 @@ impl FromStr for Tag {
 }
 
 /// Configuration for a theme.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct ThemeConfig {
     /// Tags associated with the theme.
     #[serde(deserialize_with = "enumset_serde::deserialize")]
+    #[schemars(with = "Vec<Tag>")]
     pub tags: EnumSet<Tag>,
     /// The theme itself.
     pub theme: Theme,
 }
 
 /// A theme which can be either fixed or adaptive.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[serde(untagged)]
 pub enum Theme {
@@ -166,41 +168,52 @@ impl Load for ThemeConfig {
 }
 
 /// A fixed theme with a set of colors.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Fixed {
     pub colors: Colors,
 }
 
 /// An adaptive theme with different modes.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Adaptive {
     pub modes: Modes,
 }
 
 /// Different modes for an adaptive theme.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Modes {
     pub dark: Fixed,
     pub light: Fixed,
 }
 
 /// Colors used in a theme.
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
+#[schemars(deny_unknown_fields)]
 pub struct Colors {
+    #[schemars(with = "super::schema::HexColor")]
     pub background: Color,
+    #[schemars(with = "super::schema::HexColor")]
     pub foreground: Color,
+    #[schemars(with = "Option<super::schema::HexColor>")]
     pub bright_foreground: Option<Color>,
+    #[schemars(
+        with = "HashMap<String, super::schema::HexColor>",
+        extend("propertyNames" = {"pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"})
+    )]
     pub palette: Palette,
 }
 
 pub type Palette = HashMap<PaletteIndex, Color>;
 
 /// Index for a color in the palette.
-#[derive(Debug, Deserialize, Clone, Hash, Eq, PartialEq, PartialOrd, Ord)]
+#[derive(Debug, Deserialize, Clone, Hash, Eq, PartialEq, PartialOrd, Ord, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum PaletteIndex {
     U8(u8),

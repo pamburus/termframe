@@ -97,3 +97,53 @@ fn test_overlay_rejects_unknown_fields() {
         assert!(result.is_err(), "{overlay}: {result:?}");
     }
 }
+
+#[test]
+fn overlay_schema_and_loader_agree_on_ellipse_radii() {
+    use serde_json::json;
+
+    let schema = schemars::schema_for!(BlurredEllipse);
+    let schema = serde_json::to_value(schema).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let mut overlay = json!({"ellipse": {"rx": 0.5, "ry": 1}, "color": "#aabbccdd"});
+    assert!(validator.is_valid(&overlay));
+    assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_ok());
+
+    for radius in [0.0, -0.5] {
+        overlay["ellipse"]["rx"] = json!(radius);
+        assert!(!validator.is_valid(&overlay));
+        assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_err());
+    }
+
+    overlay["ellipse"]["rx"] = json!(0.5);
+    overlay["color"] = json!("not-a-color");
+    assert!(!validator.is_valid(&overlay));
+    assert!(serde_json::from_value::<BlurredEllipse>(overlay).is_err());
+}
+
+#[test]
+fn overlay_schema_checks_stroke_width_and_blur() {
+    let schema = serde_json::to_value(schemars::schema_for!(BlurredEllipse)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let mut overlay = serde_json::json!({
+        "ellipse": {"rx": 1, "ry": 1}, "color": "#aabbcc", "width": 1, "blur": 0
+    });
+    assert!(validator.is_valid(&overlay));
+    overlay["width"] = serde_json::json!(0);
+    assert!(!validator.is_valid(&overlay));
+    overlay["width"] = serde_json::json!(1);
+    overlay["blur"] = serde_json::json!(-0.1);
+    assert!(!validator.is_valid(&overlay));
+}
+
+#[test]
+fn window_border_schema_rejects_unknown_settings() {
+    let schema = serde_json::to_value(schemars::schema_for!(WindowBorder)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let mut border = serde_json::json!({
+        "colors": {"inner": "#123456", "outer": "#abcdef"}, "width": 1, "radius": 2
+    });
+    assert!(validator.is_valid(&border));
+    border["gapp"] = serde_json::json!(1);
+    assert!(!validator.is_valid(&border));
+}

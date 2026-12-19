@@ -85,6 +85,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check generated configuration schemas
+        if: matrix.platform == 'linux'
+        run: cargo run --locked -p generate-schemas -- --check
+
       - name: Validate TOML configs and themes with taplo
         run: taplo check
 
@@ -92,7 +96,7 @@ jobs:
         run: tombi lint
 
       - name: Run Clippy
-        run: cargo clippy --locked --all-targets --all-features
+        run: cargo clippy --locked --workspace --all-targets --all-features
 
       - name: Install latest nightly
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1

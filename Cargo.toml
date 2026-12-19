@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.8"
+version = "0.12.0-alpha.9"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -46,7 +46,7 @@ pkg-fmt = "zip"
 
 [workspace]
 resolver = "2"
-members = [".", "tools/tidy-themes"]
+members = [".", "tools/generate-schemas", "tools/tidy-themes"]
 default-members = ["."]
 
 [lib]
@@ -79,6 +79,7 @@ enumset-ext = { git = "https://github.com/pamburus/hl.git", rev = "4f3abc8edb1d3
 ] }
 enumset-serde = { git = "https://github.com/pamburus/hl.git", rev = "4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62" }
 finl_unicode = "1.5"
+garde = { version = "0.23", features = ["derive"] }
 env_logger = "0.11"
 exponential-backoff = "2"
 hex = "0.4"
@@ -94,6 +95,7 @@ portable-pty = "0.9"
 rayon = "1"
 rust-embed = "8"
 same-file = "1"
+schemars = "1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
@@ -113,6 +115,7 @@ wild = "2"
 yaml-peg = "1"
 
 [dev-dependencies]
+jsonschema = { version = "0.63", default-features = false }
 roxmltree = "0.21"
 
 [build-dependencies]

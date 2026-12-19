@@ -20,7 +20,20 @@ esac
 EOF
 cat > bin/cargo <<'EOF'
 #!/bin/bash
-if [[ "$*" == *--no-run* ]]; then
+if [[ "$*" == 'build --locked -p generate-schemas' ]]; then
+    if [[ "${SCHEMA_BUILD_STATUS:-0}" != 0 ]]; then
+        exit "$SCHEMA_BUILD_STATUS"
+    fi
+    mkdir -p target/coverage/debug
+    cat > target/coverage/debug/generate-schemas <<'SCHEMA_TOOL'
+#!/bin/bash
+set -eu
+test "$*" = --check
+printf '%s\n' "$*" > schema-check.txt
+exit "${SCHEMA_CHECK_STATUS:-0}"
+SCHEMA_TOOL
+    chmod +x target/coverage/debug/generate-schemas
+elif [[ "$*" == *--no-run* ]]; then
     echo '{"profile":{"test":true},"filenames":["target/coverage/debug/deps/fixture-test"]}'
 else
     printf '%s\n' "RUSTFLAGS=$RUSTFLAGS" "LLVM_PROFILE_FILE=$LLVM_PROFILE_FILE" \
@@ -38,6 +51,9 @@ esac
 EOF
 cat > sysroot/lib/rustlib/fixture-host/bin/llvm-cov <<'EOF'
 #!/bin/bash
+if [[ "$1" == export ]]; then
+    printf '%s\n' "$@" > export-args.txt
+fi
 echo "llvm-cov $1"
 EOF
 chmod +x bin/* sysroot/lib/rustlib/fixture-host/bin/*
@@ -47,6 +63,8 @@ coverage="$repo/build/ci/coverage.sh"
 
 PROFILE_SUMMARY=3 "$coverage"
 test -e target/lcov.info
+grep -Fx -- --check schema-check.txt
+awk '$0 == "-object" { getline; if ($0 == "target/coverage/debug/generate-schemas") found = 1 } END { exit !found }' export-args.txt
 grep -Fx "LLVM_PROFILE_FILE=$fixture/target/coverage/test-%m-%p%c.profraw" test-env.txt
 grep -Fx "KACHE_SEED_INCREMENTAL=0" test-env.txt
 grep -Fx "CARGO_PROFILE_DEV_DEBUG=0" test-env.txt
@@ -74,3 +92,19 @@ if PROFILE_SUMMARY=3 PROFILE_SHOW_STATUS=1 "$coverage"; then
 fi
 test ! -e target/lcov.info
 echo 'Coverage stopped on profiles without counts'
+
+rm schema-check.txt
+if PROFILE_SUMMARY=3 SCHEMA_BUILD_STATUS=42 "$coverage"; then
+    echo 'Expected a failed schema build to stop coverage' >&2
+    exit 1
+fi
+test ! -e schema-check.txt
+test ! -e target/lcov.info
+
+if PROFILE_SUMMARY=3 SCHEMA_CHECK_STATUS=1 "$coverage"; then
+    echo 'Expected a failed schema check to stop coverage' >&2
+    exit 1
+fi
+grep -Fx -- --check schema-check.txt
+test ! -e target/lcov.info
+echo 'Coverage stopped on schema build and check failures'

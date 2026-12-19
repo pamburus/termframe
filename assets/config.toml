@@ -147,7 +147,7 @@ stroke = 0.025
 #
 [animation]
 #
-# Screen samples per second, at most 120.
+# Screen samples per second. See termframe --help for the maximum.
 # Consecutive identical screens share a frame.
 fps = 20
 #

@@ -6,7 +6,7 @@ use clap::ValueEnum;
 use serde::Deserialize;
 
 /// Represents the mode of the application.
-#[derive(Debug, Clone, Copy, Deserialize, ValueEnum)]
+#[derive(Debug, Clone, Copy, Deserialize, ValueEnum, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
     Dark,
@@ -50,7 +50,7 @@ impl From<ModeSetting> for Mode {
 }
 
 /// Represents the mode setting of the application.
-#[derive(Debug, Clone, Copy, Deserialize, ValueEnum)]
+#[derive(Debug, Clone, Copy, Deserialize, ValueEnum, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum ModeSetting {
     Auto,

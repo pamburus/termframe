@@ -1,233 +1,647 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WindowStyleConfig",
+  "description": "Configuration for window styles.",
   "type": "object",
-  "additionalProperties": false,
   "properties": {
     "window": {
+      "$ref": "#/definitions/Window"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "window"
+  ],
+  "definitions": {
+    "BlurredEllipse": {
+      "description": "Ellipse blurred and clipped to the shape it is drawn over.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
+        "blur": {
+          "description": "Standard deviation of the blur in points.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ],
+          "minimum": 0
+        },
+        "color": {
+          "$ref": "#/definitions/HexColorWithAlpha"
+        },
+        "ellipse": {
+          "$ref": "#/definitions/Ellipse"
+        },
+        "width": {
+          "description": "Width of the outline in points, or none for a filled ellipse.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ellipse",
+        "color"
+      ]
+    },
+    "Ellipse": {
+      "description": "Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.",
+      "type": "object",
+      "properties": {
+        "cx": {
+          "$ref": "#/definitions/Number"
+        },
+        "cy": {
+          "$ref": "#/definitions/Number"
+        },
+        "rx": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ],
+          "exclusiveMinimum": 0.0
+        },
+        "ry": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ],
+          "exclusiveMinimum": 0.0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rx",
+        "ry"
+      ]
+    },
+    "Font": {
+      "description": "Configuration for a font.",
+      "type": "object",
+      "properties": {
+        "family": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "size": {
+          "$ref": "#/definitions/Number"
+        },
+        "weight": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "size"
+      ]
+    },
+    "HexColorWithAlpha": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+    },
+    "Layers": {
+      "description": "One item or a list of items drawn in order.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/BlurredEllipse"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BlurredEllipse"
+          }
+        }
+      ]
+    },
+    "LineCap": {
+      "description": "Line cap style for a window button icon.",
+      "type": "string",
+      "enum": [
+        "round",
+        "square",
+        "butt"
+      ]
+    },
+    "Number": {
+      "description": "This type is needed to workaround issues with loading integer types as float in TOML format.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        {
+          "type": "number",
+          "format": "float"
+        }
+      ]
+    },
+    "Padding": {
+      "description": "Padding structure.",
+      "type": "object",
+      "properties": {
+        "bottom": {
+          "$ref": "#/definitions/Number"
+        },
+        "left": {
+          "$ref": "#/definitions/Number"
+        },
+        "right": {
+          "$ref": "#/definitions/Number"
+        },
+        "top": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "required": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ]
+    },
+    "PaddingOption": {
+      "description": "Padding option enumeration.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "horizontal": {
+              "$ref": "#/definitions/Number"
+            },
+            "vertical": {
+              "$ref": "#/definitions/Number"
+            }
+          },
+          "required": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        {
+          "$ref": "#/definitions/Padding"
+        }
+      ]
+    },
+    "Selective": {
+      "description": "Value that can be either uniform or adaptive based on the mode.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/HexColorWithAlpha"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dark": {
+              "$ref": "#/definitions/HexColorWithAlpha"
+            },
+            "light": {
+              "$ref": "#/definitions/HexColorWithAlpha"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "light",
+            "dark"
+          ]
+        }
+      ]
+    },
+    "Selective2": {
+      "description": "Value that can be either uniform or adaptive based on the mode.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Layers"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dark": {
+              "$ref": "#/definitions/Layers"
+            },
+            "light": {
+              "$ref": "#/definitions/Layers"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "light",
+            "dark"
+          ]
+        }
+      ]
+    },
+    "Window": {
+      "description": "Configuration for a window.",
+      "type": "object",
+      "properties": {
+        "border": {
+          "$ref": "#/definitions/WindowBorder"
+        },
+        "buttons": {
+          "$ref": "#/definitions/WindowButtons"
+        },
+        "header": {
+          "$ref": "#/definitions/WindowHeader"
+        },
         "margin": {
-          "oneOf": [
+          "$ref": "#/definitions/PaddingOption"
+        },
+        "shadow": {
+          "$ref": "#/definitions/WindowShadow"
+        },
+        "title": {
+          "$ref": "#/definitions/WindowTitle"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "border",
+        "header",
+        "title",
+        "buttons",
+        "shadow"
+      ]
+    },
+    "WindowBorder": {
+      "description": "Configuration for a window border.",
+      "type": "object",
+      "properties": {
+        "colors": {
+          "$ref": "#/definitions/WindowBorderColors"
+        },
+        "gap": {
+          "anyOf": [
             {
-              "type": "number"
+              "$ref": "#/definitions/Number"
             },
             {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "horizontal": { "type": "number" },
-                "vertical": { "type": "number" }
-              },
-              "required": ["horizontal", "vertical"]
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "left": { "type": "number" },
-                "right": { "type": "number" },
-                "top": { "type": "number" },
-                "bottom": { "type": "number" }
-              },
-              "required": ["left", "right", "top", "bottom"]
+              "type": "null"
             }
           ]
         },
-        "border": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "width": { "type": "number" },
-            "radius": { "type": "number" },
-            "gap": { "type": "number" },
-            "colors": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "outer": { "$ref": "#/definitions/selectiveColor" },
-                "inner": { "$ref": "#/definitions/selectiveColor" }
-              },
-              "required": ["outer", "inner"]
-            }
-          },
-          "required": ["width", "radius", "colors"]
+        "radius": {
+          "$ref": "#/definitions/Number"
         },
-        "header": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "color": { "$ref": "#/definitions/selectiveColor" },
-            "height": { "type": "number" },
-            "border": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "width": { "type": "number" },
-                "color": { "$ref": "#/definitions/selectiveColor" }
-              },
-              "required": ["width", "color"]
-            }
-          },
-          "required": ["color", "height", "border"]
+        "width": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "colors",
+        "width",
+        "radius"
+      ]
+    },
+    "WindowBorderColors": {
+      "description": "Colors for a window border.",
+      "type": "object",
+      "properties": {
+        "inner": {
+          "$ref": "#/definitions/Selective"
         },
-        "title": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "color": { "$ref": "#/definitions/selectiveColor" },
-            "font": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "family": {
-                  "type": "array",
-                  "items": { "type": "string" }
-                },
-                "size": { "type": "number" },
-                "weight": { "type": "string" }
-              },
-              "required": ["family", "size", "weight"]
-            }
-          },
-          "required": ["color", "font"]
-        },
-        "buttons": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "position": {
-              "type": "string",
-              "enum": ["left", "right", "top", "bottom"]
+        "outer": {
+          "$ref": "#/definitions/Selective"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "outer",
+        "inner"
+      ]
+    },
+    "WindowButton": {
+      "description": "Configuration for a window button.",
+      "type": "object",
+      "properties": {
+        "fill": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Selective"
             },
-            "shape": { "type": "string" },
-            "size": { "type": "number" },
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "offset": { "type": "number" },
-                  "icon": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": ["close", "minimize", "maximize"]
-                      },
-                      "size": { "type": "number" },
-                      "stroke": { "$ref": "#/definitions/selectiveColor" },
-                      "stroke-width": { "type": "number" },
-                      "stroke-linecap": { "type": "string" },
-                      "roundness": { "type": "number" }
-                    },
-                    "required": [
-                      "kind",
-                      "size",
-                      "stroke",
-                      "stroke-width",
-                      "stroke-linecap"
-                    ]
-                  },
-                  "fill": { "$ref": "#/definitions/selectiveColor" },
-                  "stroke": { "$ref": "#/definitions/selectiveColor" },
-                  "stroke-width": { "type": "number" },
-                  "overlay": {
-                    "description": "Blurred ellipses drawn in order over the fill within the button's shape, for shading, the same in both modes or separate ones for the dark and the light mode.",
-                    "oneOf": [
-                      { "$ref": "#/definitions/layers" },
-                      {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                          "dark": { "$ref": "#/definitions/layers" },
-                          "light": { "$ref": "#/definitions/layers" }
-                        },
-                        "required": ["dark", "light"]
-                      }
-                    ]
-                  },
-                  "shadow": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "color": { "$ref": "#/definitions/selectiveColor" },
-                      "x": { "type": "number" },
-                      "y": { "type": "number" },
-                      "blur": { "type": "number" },
-                      "spread": { "type": "number" }
-                    },
-                    "required": ["color"]
-                  }
-                },
-                "required": ["offset"]
-              }
+            {
+              "type": "null"
             }
-          },
-          "required": ["position", "size", "items"]
+          ]
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WindowButtonIcon"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offset": {
+          "$ref": "#/definitions/Number"
+        },
+        "overlay": {
+          "description": "Blurred ellipses drawn in order over the fill within the button's shape, for shading,\nthe same in both modes or separate ones for the dark and the light mode.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Selective2"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "shadow": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "color": { "$ref": "#/definitions/selectiveColor" },
-            "blur": { "type": "number" },
-            "x": { "type": "number" },
-            "y": { "type": "number" }
-          },
-          "required": ["enabled", "color", "blur", "x", "y"]
-        }
-      },
-      "required": ["margin", "border", "header", "title", "buttons", "shadow"]
-    }
-  },
-  "required": ["window"],
-  "definitions": {
-    "hexColor": {
-      "type": "string",
-      "pattern": "^#[0-9a-fA-F]{6,8}$"
-    },
-    "layers": {
-      "oneOf": [{ "$ref": "#/definitions/blurredEllipse" }, { "type": "array", "items": { "$ref": "#/definitions/blurredEllipse" } }]
-    },
-    "blurredEllipse": {
-      "description": "Ellipse blurred and clipped to the shape it is drawn over, filled or outlined.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "ellipse": {
-          "description": "Center relative to the center of the shape, and radii, in points.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "cx": { "type": "number", "default": 0 },
-            "cy": { "type": "number", "default": 0 },
-            "rx": { "type": "number", "exclusiveMinimum": 0 },
-            "ry": { "type": "number", "exclusiveMinimum": 0 }
-          },
-          "required": ["rx", "ry"]
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WindowButtonShadow"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "color": { "$ref": "#/definitions/hexColor" },
-        "width": { "description": "Width of the outline in points; a filled ellipse without it.", "type": "number", "exclusiveMinimum": 0 },
-        "blur": { "description": "Standard deviation of the blur in points.", "type": "number", "minimum": 0 }
-      },
-      "required": ["ellipse", "color"]
-    },
-    "selectiveColor": {
-      "oneOf": [
-        { "$ref": "#/definitions/hexColor" },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "dark": { "$ref": "#/definitions/hexColor" },
-            "light": { "$ref": "#/definitions/hexColor" }
-          },
-          "required": ["dark", "light"]
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Selective"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stroke-width": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
+      },
+      "additionalProperties": false,
+      "required": [
+        "offset"
+      ]
+    },
+    "WindowButtonIcon": {
+      "description": "Icon for a window button.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/WindowButtonIconKind"
+        },
+        "roundness": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "$ref": "#/definitions/Number"
+        },
+        "stroke": {
+          "$ref": "#/definitions/Selective"
+        },
+        "stroke-linecap": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LineCap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stroke-width": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "size",
+        "stroke"
+      ]
+    },
+    "WindowButtonIconKind": {
+      "description": "Kind of window button icon.",
+      "type": "string",
+      "enum": [
+        "close",
+        "minimize",
+        "maximize"
+      ]
+    },
+    "WindowButtonShadow": {
+      "description": "Shadow of a window button: a blurred copy of its shape under it.",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "$ref": "#/definitions/Number"
+        },
+        "color": {
+          "$ref": "#/definitions/Selective"
+        },
+        "spread": {
+          "description": "How much larger than the button the shadow is, or smaller when negative.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ]
+        },
+        "x": {
+          "$ref": "#/definitions/Number"
+        },
+        "y": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "color"
+      ]
+    },
+    "WindowButtonShape": {
+      "description": "Shape of a window button.",
+      "type": "string",
+      "enum": [
+        "circle",
+        "square"
+      ]
+    },
+    "WindowButtons": {
+      "description": "Configuration for window buttons.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WindowButton"
+          }
+        },
+        "position": {
+          "$ref": "#/definitions/WindowButtonsPosition"
+        },
+        "roundness": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WindowButtonShape"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "position",
+        "size",
+        "items"
+      ]
+    },
+    "WindowButtonsPosition": {
+      "description": "Position of window buttons.",
+      "type": "string",
+      "enum": [
+        "left",
+        "right"
+      ]
+    },
+    "WindowHeader": {
+      "description": "Configuration for a window header.",
+      "type": "object",
+      "properties": {
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WindowHeaderBorder"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "color": {
+          "$ref": "#/definitions/Selective"
+        },
+        "height": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "color",
+        "height"
+      ]
+    },
+    "WindowHeaderBorder": {
+      "description": "Configuration for a window header border.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/Selective"
+        },
+        "width": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "color",
+        "width"
+      ]
+    },
+    "WindowShadow": {
+      "description": "Configuration for a window shadow.",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "$ref": "#/definitions/Number"
+        },
+        "color": {
+          "$ref": "#/definitions/Selective"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "x": {
+          "$ref": "#/definitions/Number"
+        },
+        "y": {
+          "$ref": "#/definitions/Number"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "color",
+        "x",
+        "y",
+        "blur"
+      ]
+    },
+    "WindowTitle": {
+      "description": "Configuration for a window title.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/Selective"
+        },
+        "font": {
+          "$ref": "#/definitions/Font"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "color",
+        "font"
       ]
     }
   }

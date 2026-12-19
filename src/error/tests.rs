@@ -1,8 +1,66 @@
-use crate::error::{AppInfoProvider, Error};
 use std::io::{self, Write};
+
+use crate::{
+    config::{theme, winstyle},
+    error::{AppInfoProvider, Error, UsageRequest, UsageResponse},
+    xerr::Suggestions,
+};
 
 struct TestAppInfo;
 impl AppInfoProvider for TestAppInfo {}
+
+struct AppWithUsage;
+
+impl AppInfoProvider for AppWithUsage {
+    fn usage_suggestion(&self, request: UsageRequest) -> Option<UsageResponse> {
+        match request {
+            UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
+            UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
+        }
+    }
+}
+
+/// Returns the tip lines that follow the error line.
+fn tips(err: Error) -> Vec<String> {
+    let mut buf = Vec::new();
+    err.log_to(&mut buf, &AppWithUsage).unwrap();
+    let output = String::from_utf8(buf).unwrap();
+    output.lines().skip(1).map(String::from).collect()
+}
+
+fn theme_not_found() -> Error {
+    theme::Error::ThemeNotFound {
+        name: "no-such-theme".into(),
+        suggestions: Suggestions::none(),
+    }
+    .into()
+}
+
+fn window_style_not_found() -> Error {
+    winstyle::Error::WindowStyleNotFound {
+        name: "no-such-style".into(),
+        suggestions: Suggestions::none(),
+    }
+    .into()
+}
+
+const TIP: &str = "\u{1b}[1m\u{1b}[32m  tip:\u{1b}[39m\u{1b}[0m";
+
+#[test]
+fn test_usage_tip_names_only_the_option() {
+    assert_eq!(
+        tips(theme_not_found()),
+        [format!(
+            "{TIP} use \u{1b}[1m--list-themes\u{1b}[0m to list available themes"
+        )]
+    );
+    assert_eq!(
+        tips(window_style_not_found()),
+        [format!(
+            "{TIP} use \u{1b}[1m--list-window-styles\u{1b}[0m to list available window styles"
+        )]
+    );
+}
 
 #[test]
 fn test_log() {

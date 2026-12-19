@@ -89,7 +89,7 @@ impl Error {
             Error::Theme(theme::Error::ThemeNotFound { suggestions, .. }) => {
                 let did_you_mean = did_you_mean(suggestions);
                 let usage = usage(app, UsageRequest::ListThemes)
-                    .map(|usage| format!("run {usage} to list available themes"));
+                    .map(|usage| format!("use {usage} to list available themes"));
                 Tips {
                     did_you_mean,
                     usage,
@@ -98,7 +98,7 @@ impl Error {
             Error::WindowStyle(winstyle::Error::WindowStyleNotFound { suggestions, .. }) => {
                 let did_you_mean = did_you_mean(suggestions);
                 let usage = usage(app, UsageRequest::ListWindowStyles)
-                    .map(|usage| format!("run {usage} to list available window styles"));
+                    .map(|usage| format!("use {usage} to list available window styles"));
                 Tips {
                     did_you_mean,
                     usage,
@@ -154,14 +154,6 @@ impl std::fmt::Display for Tips<'_> {
 
 /// Trait for providing application information.
 pub trait AppInfoProvider {
-    /// Returns the application name.
-    fn app_name(&self) -> Cow<'static, str> {
-        std::env::args()
-            .nth(0)
-            .map(Cow::Owned)
-            .unwrap_or("<app>".into())
-    }
-
     /// Provides usage suggestions based on the request.
     fn usage_suggestion(&self, _request: UsageRequest) -> Option<UsageResponse> {
         None
@@ -178,10 +170,11 @@ pub enum UsageRequest {
 pub type UsageResponse = (Cow<'static, str>, Cow<'static, str>);
 
 /// Generates usage information based on the request.
+///
+/// The suggestion names only the option, not the program path: the user may paste it into any shell, and no quoting of a path works in all of them.
 fn usage<A: AppInfoProvider>(app: &A, request: UsageRequest) -> Option<String> {
     let (command, args) = app.usage_suggestion(request)?;
-    let result = format!("{} {}", app.app_name(), command);
-    let result = result.bold();
+    let result = command.bold();
     if args.is_empty() {
         Some(result.to_string())
     } else {

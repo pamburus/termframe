@@ -1,5 +1,5 @@
 //! Argument IDs shared by Clap declarations and references.
-//! Explicit IDs also supply the spelling of inferred long flags.
+//! Declare explicit IDs before bare `long` attributes so Clap uses the IDs to spell the flags.
 
 pub(super) const ARGS: &str = "args";
 pub(super) const BACKGROUND_OPACITY: &str = "background-opacity";

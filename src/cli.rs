@@ -55,36 +55,38 @@ pub struct Opt {
     pub bootstrap: BootstrapArgs,
 
     /// Terminal width: N|auto|MIN..MAX[:STEP][@INIT].
-    #[arg(long, short = 'W', value_name = "COLUMNS")]
     #[arg(id = id::WIDTH, overrides_with = id::WIDTH)]
+    #[arg(long, short = 'W', value_name = "COLUMNS")]
     #[settings(default = settings.terminal.width)]
     pub width: DimensionWithInitial<u16>,
 
     /// Terminal height: N|auto|MIN..MAX[:STEP][@INIT].
-    #[arg(long, short = 'H', value_name = "LINES")]
     #[arg(id = id::HEIGHT, overrides_with = id::HEIGHT)]
+    #[arg(long, short = 'H', value_name = "LINES")]
     #[settings(default = settings.terminal.height)]
     pub height: DimensionWithInitial<u16>,
 
     /// Override padding for the inner text in font size units.
-    #[arg(id = id::PADDING, long, overrides_with = id::PADDING, value_name = "EM")]
+    #[arg(id = id::PADDING, overrides_with = id::PADDING)]
+    #[arg(long, value_name = "EM")]
     pub padding: Option<f32>,
 
     /// Font family.
     ///
     /// Multiple comma separated values can be provided.
-    #[arg(id = id::FONT_FAMILY, long, value_parser = trim, num_args = 1.., value_delimiter = ',', overrides_with = id::FONT_FAMILY, value_name = "NAME")]
+    #[arg(id = id::FONT_FAMILY, overrides_with = id::FONT_FAMILY)]
+    #[arg(long, value_parser = trim, num_args = 1.., value_delimiter = ',', value_name = "NAME")]
     pub font_family: Vec<String>,
 
     /// Font size.
-    #[arg(long, value_name = "SIZE")]
     #[arg(id = id::FONT_SIZE, overrides_with = id::FONT_SIZE)]
+    #[arg(long, value_name = "SIZE")]
     #[settings(bind = font.size)]
     pub font_size: f32,
 
     /// Normal font weight.
-    #[arg(long, value_name = "WEIGHT")]
     #[arg(id = id::FONT_WEIGHT, overrides_with = id::FONT_WEIGHT)]
+    #[arg(long, value_name = "WEIGHT")]
     #[settings(bind = font.weights.normal)]
     pub font_weight: FontWeight,
 
@@ -93,6 +95,7 @@ pub struct Opt {
     /// Embeds the font files into the SVG output if possible.
     ///
     /// Note: make sure the font license allows this type of redistribution.
+    #[arg(id = id::EMBED_FONTS, overrides_with = id::EMBED_FONTS)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -100,7 +103,6 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::EMBED_FONTS, overrides_with = id::EMBED_FONTS)]
     #[settings(bind = rendering.svg.embed_fonts)]
     pub embed_fonts: bool,
 
@@ -109,6 +111,7 @@ pub struct Opt {
     /// Subsetting fonts can significantly reduce the output SVG size, especially when using large font files with many glyphs.
     ///
     /// Experimental, known to have compatibility issues.
+    #[arg(id = id::SUBSET_FONTS, overrides_with = id::SUBSET_FONTS)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -116,13 +119,13 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::SUBSET_FONTS, overrides_with = id::SUBSET_FONTS)]
     #[settings(bind = rendering.svg.subset_fonts)]
     pub subset_fonts: bool,
 
     /// Bright bold text.
     ///
     /// Use bright colors for bold text.
+    #[arg(id = id::BOLD_IS_BRIGHT, overrides_with = id::BOLD_IS_BRIGHT)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -130,11 +133,11 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::BOLD_IS_BRIGHT, overrides_with = id::BOLD_IS_BRIGHT)]
     #[settings(bind = rendering.bold_is_bright)]
     pub bold_is_bright: bool,
 
     /// Draw block elements and box-drawing characters as shapes instead of using font glyphs.
+    #[arg(id = id::BUILTIN_GLYPHS, overrides_with = id::BUILTIN_GLYPHS)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -142,45 +145,44 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::BUILTIN_GLYPHS, overrides_with = id::BUILTIN_GLYPHS)]
     #[settings(bind = rendering.builtin_glyphs)]
     pub builtin_glyphs: bool,
 
     /// Bold text font weight.
-    #[arg(long, value_name = "WEIGHT")]
     #[arg(id = id::BOLD_FONT_WEIGHT, overrides_with = id::BOLD_FONT_WEIGHT)]
+    #[arg(long, value_name = "WEIGHT")]
     #[settings(bind = font.weights.bold)]
     pub bold_font_weight: FontWeight,
 
     /// Faint text opacity.
-    #[arg(long, value_name = "0..1")]
     #[arg(id = id::FAINT_OPACITY, overrides_with = id::FAINT_OPACITY)]
+    #[arg(long, value_name = "0..1")]
     #[settings(bind = rendering.faint_opacity)]
     pub faint_opacity: f32,
 
     /// Faint text font weight.
-    #[arg(long, value_name = "WEIGHT")]
     #[arg(id = id::FAINT_FONT_WEIGHT, overrides_with = id::FAINT_FONT_WEIGHT)]
+    #[arg(long, value_name = "WEIGHT")]
     #[settings(bind = font.weights.faint)]
     pub faint_font_weight: FontWeight,
 
     /// Line height, factor of the font size.
-    #[arg(long, value_name = "FACTOR")]
     #[arg(id = id::LINE_HEIGHT, overrides_with = id::LINE_HEIGHT)]
+    #[arg(long, value_name = "FACTOR")]
     #[settings(bind = rendering.line_height)]
     pub line_height: f32,
 
     /// Appearance.
     ///
     /// Override dark or light mode.
-    #[arg(long, value_name = "MODE", value_enum)]
     #[arg(id = id::MODE, overrides_with = id::MODE)]
+    #[arg(long, value_name = "MODE", value_enum)]
     #[settings(bind = mode)]
     pub mode: config::mode::ModeSetting,
 
     /// Color theme.
-    #[arg(long, value_name = "THEME")]
     #[arg(id = id::THEME, overrides_with = id::THEME)]
+    #[arg(long, value_name = "THEME")]
     #[settings(default = settings.theme.clone().normalized())]
     pub theme: ThemeSetting,
 
@@ -188,23 +190,24 @@ pub struct Opt {
     ///
     /// Use 0 for a transparent background.
     /// Cells with an explicit background color stay opaque.
-    #[arg(long, value_name = "0..1")]
     #[arg(id = id::BACKGROUND_OPACITY, overrides_with = id::BACKGROUND_OPACITY)]
+    #[arg(long, value_name = "0..1")]
     #[settings(bind = rendering.background_opacity)]
     pub background_opacity: f32,
 
     /// Enable window.
+    #[arg(id = id::WINDOW, overrides_with = id::WINDOW)]
     #[arg(long,
         num_args = 0..=1,
         default_missing_value = "true",
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::WINDOW, overrides_with = id::WINDOW)]
     #[settings(bind = window.enabled)]
     pub window: bool,
 
     /// Enable window shadow.
+    #[arg(id = id::WINDOW_SHADOW, overrides_with = id::WINDOW_SHADOW)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -212,25 +215,28 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::WINDOW_SHADOW, overrides_with = id::WINDOW_SHADOW)]
     #[settings(bind = window.shadow)]
     pub window_shadow: bool,
 
     /// Override window margin.
-    #[arg(id = id::WINDOW_MARGIN, long, overrides_with = id::WINDOW_MARGIN, value_name = "PIXELS")]
+    #[arg(id = id::WINDOW_MARGIN, overrides_with = id::WINDOW_MARGIN)]
+    #[arg(long, value_name = "PIXELS")]
     pub window_margin: Option<f32>,
 
     /// Window style.
-    #[arg(id = id::WINDOW_STYLE, long, overrides_with = id::WINDOW_STYLE, value_name = "NAME")]
+    #[arg(id = id::WINDOW_STYLE, overrides_with = id::WINDOW_STYLE)]
+    #[arg(long, value_name = "NAME")]
     pub window_style: Option<String>,
 
     /// Window title.
-    #[arg(id = id::TITLE, long, overrides_with = id::TITLE, value_name = "TITLE")]
+    #[arg(id = id::TITLE, overrides_with = id::TITLE)]
+    #[arg(long, value_name = "TITLE")]
     pub title: Option<String>,
 
     /// Show command.
     ///
     /// Show the executed command in the terminal output.
+    #[arg(id = id::SHOW_COMMAND, overrides_with = id::SHOW_COMMAND)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -238,29 +244,29 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED"
     )]
-    #[arg(id = id::SHOW_COMMAND, overrides_with = id::SHOW_COMMAND)]
     #[settings(default = settings.command.show)]
     pub show_command: bool,
 
     /// Command prompt to show before the executed command.
-    #[arg(long, value_name = "PROMPT")]
     #[arg(id = id::COMMAND_PROMPT, overrides_with = id::COMMAND_PROMPT)]
+    #[arg(long, value_name = "PROMPT")]
     #[settings(default = settings.command.prompt)]
     pub command_prompt: String,
 
     /// Syntax theme.
+    #[arg(id = id::SYNTAX_THEME, overrides_with = id::SYNTAX_THEME)]
     #[arg(long_help = format!(
         "Syntax theme.\n\nWhen set, the command is highlighted. Use --{} to see available themes.",
         id::LIST_SYNTAX_THEMES,
     ))]
     #[arg(long, value_name = "THEME")]
-    #[arg(id = id::SYNTAX_THEME, overrides_with = id::SYNTAX_THEME)]
     #[settings(optional = settings.syntax.theme.clone().map(ThemeSetting::normalized))]
     pub syntax_theme: Option<ThemeSetting>,
 
     /// Build CSS palette.
     ///
     /// Build palette using CSS variables for basic ANSI colors.
+    #[arg(id = id::VAR_PALETTE, overrides_with = id::VAR_PALETTE)]
     #[arg(
         long,
         num_args = 0..=1,
@@ -268,19 +274,19 @@ pub struct Opt {
         hide_possible_values = true,
         value_name = "ENABLED",
     )]
-    #[arg(id = id::VAR_PALETTE, overrides_with = id::VAR_PALETTE)]
     #[settings(bind = rendering.svg.var_palette)]
     pub var_palette: bool,
 
     /// Output file.
     ///
     /// Use '-' for stdout.
-    #[arg(id = id::OUTPUT, long, short = 'o', overrides_with = id::OUTPUT, value_name = "FILE")]
+    #[arg(id = id::OUTPUT, overrides_with = id::OUTPUT)]
+    #[arg(long, short = 'o', value_name = "FILE")]
     pub output: Option<String>,
 
     /// Render asciicast v2 or v3 as SVG (use '-' for stdin).
+    #[arg(id = id::CAST)]
     #[arg(
-        id = id::CAST,
         long,
         value_name = "FILE",
         help_heading = ANIMATION_OPTIONS,
@@ -299,49 +305,52 @@ pub struct Opt {
     pub record: bool,
 
     /// Sample the terminal at this many frames per second.
+    #[arg(id = id::FPS, overrides_with = id::FPS)]
     #[arg(long_help = format!(
         "Sample the terminal at this many frames per second.\n\n\
          Consecutive identical screens share a frame. Maximum: {}.",
         Fps::MAX
     ))]
     #[arg(long, value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
-    #[arg(id = id::FPS, overrides_with = id::FPS)]
     #[settings(bind = animation.fps)]
     pub fps: Fps,
 
     /// Crossfade by a fraction of a frame (0 to 1).
-    #[arg(long, value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
     #[arg(id = id::CROSSFADE, overrides_with = id::CROSSFADE)]
+    #[arg(long, value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
     #[settings(bind = animation.crossfade)]
     pub crossfade: Crossfade,
 
     /// Cap playback pauses, and hold the final screen this long.
-    #[arg(long, value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
     #[arg(id = id::MAX_IDLE, overrides_with = id::MAX_IDLE)]
+    #[arg(long, value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
     #[settings(bind = animation.max_idle)]
     pub max_idle: MaxIdle,
 
     /// Start playback at this recording timestamp.
     ///
     /// Earlier output is replayed to reconstruct the starting screen.
-    #[arg(id = id::START_AT, long, default_value = "0", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_start_at)]
+    #[arg(id = id::START_AT)]
+    #[arg(
+        long,
+        default_value = "0",
+        value_name = "SECONDS",
+        help_heading = ANIMATION_OPTIONS,
+        requires = ANIMATION_INPUT,
+        value_parser = parse_start_at,
+    )]
     pub start_at: f64,
 
     /// Command timeout.
-    #[arg(
-        id = id::TIMEOUT,
-        long,
-        overrides_with = id::TIMEOUT,
-        default_value_t = 5,
-        value_name = "SECONDS"
-    )]
+    #[arg(id = id::TIMEOUT, overrides_with = id::TIMEOUT)]
+    #[arg(long, default_value_t = 5, value_name = "SECONDS")]
     pub timeout: u64,
 
     /// List themes.
     ///
     /// Print available themes optionally filtered by tags and exit.
+    #[arg(id = id::LIST_THEMES)]
     #[arg(
-        id = id::LIST_THEMES,
         long,
         num_args=0..=1,
         value_name = "TAGS",
@@ -353,8 +362,8 @@ pub struct Opt {
     /// List syntax highlighting themes.
     ///
     /// Print available syntax highlighting themes and exit.
+    #[arg(id = id::LIST_SYNTAX_THEMES)]
     #[arg(
-        id = id::LIST_SYNTAX_THEMES,
         long,
         num_args=0..=1,
         value_name = "TAGS",
@@ -366,7 +375,8 @@ pub struct Opt {
     /// List window styles.
     ///
     /// Print available window styles and exit.
-    #[arg(id = id::LIST_WINDOW_STYLES, long)]
+    #[arg(id = id::LIST_WINDOW_STYLES)]
+    #[arg(long)]
     pub list_window_styles: bool,
 
     /// List fonts.
@@ -396,11 +406,13 @@ pub struct Opt {
     pub man_page: bool,
 
     /// Command to run.
-    #[arg(id = id::COMMAND, value_name = "COMMAND")]
+    #[arg(id = id::COMMAND)]
+    #[arg(value_name = "COMMAND")]
     pub command: Option<String>,
 
     /// Arguments provided to the command.
-    #[arg(id = id::ARGS, value_name = "ARGS", trailing_var_arg(true))]
+    #[arg(id = id::ARGS)]
+    #[arg(value_name = "ARGS", trailing_var_arg(true))]
     pub args: Vec<String>,
 }
 
@@ -519,7 +531,8 @@ impl config::Patch for Opt {
 #[derive(Args)]
 pub struct BootstrapArgs {
     /// Configuration file path.
-    #[arg(id = id::CONFIG, long, value_name = "FILE", env = "TERMFRAME_CONFIG", num_args = 1)]
+    #[arg(id = id::CONFIG)]
+    #[arg(long, value_name = "FILE", env = "TERMFRAME_CONFIG", num_args = 1)]
     pub config: Vec<String>,
 }
 

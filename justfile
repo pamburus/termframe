@@ -81,6 +81,7 @@ test *ARGS: (setup "cargo")
 [doc('Test the repository scripts')]
 test-scripts: (setup "uv")
     scripts/test-bump-version.py
+    scripts/test-coverage-diff-analysis.py
     scripts/test-theme-changes.py
 
 [doc('Run the Rust linter (clippy)')]

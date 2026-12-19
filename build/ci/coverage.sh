@@ -90,13 +90,31 @@ function report() {
         "${LLVM_COV_FLAGS[@]}"
 }
 
-function publish() {
+function publish() (
+    staging=$(mktemp target/lcov.info.XXXXXX)
+    trap 'rm -f "$staging"' EXIT
     "${LLVM_BIN:?}/llvm-cov" \
         export \
         --format="lcov" \
         "${LLVM_COV_FLAGS[@]}" \
-    > target/lcov.info
-}
+    > "$staging"
+    # A compiler wrapper can remap source paths (kunobi-ninja/kache#2290). Tools that match the report
+    # with the checkout would then skip those sources and find nothing uncovered, so refuse a report
+    # naming sources that aren't on disk. Paths of the prebuilt standard library are virtual.
+    local missing
+    missing=$(sed -n 's/^SF://p' "$staging" | while IFS= read -r path; do
+        case "${path}" in
+            (/rustc/*) ;;
+            (*) [ -e "${path}" ] || printf '%s\n' "${path}" ;;
+        esac
+    done)
+    if [ -n "${missing}" ]; then
+        echo "error: the coverage report names sources that don't exist:" >&2
+        head -n 5 <<<"${missing}" >&2
+        exit 1
+    fi
+    mv "$staging" target/lcov.info
+)
 
 # Steps that read no input file read an empty one, as in CI, whatever the caller passes.
 clean; test </dev/null; merge; report; publish

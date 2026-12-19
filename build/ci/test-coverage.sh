@@ -55,6 +55,13 @@ if [[ "$1" == export ]]; then
     printf '%s\n' "$@" > export-args.txt
 fi
 echo "llvm-cov $1"
+# LCOV_SOURCES holds one source path per line.
+if [ "$1" = export ] && [ -n "${LCOV_SOURCES:-}" ]; then
+    sed 's/^/SF:/' <<<"$LCOV_SOURCES"
+fi
+if [ "$1" = export ]; then
+    exit "${EXPORT_STATUS:-0}"
+fi
 EOF
 chmod +x bin/* sysroot/lib/rustlib/fixture-host/bin/*
 export PATH="$fixture/bin:$PATH"
@@ -108,3 +115,33 @@ fi
 grep -Fx -- --check schema-check.txt
 test ! -e target/lcov.info
 echo 'Coverage stopped on schema build and check failures'
+
+# Sources outside the checkout, such as dependencies in a custom CARGO_HOME, count when they exist.
+dependency=$(mktemp -d)
+trap 'rm -rf "$fixture" "$dependency"' EXIT
+mkdir src "$dependency/src"
+touch src/main.rs src/lib.rs "$dependency/src/lib.rs"
+sources=("$fixture/src/main.rs" "$(pwd -P)/src/lib.rs" "$dependency/src/lib.rs" /rustc/0000/library/std/src/lib.rs)
+LCOV_SOURCES=$(printf '%s\n' "${sources[@]}") PROFILE_SUMMARY=3 "$coverage"
+for source in "${sources[@]}"; do
+    grep -Fx "SF:$source" target/lcov.info
+done
+
+cp target/lcov.info previous-lcov.info
+if LCOV_SOURCES="$fixture/src/main.rs" PROFILE_SUMMARY=3 EXPORT_STATUS=1 "$coverage"; then
+    echo 'Expected a failed export to stop coverage' >&2
+    exit 1
+fi
+cmp previous-lcov.info target/lcov.info
+test -z "$(find target -maxdepth 1 -name 'lcov.info.*' -print)"
+echo 'Coverage preserved the previous report after an export failure'
+
+rm target/lcov.info
+if LCOV_SOURCES=$(printf '%s\n' "$fixture/src/main.rs" /src/src/lib.rs) PROFILE_SUMMARY=3 "$coverage" 2> stderr.txt; then
+    echo 'Expected a report with sources that do not exist to fail' >&2
+    exit 1
+fi
+grep -Fx /src/src/lib.rs stderr.txt
+test ! -e target/lcov.info
+test -z "$(find target -maxdepth 1 -name 'lcov.info.*' -print)"
+echo 'Coverage stopped on a report with sources that do not exist'

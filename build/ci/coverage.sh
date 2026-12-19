@@ -21,9 +21,14 @@ export RUSTFLAGS
 export CARGO_PROFILE_DEV_DEBUG=0
 export CARGO_TARGET_DIR="target/coverage"
 export LLVM_PROFILE_FILE="${PWD:?}/target/coverage/test-%m-%p%c.profraw"
-# kache's worktree seeding remaps source paths in coverage builds (kunobi-ninja/kache#2290).
-# Remove this once kache ships a fix.
-export KACHE_SEED_INCREMENTAL=0
+# Keep coverage maps local to this checkout and regenerate them on every rebuild.
+# Cached compiler output can name another worktree, and incremental rebuilds can lose
+# the executable's coverage mapping (#951).
+export RUSTC_WRAPPER=
+export RUSTC_WORKSPACE_WRAPPER=
+export CARGO_INCREMENTAL=0
+# Kache can also intercept cargo directly through a PATH shim.
+export KACHE_DISABLED=1
 MAIN_EXECUTABLE="target/coverage/debug/termframe"
 SCHEMA_EXECUTABLE="target/coverage/debug/generate-schemas"
 

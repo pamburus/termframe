@@ -37,7 +37,9 @@ elif [[ "$*" == *--no-run* ]]; then
     echo '{"profile":{"test":true},"filenames":["target/coverage/debug/deps/fixture-test"]}'
 else
     printf '%s\n' "RUSTFLAGS=$RUSTFLAGS" "LLVM_PROFILE_FILE=$LLVM_PROFILE_FILE" \
-        "KACHE_SEED_INCREMENTAL=${KACHE_SEED_INCREMENTAL-}" \
+        "RUSTC_WRAPPER=${RUSTC_WRAPPER-unset}" \
+        "RUSTC_WORKSPACE_WRAPPER=${RUSTC_WORKSPACE_WRAPPER-unset}" \
+        "CARGO_INCREMENTAL=${CARGO_INCREMENTAL-}" "KACHE_DISABLED=${KACHE_DISABLED-}" \
         "CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG-}" > test-env.txt
 fi
 EOF
@@ -68,12 +70,16 @@ export PATH="$fixture/bin:$PATH"
 
 coverage="$repo/build/ci/coverage.sh"
 
-PROFILE_SUMMARY=3 "$coverage"
+RUSTC_WRAPPER=fixture-wrapper RUSTC_WORKSPACE_WRAPPER=fixture-workspace-wrapper \
+    CARGO_INCREMENTAL=1 KACHE_DISABLED=0 PROFILE_SUMMARY=3 "$coverage"
 test -e target/lcov.info
 grep -Fx -- --check schema-check.txt
 awk '$0 == "-object" { getline; if ($0 == "target/coverage/debug/generate-schemas") found = 1 } END { exit !found }' export-args.txt
 grep -Fx "LLVM_PROFILE_FILE=$fixture/target/coverage/test-%m-%p%c.profraw" test-env.txt
-grep -Fx "KACHE_SEED_INCREMENTAL=0" test-env.txt
+grep -Fx "RUSTC_WRAPPER=" test-env.txt
+grep -Fx "RUSTC_WORKSPACE_WRAPPER=" test-env.txt
+grep -Fx "CARGO_INCREMENTAL=0" test-env.txt
+grep -Fx "KACHE_DISABLED=1" test-env.txt
 grep -Fx "CARGO_PROFILE_DEV_DEBUG=0" test-env.txt
 case "$(uname -s)" in
     Darwin)

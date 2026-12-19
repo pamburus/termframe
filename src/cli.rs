@@ -24,7 +24,7 @@ use crate::{
         self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
         animation::{Crossfade, Fps, MaxIdle},
     },
-    error::{UsageRequest, UsageResponse},
+    diagnostics::{UsageRequest, UsageResponse},
     output::Output,
 };
 

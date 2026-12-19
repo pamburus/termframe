@@ -27,7 +27,8 @@ use termframe::{
         self, Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
         winstyle::WindowStyleConfig,
     },
-    error::{AppInfoProvider, Result, UsageRequest, UsageResponse},
+    diagnostics::{self, AppInfoProvider, UsageRequest, UsageResponse},
+    error::Result,
     font::{self, CachedDownloader, FontFile},
     fontformat::FontFormat,
     help,
@@ -43,7 +44,7 @@ fn main() {
     let app = App::new();
 
     if let Err(err) = app.run() {
-        err.log(&AppInfo);
+        let _ = diagnostics::write_error(&mut io::stderr(), &err, &AppInfo);
         process::exit(1);
     }
 }

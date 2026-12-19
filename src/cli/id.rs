@@ -1,0 +1,42 @@
+//! Argument IDs shared by Clap declarations and references.
+//! Explicit IDs also supply the spelling of inferred long flags.
+
+pub(super) const ARGS: &str = "args";
+pub(super) const BACKGROUND_OPACITY: &str = "background-opacity";
+pub(super) const BOLD_FONT_WEIGHT: &str = "bold-font-weight";
+pub(super) const BOLD_IS_BRIGHT: &str = "bold-is-bright";
+pub(super) const BUILTIN_GLYPHS: &str = "builtin-glyphs";
+pub(super) const CAST: &str = "cast";
+pub(super) const COMMAND: &str = "command";
+pub(super) const COMMAND_PROMPT: &str = "command-prompt";
+pub(super) const CONFIG: &str = "config";
+pub(super) const CROSSFADE: &str = "crossfade";
+pub(super) const EMBED_FONTS: &str = "embed-fonts";
+pub(super) const FAINT_FONT_WEIGHT: &str = "faint-font-weight";
+pub(super) const FAINT_OPACITY: &str = "faint-opacity";
+pub(super) const FONT_FAMILY: &str = "font-family";
+pub(super) const FONT_SIZE: &str = "font-size";
+pub(super) const FONT_WEIGHT: &str = "font-weight";
+pub(super) const FPS: &str = "fps";
+pub(super) const HEIGHT: &str = "height";
+pub(super) const LINE_HEIGHT: &str = "line-height";
+pub(super) const LIST_SYNTAX_THEMES: &str = "list-syntax-themes";
+pub(super) const LIST_THEMES: &str = "list-themes";
+pub(super) const LIST_WINDOW_STYLES: &str = "list-window-styles";
+pub(super) const MAX_IDLE: &str = "max-idle";
+pub(super) const MODE: &str = "mode";
+pub(super) const OUTPUT: &str = "output";
+pub(super) const PADDING: &str = "padding";
+pub(super) const SHOW_COMMAND: &str = "show-command";
+pub(super) const START_AT: &str = "start-at";
+pub(super) const SUBSET_FONTS: &str = "subset-fonts";
+pub(super) const SYNTAX_THEME: &str = "syntax-theme";
+pub(super) const THEME: &str = "theme";
+pub(super) const TIMEOUT: &str = "timeout";
+pub(super) const TITLE: &str = "title";
+pub(super) const VAR_PALETTE: &str = "var-palette";
+pub(super) const WIDTH: &str = "width";
+pub(super) const WINDOW: &str = "window";
+pub(super) const WINDOW_MARGIN: &str = "window-margin";
+pub(super) const WINDOW_SHADOW: &str = "window-shadow";
+pub(super) const WINDOW_STYLE: &str = "window-style";

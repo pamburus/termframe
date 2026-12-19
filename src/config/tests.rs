@@ -186,21 +186,6 @@ fn test_padding_mul() {
 }
 
 #[test]
-fn test_global_config() {
-    // Initialize with custom settings
-    let mut settings = Settings::default();
-    settings.terminal.width.current = 100.into();
-    settings.terminal.height.current = 40.into();
-
-    crate::config::global::initialize(settings.clone());
-
-    // Get should return our custom settings
-    let global_settings = crate::config::global::get();
-    assert_eq!(global_settings.terminal.width.current, 100.into());
-    assert_eq!(global_settings.terminal.height.current, 40.into());
-}
-
-#[test]
 fn settings_schema_and_loader_agree_on_animation_limits() {
     use serde_json::json;
 

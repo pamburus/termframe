@@ -36,6 +36,8 @@ termframe follows [Semantic Versioning](https://semver.org/) strictly. A version
 
 While the major version is `0`, a breaking change bumps the minor version instead of the major one, like a feature, and a fix still bumps the patch version. Moving to `1.0.0` is a deliberate decision made in a pull request of its own, which sets the version to `1.0.0-alpha.1` with `cargo set-version --package termframe 1.0.0-alpha.1`; no other change moves to it, so `just bump major` bumps the minor version while the major version is `0`.
 
+A breaking change affects a supported user-facing interface, such as the command line, configuration or output. Rust modules and items in the unpublished crate are internal implementation details, even when declared `pub`. Changing them alone does not require a breaking-change marker.
+
 The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change. A dependency update can also need a higher level because of its update type, as described in [Dependency updates](#dependency-updates).
 
 ### Changes that bump no version

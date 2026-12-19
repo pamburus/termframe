@@ -1,14 +1,20 @@
 // std imports
-use std::{fmt, str::FromStr, time::Duration};
+use std::{
+    ffi::{OsStr, OsString},
+    fmt,
+    str::FromStr,
+    time::Duration,
+};
 
 // third-party imports
 use clap::{
-    Args, Parser, ValueEnum,
+    ArgAction, Args, Command, CommandFactory, FromArgMatches, Parser, ValueEnum,
     builder::{Styles, styling::AnsiColor},
     value_parser,
 };
 use clap_complete::Shell;
 use enumset_ext::convert::str::EnumSet;
+use settings_bindings::SettingsBindings;
 
 // local imports
 use crate::{
@@ -21,6 +27,8 @@ use crate::{
     error::{UsageRequest, UsageResponse},
     output::Output,
 };
+
+mod id;
 
 const ANIMATION_OPTIONS: &str = "Animation Options";
 const ANIMATION_INPUT: &str = "animation_input";
@@ -38,34 +46,46 @@ const STYLES: Styles = Styles::styled()
 /// Terminal output SVG screenshot tool.
 #[derive(Parser)]
 #[command(version, styles = STYLES, disable_help_flag = true)]
+struct OptCommand {}
+
+#[derive(Args, SettingsBindings)]
+#[settings(type = Settings)]
 pub struct Opt {
     #[command(flatten)]
     pub bootstrap: BootstrapArgs,
 
     /// Terminal width: N|auto|MIN..MAX[:STEP][@INIT].
-    #[arg(long, short = 'W', default_value_t = cfg().terminal.width, overrides_with = "width", value_name = "COLUMNS")]
+    #[arg(long, short = 'W', value_name = "COLUMNS")]
+    #[arg(id = id::WIDTH, overrides_with = id::WIDTH)]
+    #[settings(default = settings.terminal.width)]
     pub width: DimensionWithInitial<u16>,
 
     /// Terminal height: N|auto|MIN..MAX[:STEP][@INIT].
-    #[arg(long, short = 'H', default_value_t = cfg().terminal.height, overrides_with = "height", value_name = "LINES")]
+    #[arg(long, short = 'H', value_name = "LINES")]
+    #[arg(id = id::HEIGHT, overrides_with = id::HEIGHT)]
+    #[settings(default = settings.terminal.height)]
     pub height: DimensionWithInitial<u16>,
 
     /// Override padding for the inner text in font size units.
-    #[arg(long, overrides_with = "padding", value_name = "EM")]
+    #[arg(id = id::PADDING, long, overrides_with = id::PADDING, value_name = "EM")]
     pub padding: Option<f32>,
 
     /// Font family.
     ///
     /// Multiple comma separated values can be provided.
-    #[arg(long, value_parser = trim, num_args = 1.., value_delimiter = ',', overrides_with = "font_family", value_name = "NAME")]
+    #[arg(id = id::FONT_FAMILY, long, value_parser = trim, num_args = 1.., value_delimiter = ',', overrides_with = id::FONT_FAMILY, value_name = "NAME")]
     pub font_family: Vec<String>,
 
     /// Font size.
-    #[arg(long, default_value_t = cfg().font.size.into(), overrides_with = "font_size", value_name = "SIZE")]
+    #[arg(long, value_name = "SIZE")]
+    #[arg(id = id::FONT_SIZE, overrides_with = id::FONT_SIZE)]
+    #[settings(bind = font.size)]
     pub font_size: f32,
 
     /// Normal font weight.
-    #[arg(long, default_value_t = cfg().font.weights.normal.into(), overrides_with = "font_weight", value_name = "WEIGHT")]
+    #[arg(long, value_name = "WEIGHT")]
+    #[arg(id = id::FONT_WEIGHT, overrides_with = id::FONT_WEIGHT)]
+    #[settings(bind = font.weights.normal)]
     pub font_weight: FontWeight,
 
     /// Embed fonts.
@@ -76,12 +96,12 @@ pub struct Opt {
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().rendering.svg.embed_fonts,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "embed_fonts",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::EMBED_FONTS, overrides_with = id::EMBED_FONTS)]
+    #[settings(bind = rendering.svg.embed_fonts)]
     pub embed_fonts: bool,
 
     /// Subset fonts.
@@ -92,12 +112,12 @@ pub struct Opt {
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().rendering.svg.subset_fonts,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "subset_fonts",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::SUBSET_FONTS, overrides_with = id::SUBSET_FONTS)]
+    #[settings(bind = rendering.svg.subset_fonts)]
     pub subset_fonts: bool,
 
     /// Bright bold text.
@@ -106,92 +126,106 @@ pub struct Opt {
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().rendering.bold_is_bright,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "bold_is_bright",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::BOLD_IS_BRIGHT, overrides_with = id::BOLD_IS_BRIGHT)]
+    #[settings(bind = rendering.bold_is_bright)]
     pub bold_is_bright: bool,
 
     /// Draw block elements and box-drawing characters as shapes instead of using font glyphs.
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().rendering.builtin_glyphs,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "builtin_glyphs",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::BUILTIN_GLYPHS, overrides_with = id::BUILTIN_GLYPHS)]
+    #[settings(bind = rendering.builtin_glyphs)]
     pub builtin_glyphs: bool,
 
     /// Bold text font weight.
-    #[arg(long, default_value_t = cfg().font.weights.bold.into(), overrides_with = "bold_font_weight", value_name = "WEIGHT")]
+    #[arg(long, value_name = "WEIGHT")]
+    #[arg(id = id::BOLD_FONT_WEIGHT, overrides_with = id::BOLD_FONT_WEIGHT)]
+    #[settings(bind = font.weights.bold)]
     pub bold_font_weight: FontWeight,
 
     /// Faint text opacity.
-    #[arg(long, default_value_t = cfg().rendering.faint_opacity.into(), overrides_with = "faint_opacity", value_name = "0..1")]
+    #[arg(long, value_name = "0..1")]
+    #[arg(id = id::FAINT_OPACITY, overrides_with = id::FAINT_OPACITY)]
+    #[settings(bind = rendering.faint_opacity)]
     pub faint_opacity: f32,
 
     /// Faint text font weight.
-    #[arg(long, default_value_t = cfg().font.weights.faint.into(), overrides_with = "faint_font_weight", value_name = "WEIGHT")]
+    #[arg(long, value_name = "WEIGHT")]
+    #[arg(id = id::FAINT_FONT_WEIGHT, overrides_with = id::FAINT_FONT_WEIGHT)]
+    #[settings(bind = font.weights.faint)]
     pub faint_font_weight: FontWeight,
 
     /// Line height, factor of the font size.
-    #[arg(long, default_value_t = cfg().rendering.line_height.into(), overrides_with = "line_height", value_name = "FACTOR")]
+    #[arg(long, value_name = "FACTOR")]
+    #[arg(id = id::LINE_HEIGHT, overrides_with = id::LINE_HEIGHT)]
+    #[settings(bind = rendering.line_height)]
     pub line_height: f32,
 
     /// Appearance.
     ///
     /// Override dark or light mode.
-    #[arg(long, value_enum, default_value_t = cfg().mode, overrides_with = "mode")]
+    #[arg(long, value_name = "MODE", value_enum)]
+    #[arg(id = id::MODE, overrides_with = id::MODE)]
+    #[settings(bind = mode)]
     pub mode: config::mode::ModeSetting,
 
     /// Color theme.
-    #[arg(long, default_value_t = cfg().theme.clone().normalized(), overrides_with = "theme")]
+    #[arg(long, value_name = "THEME")]
+    #[arg(id = id::THEME, overrides_with = id::THEME)]
+    #[settings(default = settings.theme.clone().normalized())]
     pub theme: ThemeSetting,
 
     /// Default background opacity.
     ///
     /// Use 0 for a transparent background.
     /// Cells with an explicit background color stay opaque.
-    #[arg(long, default_value_t = cfg().rendering.background_opacity.into(), overrides_with = "background_opacity", value_name = "0..1")]
+    #[arg(long, value_name = "0..1")]
+    #[arg(id = id::BACKGROUND_OPACITY, overrides_with = id::BACKGROUND_OPACITY)]
+    #[settings(bind = rendering.background_opacity)]
     pub background_opacity: f32,
 
     /// Enable window.
     #[arg(long,
         num_args = 0..=1,
-        default_value_t = cfg().window.enabled,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "window",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::WINDOW, overrides_with = id::WINDOW)]
+    #[settings(bind = window.enabled)]
     pub window: bool,
 
     /// Enable window shadow.
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().window.shadow,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "window_shadow",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::WINDOW_SHADOW, overrides_with = id::WINDOW_SHADOW)]
+    #[settings(bind = window.shadow)]
     pub window_shadow: bool,
 
     /// Override window margin.
-    #[arg(long, overrides_with = "window_margin", value_name = "PIXELS")]
+    #[arg(id = id::WINDOW_MARGIN, long, overrides_with = id::WINDOW_MARGIN, value_name = "PIXELS")]
     pub window_margin: Option<f32>,
 
     /// Window style.
-    #[arg(long, overrides_with = "window_style", value_name = "NAME")]
+    #[arg(id = id::WINDOW_STYLE, long, overrides_with = id::WINDOW_STYLE, value_name = "NAME")]
     pub window_style: Option<String>,
 
     /// Window title.
-    #[arg(long, overrides_with = "title", value_name = "TITLE")]
+    #[arg(id = id::TITLE, long, overrides_with = id::TITLE, value_name = "TITLE")]
     pub title: Option<String>,
 
     /// Show command.
@@ -200,28 +234,28 @@ pub struct Opt {
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().command.show,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "show_command",
         value_name = "ENABLED"
     )]
+    #[arg(id = id::SHOW_COMMAND, overrides_with = id::SHOW_COMMAND)]
+    #[settings(default = settings.command.show)]
     pub show_command: bool,
 
     /// Command prompt to show before the executed command.
-    #[arg(
-        long,
-        default_value_t = cfg().command.prompt.clone(),
-        overrides_with = "command_prompt",
-        value_name = "PROMPT"
-    )]
+    #[arg(long, value_name = "PROMPT")]
+    #[arg(id = id::COMMAND_PROMPT, overrides_with = id::COMMAND_PROMPT)]
+    #[settings(default = settings.command.prompt)]
     pub command_prompt: String,
 
     /// Syntax theme.
-    ///
-    /// When set, the command is highlighted.
-    /// Use --list-syntax-themes to see available themes.
-    #[arg(long, default_values = cfg().syntax.theme.clone().map(|t| t.normalized().to_string()), overrides_with = "syntax_theme", value_name = "THEME")]
+    #[arg(long_help = format!(
+        "Syntax theme.\n\nWhen set, the command is highlighted. Use --{} to see available themes.",
+        id::LIST_SYNTAX_THEMES,
+    ))]
+    #[arg(long, value_name = "THEME")]
+    #[arg(id = id::SYNTAX_THEME, overrides_with = id::SYNTAX_THEME)]
+    #[settings(optional = settings.syntax.theme.clone().map(ThemeSetting::normalized))]
     pub syntax_theme: Option<ThemeSetting>,
 
     /// Build CSS palette.
@@ -230,27 +264,28 @@ pub struct Opt {
     #[arg(
         long,
         num_args = 0..=1,
-        default_value_t = cfg().rendering.svg.var_palette,
         default_missing_value = "true",
         hide_possible_values = true,
-        overrides_with = "var_palette",
         value_name = "ENABLED",
     )]
+    #[arg(id = id::VAR_PALETTE, overrides_with = id::VAR_PALETTE)]
+    #[settings(bind = rendering.svg.var_palette)]
     pub var_palette: bool,
 
     /// Output file.
     ///
     /// Use '-' for stdout.
-    #[arg(long, short = 'o', overrides_with = "output", value_name = "FILE")]
+    #[arg(id = id::OUTPUT, long, short = 'o', overrides_with = id::OUTPUT, value_name = "FILE")]
     pub output: Option<String>,
 
     /// Render asciicast v2 or v3 as SVG (use '-' for stdin).
     #[arg(
+        id = id::CAST,
         long,
         value_name = "FILE",
         help_heading = ANIMATION_OPTIONS,
         group = ANIMATION_INPUT,
-        conflicts_with_all = ["command", "args", "width", "height", "timeout", "show_command", "command_prompt"]
+        conflicts_with_all = [id::COMMAND, id::ARGS, id::WIDTH, id::HEIGHT, id::TIMEOUT, id::SHOW_COMMAND, id::COMMAND_PROMPT]
     )]
     pub cast: Option<String>,
 
@@ -259,7 +294,7 @@ pub struct Opt {
         long,
         help_heading = ANIMATION_OPTIONS,
         group = ANIMATION_INPUT,
-        conflicts_with_all = ["width", "height", "timeout", "show_command", "command_prompt"]
+        conflicts_with_all = [id::WIDTH, id::HEIGHT, id::TIMEOUT, id::SHOW_COMMAND, id::COMMAND_PROMPT]
     )]
     pub record: bool,
 
@@ -269,27 +304,34 @@ pub struct Opt {
          Consecutive identical screens share a frame. Maximum: {}.",
         Fps::MAX
     ))]
-    #[arg(long, default_value_t = cfg().animation.fps, overrides_with = "fps", value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(long, value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(id = id::FPS, overrides_with = id::FPS)]
+    #[settings(bind = animation.fps)]
     pub fps: Fps,
 
     /// Crossfade by a fraction of a frame (0 to 1).
-    #[arg(long, default_value_t = cfg().animation.crossfade, overrides_with = "crossfade", value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(long, value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(id = id::CROSSFADE, overrides_with = id::CROSSFADE)]
+    #[settings(bind = animation.crossfade)]
     pub crossfade: Crossfade,
 
     /// Cap playback pauses, and hold the final screen this long.
-    #[arg(long, default_value_t = cfg().animation.max_idle, overrides_with = "max_idle", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(long, value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT)]
+    #[arg(id = id::MAX_IDLE, overrides_with = id::MAX_IDLE)]
+    #[settings(bind = animation.max_idle)]
     pub max_idle: MaxIdle,
 
     /// Start playback at this recording timestamp.
     ///
     /// Earlier output is replayed to reconstruct the starting screen.
-    #[arg(long, default_value = "0", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_start_at)]
+    #[arg(id = id::START_AT, long, default_value = "0", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_start_at)]
     pub start_at: f64,
 
     /// Command timeout.
     #[arg(
+        id = id::TIMEOUT,
         long,
-        overrides_with = "timeout",
+        overrides_with = id::TIMEOUT,
         default_value_t = 5,
         value_name = "SECONDS"
     )]
@@ -299,6 +341,7 @@ pub struct Opt {
     ///
     /// Print available themes optionally filtered by tags and exit.
     #[arg(
+        id = id::LIST_THEMES,
         long,
         num_args=0..=1,
         value_name = "TAGS",
@@ -311,6 +354,7 @@ pub struct Opt {
     ///
     /// Print available syntax highlighting themes and exit.
     #[arg(
+        id = id::LIST_SYNTAX_THEMES,
         long,
         num_args=0..=1,
         value_name = "TAGS",
@@ -322,7 +366,7 @@ pub struct Opt {
     /// List window styles.
     ///
     /// Print available window styles and exit.
-    #[arg(long)]
+    #[arg(id = id::LIST_WINDOW_STYLES, long)]
     pub list_window_styles: bool,
 
     /// List fonts.
@@ -352,14 +396,54 @@ pub struct Opt {
     pub man_page: bool,
 
     /// Command to run.
+    #[arg(id = id::COMMAND, value_name = "COMMAND")]
     pub command: Option<String>,
 
     /// Arguments provided to the command.
-    #[arg(trailing_var_arg(true))]
+    #[arg(id = id::ARGS, value_name = "ARGS", trailing_var_arg(true))]
     pub args: Vec<String>,
 }
 
+impl Parser for Opt {}
+
+impl CommandFactory for Opt {
+    fn command() -> Command {
+        Self::command_with_settings(config::default())
+    }
+
+    fn command_for_update() -> Command {
+        Self::augment_args_for_update(OptCommand::command()).mut_args(|arg| {
+            // Omitted options keep their current values during a partial update.
+            let arg = arg.default_value(None);
+            // SetTrue supplies an implicit false when the flag is omitted.
+            if matches!(arg.get_action(), ArgAction::SetTrue) {
+                let num_args = arg.get_num_args().unwrap_or(0.into());
+                arg.action(ArgAction::Set)
+                    .num_args(num_args)
+                    .default_missing_value("true")
+            } else {
+                arg
+            }
+        })
+    }
+}
+
 impl Opt {
+    /// Builds the CLI with the defaults for this invocation.
+    pub fn command_with_settings(settings: &Settings) -> Command {
+        Self::apply_defaults(Self::augment_args(OptCommand::command()), settings)
+    }
+
+    /// Parses arguments with the defaults for this invocation.
+    pub fn try_parse_with_settings(
+        settings: &Settings,
+        args: impl IntoIterator<Item = impl Into<OsString> + Clone>,
+    ) -> Result<Self, clap::Error> {
+        let mut command = Self::command_with_settings(settings);
+        let mut matches = command.try_get_matches_from_mut(args)?;
+        Self::from_arg_matches_mut(&mut matches).map_err(|err| err.format(&mut command))
+    }
+
     /// Returns where the SVG is written.
     pub fn output(&self) -> Output {
         match self.output.as_deref() {
@@ -409,22 +493,11 @@ impl config::Patch for Opt {
     /// The patched settings.
     fn patch(&self, settings: Settings) -> Settings {
         let mut settings = settings;
+        self.patch_bound_settings(&mut settings);
 
         if !self.font_family.is_empty() {
             settings.font.family = FontFamilyOption::Multiple(self.font_family.clone());
         }
-        settings.font.size = self.font_size.into();
-        settings.font.weights.normal = self.font_weight.into();
-        settings.font.weights.bold = self.bold_font_weight.into();
-        settings.font.weights.faint = self.faint_font_weight.into();
-        settings.rendering.svg.embed_fonts = self.embed_fonts;
-        settings.rendering.svg.subset_fonts = self.subset_fonts;
-        settings.rendering.svg.var_palette = self.var_palette;
-        settings.rendering.faint_opacity = self.faint_opacity.into();
-        settings.rendering.background_opacity = self.background_opacity.into();
-        settings.rendering.line_height = self.line_height.into();
-        settings.rendering.bold_is_bright = self.bold_is_bright;
-        settings.rendering.builtin_glyphs = self.builtin_glyphs;
         settings.theme = self.theme.clone();
         if let Some(theme) = &self.syntax_theme {
             settings.syntax.theme = Some(theme.clone());
@@ -435,15 +508,9 @@ impl config::Patch for Opt {
         if let Some(style) = &self.window_style {
             settings.window.style = style.clone();
         }
-        settings.window.enabled = self.window;
-        settings.window.shadow = self.window_shadow;
         if let Some(margin) = self.window_margin {
             settings.window.margin = Some(PaddingOption::Uniform(margin.into()));
         }
-        settings.mode = self.mode;
-        settings.animation.fps = self.fps;
-        settings.animation.crossfade = self.crossfade;
-        settings.animation.max_idle = self.max_idle;
 
         settings
     }
@@ -452,7 +519,7 @@ impl config::Patch for Opt {
 #[derive(Args)]
 pub struct BootstrapArgs {
     /// Configuration file path.
-    #[arg(long, value_name = "FILE", env = "TERMFRAME_CONFIG", num_args = 1)]
+    #[arg(id = id::CONFIG, long, value_name = "FILE", env = "TERMFRAME_CONFIG", num_args = 1)]
     pub config: Vec<String>,
 }
 
@@ -480,7 +547,12 @@ impl BootstrapOpt {
     ///
     /// A vector of strings representing the command line arguments.
     pub fn args() -> Vec<String> {
-        let mut args = wild::args();
+        Self::select_args(wild::args())
+    }
+
+    /// Selects bootstrap arguments from an invocation, including its program name.
+    pub fn select_args<T: AsRef<OsStr>>(args: impl IntoIterator<Item = T>) -> Vec<T> {
+        let mut args = args.into_iter();
         let Some(first) = args.next() else {
             return vec![];
         };
@@ -488,19 +560,26 @@ impl BootstrapOpt {
         let mut result = vec![first];
         let mut follow_up = false;
 
+        let config_flag = format!("--{}", id::CONFIG);
         for arg in args {
-            match (arg.as_bytes(), follow_up) {
-                (b"--", _) => {
-                    break;
-                }
-                ([b'-', b'-', b'c', b'o', b'n', b'f', b'i', b'g', b'=', ..], _) => {
-                    result.push(arg);
-                    follow_up = false;
-                }
-                (b"--config", _) => {
+            let bytes = arg.as_ref().as_encoded_bytes();
+            if bytes == b"--" {
+                break;
+            }
+            match bytes.strip_prefix(config_flag.as_bytes()) {
+                Some(b"") => {
                     result.push(arg);
                     follow_up = true;
+                    continue;
                 }
+                Some([b'=', ..]) => {
+                    result.push(arg);
+                    follow_up = false;
+                    continue;
+                }
+                _ => {}
+            }
+            match (bytes, follow_up) {
                 ([b'-'], true) => {
                     result.push(arg);
                     follow_up = false;
@@ -522,18 +601,19 @@ impl BootstrapOpt {
 
 /// Command-line usage that lets the user do what is requested.
 pub fn usage(request: UsageRequest) -> Option<UsageResponse> {
-    match request {
-        UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
-        UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
-        UsageRequest::RenderCast(path) => Some((
-            "--cast".into(),
+    let (id, value) = match request {
+        UsageRequest::ListThemes => (id::LIST_THEMES, "".into()),
+        UsageRequest::ListWindowStyles => (id::LIST_WINDOW_STYLES, "".into()),
+        UsageRequest::RenderCast(path) => (
+            id::CAST,
             shell_escape::escape(path.to_string_lossy().into_owned().into())
                 .into_owned()
                 .into(),
-        )),
-        UsageRequest::SampleRate => Some(("--fps".into(), "".into())),
-        UsageRequest::StartAt => Some(("--start-at".into(), "".into())),
-    }
+        ),
+        UsageRequest::SampleRate => (id::FPS, "".into()),
+        UsageRequest::StartAt => (id::START_AT, "".into()),
+    };
+    Some((format!("--{id}").into(), value))
 }
 
 pub type ThemeTagSet = EnumSet<config::theme::Tag>;
@@ -627,15 +707,6 @@ pub enum HelpVerbosity {
 /// A `Result` containing the trimmed string or an error message.
 fn trim(s: &str) -> Result<String, String> {
     Ok(s.trim().to_string())
-}
-
-/// Retrieves the global settings.
-///
-/// # Returns
-///
-/// A reference to the global `Settings`.
-fn cfg() -> &'static Settings {
-    config::global::get()
 }
 
 /// Parses a recording timestamp, in seconds.

@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.16"
+version = "0.12.0-alpha.17"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -46,7 +46,7 @@ pkg-fmt = "zip"
 
 [workspace]
 resolver = "2"
-members = [".", "tools/generate-schemas", "tools/tidy-themes"]
+members = [".", "tools/generate-schemas", "tools/tidy-themes", "tools/settings-bindings"]
 default-members = ["."]
 
 [lib]
@@ -100,6 +100,7 @@ schemars = "1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
+settings-bindings = { path = "tools/settings-bindings" }
 shell-escape = "0.1"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }

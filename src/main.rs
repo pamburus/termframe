@@ -11,7 +11,7 @@ use std::{
 use anyhow::Context;
 use base64::prelude::*;
 use bitvec::prelude::*;
-use clap::{CommandFactory, Parser};
+use clap::Parser;
 use enumset_ext::EnumSetExt;
 use env_logger::{self as logger};
 use itertools::Itertools;
@@ -73,12 +73,17 @@ impl App {
 
     /// Runs the application
     fn run(&self) -> Result<()> {
-        let settings = bootstrap()?;
+        #[cfg(windows)]
+        let args: Vec<_> = wild::args().map(std::ffi::OsString::from).collect();
+        #[cfg(not(windows))]
+        let args: Vec<_> = wild::args_os().collect();
+        let defaults = bootstrap(&args)?;
 
-        let opt = cli::Opt::parse_from(wild::args());
+        let opt =
+            cli::Opt::try_parse_with_settings(&defaults, args).unwrap_or_else(|err| err.exit());
 
         if let Some(verbosity) = opt.help {
-            let command = || cli::Opt::command();
+            let command = || cli::Opt::command_with_settings(&defaults);
             match verbosity {
                 cli::HelpVerbosity::Short => command().print_help()?,
                 cli::HelpVerbosity::Long => command().print_long_help()?,
@@ -87,11 +92,11 @@ impl App {
         }
 
         if let Some(shell) = opt.shell_completions {
-            print_shell_completions(shell);
+            print_shell_completions(shell, &defaults);
             return Ok(());
         }
         if opt.man_page {
-            return print_man_page();
+            return print_man_page(&defaults);
         }
         if let Some(tags) = opt.list_themes {
             return list_themes(tags);
@@ -103,10 +108,10 @@ impl App {
             return list_window_styles();
         }
         if opt.list_fonts {
-            return list_fonts(&settings);
+            return list_fonts(&defaults);
         }
 
-        let settings = Rc::new(opt.patch(settings));
+        let settings = Rc::new(opt.patch(defaults.clone()));
 
         let mode = settings.mode.into();
 
@@ -155,7 +160,7 @@ impl App {
             }
         } else {
             if stdin.is_terminal() {
-                return Ok(cli::Opt::command().print_help()?);
+                return Ok(cli::Opt::command_with_settings(&defaults).print_help()?);
             }
             reader = stdin.lock();
             screenshot::Source::Redirected(&mut reader)
@@ -365,15 +370,15 @@ impl App {
 }
 
 /// Prints the manual page
-fn print_man_page() -> Result<()> {
-    let man = clap_mangen::Man::new(cli::Opt::command());
+fn print_man_page(settings: &Settings) -> Result<()> {
+    let man = clap_mangen::Man::new(cli::Opt::command_with_settings(settings));
     man.render(&mut stdout())?;
     Ok(())
 }
 
 /// Prints shell completions for the specified shell
-fn print_shell_completions(shell: clap_complete::Shell) {
-    let mut cmd = cli::Opt::command();
+fn print_shell_completions(shell: clap_complete::Shell, settings: &Settings) {
+    let mut cmd = cli::Opt::command_with_settings(settings);
     let name = cmd.get_name().to_string();
     clap_complete::generate(shell, &mut cmd, name, &mut stdout());
 }
@@ -467,7 +472,7 @@ fn list_assets(items: impl IntoIterator<Item = (String, ItemInfo)>) -> Result<()
 }
 
 /// Bootstraps the application settings
-fn bootstrap() -> Result<Settings> {
+fn bootstrap(args: &[std::ffi::OsString]) -> Result<Settings> {
     if std::env::var(TERMFRAME_DEBUG_LOG).is_ok() {
         logger::Builder::from_env(TERMFRAME_DEBUG_LOG)
             .format_timestamp_micros()
@@ -480,7 +485,8 @@ fn bootstrap() -> Result<Settings> {
             .init()
     }
 
-    let opt = cli::BootstrapOpt::parse().args;
+    let opt =
+        cli::BootstrapOpt::parse_from(cli::BootstrapOpt::select_args(args.iter().cloned())).args;
 
     let (offset, no_default_configs) = opt
         .config
@@ -490,10 +496,7 @@ fn bootstrap() -> Result<Settings> {
         .unwrap_or_default();
     let configs = &opt.config[offset..];
 
-    let settings = config::at(configs).no_default(no_default_configs).load()?;
-    config::global::initialize(settings.clone());
-
-    Ok(settings)
+    Ok(config::at(configs).no_default(no_default_configs).load()?)
 }
 
 /// Creates a font face based on the provided parameters

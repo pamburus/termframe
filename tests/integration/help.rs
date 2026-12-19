@@ -11,6 +11,7 @@ fn help_shows_usage() {
 fn shell_completions_are_printed() {
     let output = Termframe::new(["--shell-completions", "zsh"]).stdout();
     assert!(output.starts_with("#compdef termframe"), "{output}");
+    assert!(output.contains("--font-size"), "{output}");
 }
 
 #[test]
@@ -22,6 +23,67 @@ fn man_page_is_printed() {
 #[cfg(unix)]
 #[test]
 fn no_source_with_interactive_stdin_shows_help() {
-    let output = Termframe::new(std::iter::empty::<&str>()).interactive_stdout();
-    assert_eq!(output, Termframe::new(["--help"]).stdout());
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("interactive.toml");
+    std::fs::write(&config, "[terminal]\nwidth = 104\n[font]\nsize = 23\n").unwrap();
+    let args = ["--config", config.to_str().unwrap(), "--font-size", "27"];
+    let output = Termframe::new(args).interactive_stdout();
+    assert!(output.contains("[default: 104]"));
+    let font_size = output
+        .lines()
+        .find(|line| line.contains("--font-size"))
+        .unwrap();
+    assert!(font_size.contains("[default: 23]"), "{font_size}");
+    assert_eq!(
+        output,
+        Termframe::new(["--help"].into_iter().chain(args)).stdout()
+    );
+}
+
+#[test]
+fn config_reset_and_file_order_set_help_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("first.toml");
+    let second = dir.path().join("second.toml");
+    std::fs::write(&first, "[terminal]\nwidth = 93\n[font]\nsize = 27\n").unwrap();
+    std::fs::write(&second, "[terminal]\nwidth = 104\n").unwrap();
+
+    let first = first.to_str().unwrap();
+    let second = second.to_str().unwrap();
+    let help = |args: &[&str]| Termframe::new(args).stdout();
+    let attached_first = format!("--config={first}");
+    let layered = help(&[
+        attached_first.as_str(),
+        "--config",
+        second,
+        "--help=long",
+        "--",
+        "echo",
+        "--config",
+        "missing.toml",
+    ]);
+    assert!(layered.contains("[default: 104]"));
+    assert!(layered.contains("[default: 27]"));
+    let reset = help(&[
+        "--config", first, "--config", "-", "--config", second, "--help", "--", "echo",
+    ]);
+    assert!(reset.contains("[default: 104]"));
+    assert!(!reset.contains("[default: 27]"));
+    let man = Termframe::new(["--config", second, "--man-page"]).stdout();
+    assert!(man.contains("[default: 104]"), "{man}");
+}
+
+#[cfg(windows)]
+#[test]
+fn help_accepts_a_forwarded_argument_with_an_unpaired_surrogate() {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+
+    let args = [
+        OsString::from("--help"),
+        OsString::from("--"),
+        OsString::from("echo"),
+        OsString::from_wide(&[0xd800]),
+    ];
+    let output = Termframe::new(args).stdout();
+    assert!(output.contains("Usage:"));
 }

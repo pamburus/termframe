@@ -60,27 +60,6 @@ pub fn app_dirs() -> Option<AppDirs> {
     AppDirs::new(APP_NAME)
 }
 
-pub mod global {
-    use super::*;
-    use std::sync::Mutex;
-
-    static PENDING: Mutex<Option<Settings>> = Mutex::new(None);
-    static RESOLVED: LazyLock<Settings> =
-        LazyLock::new(|| PENDING.lock().unwrap().take().unwrap_or_default());
-
-    /// Call initialize before any calls to get otherwise it will have no effect.
-    pub fn initialize(cfg: Settings) {
-        *PENDING.lock().unwrap() = Some(cfg);
-    }
-
-    /// Get the resolved config.
-    /// If initialized was called before, then a clone of that config will be returned.
-    /// Otherwise, the default config will be returned.
-    pub fn get() -> &'static Settings {
-        &RESOLVED
-    }
-}
-
 /// Settings structure containing various configuration options.
 #[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]

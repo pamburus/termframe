@@ -7,7 +7,7 @@ use std::{
 
 use portable_pty::CommandBuilder;
 
-use termframe::{
+use crate::{
     Convert,
     appearance::Appearance,
     command,
@@ -19,25 +19,44 @@ use termframe::{
     term::{self, Terminal},
 };
 
-pub(super) enum Source<'a> {
+/// Where the terminal input comes from.
+pub enum Source<'a> {
+    /// Buffered terminal input supplied by the caller.
     Redirected(&'a mut dyn BufRead),
+    /// A command to run in a terminal.
     Command {
+        /// Executable to run.
         program: &'a str,
+        /// Arguments passed to the executable.
         args: &'a [String],
+        /// Prompt to show before the command, if supplied.
         prompt: Option<&'a str>,
+        /// Time limit for the command.
         timeout: Duration,
     },
 }
 
-pub(super) struct Request<'a> {
+/// Input, dimensions and destination for a still screenshot.
+///
+/// Each axis uses the request's configured initial size or derives one from
+/// its bounds. Flexible dimensions fit the captured content within those bounds.
+pub struct Request<'a> {
+    /// Terminal input.
     pub source: Source<'a>,
+    /// Requested width in columns.
     pub width: DimensionWithInitial<u16>,
+    /// Requested height in rows.
     pub height: DimensionWithInitial<u16>,
+    /// Optional window title.
     pub title: Option<String>,
+    /// Destination for the SVG.
     pub output: Output,
 }
 
-pub(super) fn run(
+/// Captures terminal input and writes a still SVG.
+///
+/// The caller prepares fonts from the displayed characters passed to `fonts`.
+pub fn run(
     request: Request<'_>,
     appearance: Appearance,
     fonts: impl FnOnce(&str) -> Result<render::FontOptions>,

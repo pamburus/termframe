@@ -23,11 +23,11 @@ fn initial_size_uses_request_preferences_and_constraints() {
 
 #[test]
 fn redirected_capture_uses_request_size_with_conflicting_settings() {
-    use std::rc::Rc;
-    use termframe::{
+    use crate::{
         config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
         theme::AdaptiveTheme,
     };
+    use std::rc::Rc;
 
     use super::{Appearance, Output, Request, Source, run};
 

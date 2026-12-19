@@ -1,6 +1,70 @@
 use crate::support::termframe::{Termframe, repo_file};
 
 #[test]
+fn library_screenshot_uses_buffered_input_and_caller_fonts() {
+    use std::{io::BufReader, rc::Rc};
+
+    use termframe::{
+        app::screenshot::{self, Request, Source},
+        appearance::Appearance,
+        config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
+        output::Output,
+        render::{FontMetrics, FontOptions},
+        theme::AdaptiveTheme,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.svg");
+    let settings = Rc::new(Settings::default());
+    let mode = Mode::Dark;
+    let run = |fonts: fn(&str) -> termframe::error::Result<FontOptions>| {
+        let mut input = BufReader::with_capacity(2, "demo".as_bytes());
+        screenshot::run(
+            Request {
+                source: Source::Redirected(&mut input),
+                width: settings.terminal.width,
+                height: settings.terminal.height,
+                title: None,
+                output: Output::File(path.clone()),
+            },
+            Appearance {
+                settings: Rc::clone(&settings),
+                theme: AdaptiveTheme::default().resolve(mode),
+                window: WindowStyleConfig::default().window,
+                mode,
+            },
+            fonts,
+        )
+    };
+
+    std::fs::write(&path, "existing SVG").unwrap();
+    let error = run(|_| Err(anyhow::anyhow!("font provider failed").into())).unwrap_err();
+    assert_eq!(error.to_string(), "font provider failed");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing SVG");
+
+    run(|content| {
+        assert!(content.contains("demo"), "{content:?}");
+        Ok(FontOptions {
+            family: vec!["controlled-monospace".into()],
+            size: 12.0,
+            metrics: FontMetrics {
+                width: 7.2,
+                ascender: 9.6,
+                descender: -2.4,
+            },
+            faces: Vec::new(),
+            weights: Default::default(),
+        })
+    })
+    .unwrap();
+
+    let svg = std::fs::read_to_string(path).unwrap();
+    assert!(svg.contains("<svg"));
+    assert!(svg.contains("demo"));
+    assert!(svg.contains("controlled-monospace"));
+}
+
+#[test]
 fn golden_outputs_match() {
     let dir = tempfile::tempdir().unwrap();
     let mut failed = Vec::new();

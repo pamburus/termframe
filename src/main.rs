@@ -125,17 +125,22 @@ impl App {
         let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
         if let Some(request) = opt.animation() {
             return match request.source {
-                animate::Source::Cast(_) => animate::run(request, appearance, fonts),
+                animate::Source::Cast(_) => {
+                    animate::run(request, appearance, fonts, animate::Notices::Ignore)
+                }
                 animate::Source::Record { .. } => animate::run_with_recorder(
                     request,
                     appearance,
                     fonts,
-                    Some("asciinema"),
-                    |command, started| {
-                        termination::with_sigterm_cleanup(|cancelled| {
-                            cast::record_with_cancellation(command, started, cancelled)
-                        })
-                    },
+                    animate::LiveRecorder::new(
+                        |command, started| {
+                            termination::with_sigterm_cleanup(|cancelled| {
+                                cast::record_with_cancellation(command, started, cancelled)
+                            })
+                        },
+                        animate::Notices::write(write_notice),
+                    )
+                    .with_backend("asciinema"),
                 ),
             };
         }
@@ -320,3 +325,21 @@ fn bootstrap(args: &[std::ffi::OsString]) -> Result<Settings> {
 }
 
 const TERMFRAME_DEBUG_LOG: &str = "TERMFRAME_DEBUG_LOG";
+
+/// Writes from a notice worker without holding the lock used by diagnostics.
+#[cfg(unix)]
+fn write_notice(message: &str) {
+    use std::{io::Write, os::fd::AsFd};
+
+    let _ = io::stderr()
+        .as_fd()
+        .try_clone_to_owned()
+        .and_then(|fd| std::fs::File::from(fd).write_all(format!("{message}\n").as_bytes()));
+}
+
+#[cfg(not(unix))]
+fn write_notice(message: &str) {
+    use std::io::Write;
+
+    let _ = writeln!(io::stderr().lock(), "{message}");
+}

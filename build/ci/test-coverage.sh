@@ -23,7 +23,9 @@ cat > bin/cargo <<'EOF'
 if [[ "$*" == *--no-run* ]]; then
     echo '{"profile":{"test":true},"filenames":["target/coverage/debug/deps/fixture-test"]}'
 else
-    printf '%s\n' "RUSTFLAGS=$RUSTFLAGS" "LLVM_PROFILE_FILE=$LLVM_PROFILE_FILE" > test-env.txt
+    printf '%s\n' "RUSTFLAGS=$RUSTFLAGS" "LLVM_PROFILE_FILE=$LLVM_PROFILE_FILE" \
+        "KACHE_SEED_INCREMENTAL=${KACHE_SEED_INCREMENTAL-}" \
+        "CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG-}" > test-env.txt
 fi
 EOF
 cat > sysroot/lib/rustlib/fixture-host/bin/llvm-profdata <<'EOF'
@@ -46,6 +48,8 @@ coverage="$repo/build/ci/coverage.sh"
 PROFILE_SUMMARY=3 "$coverage"
 test -e target/lcov.info
 grep -Fx "LLVM_PROFILE_FILE=$fixture/target/coverage/test-%m-%p%c.profraw" test-env.txt
+grep -Fx "KACHE_SEED_INCREMENTAL=0" test-env.txt
+grep -Fx "CARGO_PROFILE_DEV_DEBUG=0" test-env.txt
 case "$(uname -s)" in
     Darwin)
         for section in __llvm_prf_cnts __llvm_prf_bits __llvm_prf_data; do

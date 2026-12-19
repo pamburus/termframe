@@ -5,6 +5,9 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
     rc::Rc,
+    sync::mpsc,
+    thread,
+    time::Duration,
 };
 
 // third-party imports
@@ -89,10 +92,30 @@ where
                 command.as_deref(),
                 announcement(command.as_deref(), &request.output),
             )?;
+            let (written, wait_for_result) = mpsc::channel();
+            let (done, wait_for_notice) = mpsc::channel();
+            let output = request.output.to_string();
+            // Keep stderr off the render path, since a reader can stop draining it.
+            let notice = thread::Builder::new().spawn(move || {
+                write_notice(format_args!(
+                    "::: Ended termframe recording session with asciinema"
+                ));
+                if wait_for_result.recv().is_ok() {
+                    write_notice(format_args!("::: SVG written to {output}"));
+                }
+                let _ = done.send(());
+            });
             let title = title.or_else(|| command.clone());
             let result = recording
                 .map_err(Error::from)
                 .and_then(|recording| render(&recording, &request, appearance, title, fonts));
+            if result.is_ok() {
+                let _ = written.send(());
+            }
+            drop(written);
+            if notice.is_ok() {
+                let _ = wait_for_notice.recv_timeout(Duration::from_millis(50));
+            }
             match result {
                 Err(error) if !cast.is_empty() => Err(rescue(error, &cast)),
                 result => result,
@@ -138,8 +161,12 @@ where
         foreground: None,
     };
     let document = svg::render(&capture, &timing, &options)?;
-    request.output.open()?.write_all(document.as_bytes())?;
-    Ok(())
+    Ok(write_svg(request.output.open()?, document.as_bytes())?)
+}
+
+fn write_svg(mut output: impl Write, document: &[u8]) -> io::Result<()> {
+    output.write_all(document)?;
+    output.flush()
 }
 
 /// Reads an asciicast from the input.
@@ -198,11 +225,26 @@ fn announcement(command: Option<&str>, output: &Output) -> impl FnOnce() + Send 
         "The SVG will be rendered when the session ends; in a shell, press Ctrl+D or type 'exit'"
     };
     move || {
-        let _ = writeln!(
-            io::stderr().lock(),
+        write_notice(format_args!(
             "::: Started termframe recording session with asciinema\n::: SVG output: {output}\n::: {instructions}"
-        );
+        ));
     }
+}
+
+/// Writes from a notice worker without holding the lock used by diagnostics.
+#[cfg(unix)]
+fn write_notice(message: std::fmt::Arguments<'_>) {
+    use std::os::fd::AsFd;
+
+    let _ = io::stderr()
+        .as_fd()
+        .try_clone_to_owned()
+        .and_then(|fd| std::fs::File::from(fd).write_all(format!("{message}\n").as_bytes()));
+}
+
+#[cfg(not(unix))]
+fn write_notice(message: std::fmt::Arguments<'_>) {
+    let _ = writeln!(io::stderr().lock(), "{message}");
 }
 
 /// Saves the recorded session, so that it can be rendered again, and reports it with the error.

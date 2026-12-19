@@ -94,6 +94,21 @@ pub struct WindowLayers {
     pub terminal_top: f32,
 }
 
+/// Window artwork prepared for one stationary window around multiple screens.
+struct SharedWindow {
+    size: (f32, f32),
+    transform: String,
+    backdrop: element::Group,
+    viewport: TerminalViewport,
+    overlay: element::Group,
+}
+
+struct TerminalViewport {
+    top: f32,
+    clip: element::ClipPath,
+    clip_path: String,
+}
+
 impl Screen {
     /// Returns the size of the screen, in pixels.
     pub fn size(&self) -> (f32, f32) {
@@ -178,6 +193,32 @@ impl WindowLayers {
     pub fn overlay(&self, group: element::Group) -> element::Group {
         let [outer, inner] = &self.border;
         group.add(outer.clone()).add(inner.clone())
+    }
+
+    /// Prepares the window around independently painted terminal backgrounds and screens.
+    fn into_shared(mut self, clip_id: &str) -> SharedWindow {
+        // Only the header keeps the window background. The divider straddles the
+        // screen's top edge and must be painted above the clipped terminal.
+        let divider = self.divider.take();
+        self.background
+            .assign("clip-path", self.header_clip.as_str());
+        let backdrop = self.underlay(element::Group::new());
+        let mut overlay = element::Group::new();
+        if let Some(divider) = divider {
+            overlay = overlay.add(divider);
+        }
+        let overlay = self.overlay(overlay);
+        SharedWindow {
+            size: self.size,
+            transform: self.transform,
+            backdrop,
+            viewport: TerminalViewport {
+                top: self.terminal_top,
+                clip: element::ClipPath::new().set("id", clip_id).add(self.shape),
+                clip_path: format!("url(#{clip_id})"),
+            },
+            overlay,
+        }
     }
 
     /// Returns the window with the screen inside it.

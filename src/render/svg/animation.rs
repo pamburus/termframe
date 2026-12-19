@@ -16,7 +16,7 @@ use svg::{Document, Node, node::element};
 // local imports
 use super::{
     Layers, SharedDefinitions, SvgRenderer, WindowLayers, background_opacity, collect_font_faces,
-    id, resolve_ids, url,
+    id, resolve_ids,
 };
 use crate::Convert;
 use crate::{
@@ -126,7 +126,8 @@ struct AnimationWindow {
     size: (f32, f32),
     transform: String,
     backdrop: element::Use,
-    border: element::Use,
+    overlay: element::Use,
+    clip_path: String,
     terminal_top: f32,
 }
 
@@ -135,15 +136,13 @@ impl AnimationWindow {
     fn open(&self) -> String {
         format!(
             "<g transform=\"{}\">{}<g clip-path=\"{}\">",
-            self.transform,
-            self.backdrop,
-            url(WINDOW_INTERIOR)
+            self.transform, self.backdrop, self.clip_path
         )
     }
 
-    /// Closes the terminal area and paints the border above it.
+    /// Closes the terminal area and paints the overlay above it.
     fn close(&self) -> String {
-        format!("</g>{}</g>", self.border)
+        format!("</g>{}</g>", self.overlay)
     }
 }
 
@@ -204,33 +203,18 @@ impl SharedArtwork {
     }
 
     /// Defines the window painted once around crossfading frames.
-    ///
-    /// Each frame paints its own background below its terminal, so the window background
-    /// is kept to the title bar, and the divider straddling the terminal's top edge is
-    /// painted above the frames.
-    fn crossfade_window(&mut self, mut window: WindowLayers) -> AnimationWindow {
-        let divider = window.divider.take();
-        window.background = window
-            .background
-            .clone()
-            .set("clip-path", window.header_clip.as_str());
-        let backdrop = self.share(window.underlay(element::Group::new()));
-        let mut border = element::Group::new();
-        if let Some(divider) = divider {
-            border = border.add(divider);
-        }
-        let border = self.share(window.overlay(border));
-        self.definitions.append(
-            element::ClipPath::new()
-                .set("id", id(WINDOW_INTERIOR))
-                .add(window.shape.clone()),
-        );
+    fn crossfade_window(&mut self, window: WindowLayers) -> AnimationWindow {
+        let window = window.into_shared(&id(WINDOW_INTERIOR));
+        let backdrop = self.share(window.backdrop);
+        let overlay = self.share(window.overlay);
+        self.definitions.append(window.viewport.clip);
         AnimationWindow {
             size: window.size,
             transform: window.transform,
             backdrop,
-            border,
-            terminal_top: window.terminal_top,
+            overlay,
+            clip_path: window.viewport.clip_path,
+            terminal_top: window.viewport.top,
         }
     }
 

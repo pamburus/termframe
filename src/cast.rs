@@ -12,6 +12,7 @@ mod recorder;
 
 // re-exports
 pub use format::parse;
+pub(crate) use recorder::encode_command;
 pub use recorder::{Recorded, record, record_with_cancellation};
 
 /// Maximum supported terminal grid size, in cells.

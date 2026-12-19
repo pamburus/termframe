@@ -8,14 +8,7 @@ pub fn to_title(
     command: Option<impl AsRef<str>>,
     args: impl IntoIterator<Item = impl AsRef<str>>,
 ) -> Option<String> {
-    Some(
-        std::iter::once(escape(command?.as_ref().into()))
-            .chain(
-                args.into_iter()
-                    .map(|arg| escape(arg.as_ref().to_owned().into())),
-            )
-            .join(" "),
-    )
+    Some(command_string(command?, args))
 }
 
 /// Formats a command line with syntax highlighting for display in the terminal surface.

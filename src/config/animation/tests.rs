@@ -8,7 +8,7 @@ fn default_settings_hold_the_animation_defaults() {
     let animation = Settings::default().animation;
     assert_eq!(animation.fps.get(), 20.0);
     assert_eq!(animation.crossfade, Crossfade(0.0));
-    assert_eq!(animation.max_idle.get(), Duration::from_secs(1));
+    assert_eq!(*animation.max_idle, Duration::from_secs(1));
 }
 
 #[test]
@@ -43,10 +43,9 @@ fn crossfade_accepts_a_fraction_of_a_frame() {
 
 #[test]
 fn max_idle_accepts_a_positive_number_of_seconds() {
-    assert_eq!(
-        "0.25".parse::<MaxIdle>().unwrap().get(),
-        Duration::from_millis(250)
-    );
+    let idle = "0.25".parse::<MaxIdle>().unwrap();
+    assert_eq!(idle.as_millis(), 250);
+    assert_eq!(idle.get(), Duration::from_millis(250));
     assert_eq!("0".parse::<MaxIdle>(), Err(Error::ZeroMaxIdle));
     for value in ["-1", "inf", "NaN"] {
         assert_eq!(
@@ -73,7 +72,7 @@ fn settings_accept_integers_and_floats() {
     .unwrap();
     assert_eq!(settings.animation.fps.get(), 30.0);
     assert_eq!(settings.animation.crossfade, Crossfade(0.5));
-    assert_eq!(settings.animation.max_idle.get(), Duration::from_secs(2));
+    assert_eq!(*settings.animation.max_idle, Duration::from_secs(2));
 }
 
 #[test]
@@ -87,4 +86,57 @@ fn settings_reject_values_out_of_range() {
         format!("{error:#}").contains(&format!("must be positive and at most {}", Fps::MAX)),
         "{error:#}"
     );
+}
+
+#[test]
+fn settings_keep_positive_max_idle_at_nanosecond_resolution() {
+    for value in ["1e-300", "4.9e-10", "5e-10", "9.9e-10", "1e-9"] {
+        let settings = Settings::load([crate::config::Source::string(
+            format!("[animation]\nmax-idle = {value}"),
+            ::config::FileFormat::Toml,
+        )])
+        .unwrap();
+        assert_eq!(
+            *settings.animation.max_idle,
+            Duration::from_nanos(1),
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn max_idle_schema_checks_seconds_and_settings_check_rounded_duration() {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../../../schema/json/config.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+
+    for (value, schema_accepts, expected_duration) in [
+        ("0", false, None),
+        ("4.9e-10", true, Some(Duration::from_nanos(1))),
+        ("1e-9", true, Some(Duration::from_nanos(1))),
+        ("3599.999", true, Some(Duration::from_millis(3_599_999))),
+        ("3600", true, Some(Duration::from_hours(1))),
+        ("3600.0000000000005", false, Some(Duration::from_hours(1))),
+        ("3600.000000001", false, None),
+    ] {
+        let seconds: f64 = value.parse().unwrap();
+        let config = serde_json::json!({ "animation": { "max-idle": seconds } });
+        assert_eq!(validator.is_valid(&config), schema_accepts, "{value}");
+
+        for (text, format) in [
+            (
+                format!("[animation]\nmax-idle = {value}"),
+                ::config::FileFormat::Toml,
+            ),
+            (
+                format!(r#"{{"animation": {{"max-idle": {value}}}}}"#),
+                ::config::FileFormat::Json,
+            ),
+        ] {
+            let duration = Settings::load([crate::config::Source::string(text, format)])
+                .ok()
+                .map(|settings| *settings.animation.max_idle);
+            assert_eq!(duration, expected_duration, "{value}");
+        }
+    }
 }

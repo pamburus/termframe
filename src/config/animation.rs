@@ -4,6 +4,7 @@
 use std::{fmt, str::FromStr, time::Duration};
 
 // third-party imports
+use derive_more::Deref;
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -87,13 +88,18 @@ impl TryFrom<f64> for Crossfade {
     }
 }
 
-/// Longest time a screen is held, including the final one.
-#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd, JsonSchema)]
+/// Longest time a screen is held, including the final one, in seconds.
+///
+/// Positive values that round to zero nanoseconds are held for one nanosecond.
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, PartialOrd, JsonSchema, Deref)]
 #[serde(try_from = "Float")]
-#[schemars(try_from = "f64", extend("exclusiveMinimum" = 0))]
+#[schemars(try_from = "f64", extend("exclusiveMinimum" = 0, "maximum" = MaxIdle::MAX.as_secs_f64()))]
 pub struct MaxIdle(Duration);
 
 impl MaxIdle {
+    /// Maximum supported hold.
+    pub const MAX: Duration = Duration::from_hours(1);
+
     /// Returns the longest hold.
     pub fn get(self) -> Duration {
         self.0
@@ -105,10 +111,13 @@ impl TryFrom<f64> for MaxIdle {
 
     fn try_from(seconds: f64) -> Result<Self, Error> {
         let duration = Duration::try_from_secs_f64(seconds).map_err(|_| Error::InvalidSeconds)?;
-        if duration.is_zero() {
+        if duration > Self::MAX {
+            return Err(Error::MaxIdleTooLong);
+        }
+        if seconds == 0.0 {
             return Err(Error::ZeroMaxIdle);
         }
-        Ok(Self(duration))
+        Ok(Self(duration.max(Duration::from_nanos(1))))
     }
 }
 
@@ -143,7 +152,7 @@ macro_rules! impl_value {
 impl_value! {
     Fps => |fps| fps.0,
     Crossfade => |fraction| fraction.0,
-    MaxIdle => |idle| idle.0.as_secs_f64(),
+    MaxIdle => |idle| idle.as_secs_f64(),
 }
 
 /// A number written either as an integer or as a float.
@@ -176,6 +185,8 @@ pub enum Error {
     InvalidSeconds,
     #[error("must be greater than zero")]
     ZeroMaxIdle,
+    #[error("must be at most {} seconds", MaxIdle::MAX.as_secs())]
+    MaxIdleTooLong,
 }
 
 #[cfg(test)]

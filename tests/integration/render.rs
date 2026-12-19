@@ -97,6 +97,19 @@ fn still_svg_matches_between_stdout_and_file() {
 }
 
 #[test]
+fn still_svg_uses_terminal_default_colors() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("colors.ansi");
+    std::fs::write(&input, "\x1b]10;#00ff00\x07\x1b]11;#ff0000\x07demo").unwrap();
+    let svg = Termframe::new(["--mode", "dark", "-o", "-"])
+        .stdin_file(&input)
+        .stdout();
+
+    assert!(svg.contains("fill=\"#00ff00\""), "{svg}");
+    assert!(svg.contains("fill=\"#ff0000\""), "{svg}");
+}
+
+#[test]
 fn still_svg_reports_a_destination_open_failure() {
     let dir = tempfile::tempdir().unwrap();
     let output = Termframe::new(["--mode", "dark", "-o"])

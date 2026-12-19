@@ -114,7 +114,11 @@ fn render(capture: &Capture, options: &Options, font: FontOptions) -> Result<Str
         durations: capture.durations(options.max_idle),
         crossfade: options.crossfade,
     };
-    let options = render::Options {
+    super::render(capture, &timing, &renderer_options(options, font))
+}
+
+fn renderer_options(options: &Options, font: FontOptions) -> render::Options {
+    render::Options {
         settings: options.settings.clone(),
         font,
         theme: options.theme.clone(),
@@ -123,8 +127,54 @@ fn render(capture: &Capture, options: &Options, font: FontOptions) -> Result<Str
         mode: options.mode,
         background: None,
         foreground: None,
+    }
+}
+
+#[test]
+fn still_and_captured_screens_paint_the_same_text_and_background() {
+    let input = "\x1b]10;#00ff00\x07\x1b]11;#ff0000\x07A";
+    let capture = capture_events(&[(0.0, input)]);
+    let (cols, rows) = capture.frames[0].screen.dimensions();
+    let mut terminal = crate::term::Terminal::new(crate::term::Options {
+        cols: Some(cols.try_into().unwrap()),
+        rows: Some(rows.try_into().unwrap()),
+        background: None,
+        foreground: None,
+        env: HashMap::new(),
+    });
+    terminal.feed(input.as_bytes(), std::io::sink()).unwrap();
+
+    let options = test_render_options();
+    let still = SvgRenderer::new(renderer_options(&options, test_font()))
+        .render_screen(terminal.screen())
+        .unwrap();
+    let animated = render(&capture, &options, test_font()).unwrap();
+
+    let paint = |svg: &str| {
+        let doc = roxmltree::Document::parse(svg).unwrap();
+        let mut elements: Vec<_> = doc
+            .descendants()
+            .filter(|node| node.has_tag_name("text") || node.has_tag_name("rect"))
+            .map(|node| {
+                let mut attrs: Vec<_> = node
+                    .attributes()
+                    .filter(|attr| !matches!(attr.name(), "id" | "class"))
+                    .map(|attr| (attr.name().to_owned(), attr.value().to_owned()))
+                    .collect();
+                attrs.sort();
+                let text: String = node
+                    .descendants()
+                    .filter(|child| child.is_text())
+                    .filter_map(|child| child.text())
+                    .map(str::trim)
+                    .collect();
+                (node.tag_name().name().to_owned(), attrs, text)
+            })
+            .collect();
+        elements.sort();
+        elements
     };
-    super::render(capture, &timing, &options)
+    assert_eq!(paint(&still), paint(&animated));
 }
 
 fn test_render_options() -> Options {

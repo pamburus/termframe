@@ -51,15 +51,12 @@ pub fn render(capture: &Capture, timing: &Timing, options: &render::Options) -> 
             background_opacity(&options.settings),
         )
     });
+    let mut renderer = SvgRenderer::new(options.clone());
     for (index, frame) in capture.frames.iter().enumerate() {
-        let background: csscolorparser::Color = frame.background.convert();
-        let renderer = SvgRenderer::new(render::Options {
-            background: Some(background),
-            foreground: Some(frame.foreground.convert()),
-            ..options.clone()
-        });
+        let screen = frame.screen();
+        renderer.apply_screen_colors(screen);
         let class = frame_scope(index);
-        let layers = renderer.render_layers(&frame.screen, Some(&class), Some(&mut artwork))?;
+        let layers = renderer.render_layers(screen.surface, Some(&class), Some(&mut artwork))?;
         used_faces.extend(layers.font_faces.iter().copied());
         // Crossfading frames share one window, so only the first one needs it.
         let frame_window = if crossfade && window.is_some() {
@@ -69,7 +66,12 @@ pub fn render(capture: &Capture, timing: &Timing, options: &render::Options) -> 
             // so each background variant gets its own window definitions.
             let ids = format!(
                 "anim-window-{}-",
-                background.to_css_hex().to_string().trim_start_matches('#')
+                renderer
+                    .options
+                    .bg()
+                    .to_css_hex()
+                    .to_string()
+                    .trim_start_matches('#')
             );
             renderer.render_window(layers.screen.size(), &ids)
         };

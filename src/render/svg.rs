@@ -27,6 +27,8 @@ use crate::config::{
     },
 };
 
+use crate::{Convert, term::ScreenRef};
+
 pub use super::{Options, Result};
 
 // sub-modules
@@ -188,6 +190,17 @@ impl SvgRenderer {
     /// Creates a new `SvgRenderer` with the given options.
     pub fn new(options: Options) -> Self {
         Self { options }
+    }
+
+    /// Renders a screen with its effective colors.
+    pub fn render_screen(mut self, screen: ScreenRef<'_>) -> Result<String> {
+        self.apply_screen_colors(screen);
+        self.render_document(screen.surface)
+    }
+
+    fn apply_screen_colors(&mut self, screen: ScreenRef<'_>) {
+        self.options.background = Some(screen.background.convert());
+        self.options.foreground = Some(screen.foreground.convert());
     }
 
     /// Renders the given terminal surface to the specified target as an SVG.

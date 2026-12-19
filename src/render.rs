@@ -1,3 +1,14 @@
+//! Terminal screen painting and SVG document composition.
+//!
+//! [`SvgRenderer::render_layers`](svg::SvgRenderer::render_layers) paints a
+//! terminal surface into reusable layers. For a still SVG, use
+//! [`SvgRenderer::render_screen`](svg::SvgRenderer::render_screen) to compose
+//! a screen with its effective colors. For animation, use
+//! [`render_paint_playback`](svg::animation::render_paint_playback) to compose
+//! captured screens and their playback timing into one document.
+//! Both paths use the same painter. The application selects the destination
+//! and writes and flushes the resulting document.
+
 // std imports
 use std::{collections::HashSet, io, rc::Rc};
 
@@ -20,9 +31,16 @@ mod tracing;
 // re-exports
 pub type Result<T> = anyhow::Result<T>;
 
-/// Trait for rendering objects onto a surface.
+/// Compatibility interface for writing a standalone SVG from a terminal surface.
+///
+/// For concrete SVG renderers, call [`SvgRenderer::render`](svg::SvgRenderer::render)
+/// to write to an existing destination, or
+/// [`SvgRenderer::render_document`](svg::SvgRenderer::render_document) to obtain
+/// the document as a string. Existing trait bounds, trait objects, and fully
+/// qualified calls can continue using this interface.
 pub trait Render {
-    /// Render the object onto the given surface and write the output to the target.
+    /// Compose the surface as a standalone document and write it to the target.
+    /// The caller owns and flushes the target.
     #[allow(dead_code)]
     fn render(&self, surface: &Surface, target: &mut dyn io::Write) -> Result<()>;
 }

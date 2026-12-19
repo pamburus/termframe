@@ -77,8 +77,12 @@ fn trace_log_is_written() {
         "true",
     ])
     .stdin_file("assets/test/input/sample.ansi")
-    .env("TERMFRAME_DEBUG_LOG", "trace")
+    .env("TERMFRAME_DEBUG_LOG", "trace,termframe::app=off")
     .success();
+    assert!(
+        errors.contains(" DEBUG termframe] logging initialized"),
+        "{errors}"
+    );
     assert!(errors.contains(" TRACE "), "{errors}");
     assert!(errors.contains("to be embedded"), "{errors}");
 }

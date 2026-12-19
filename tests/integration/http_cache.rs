@@ -4,7 +4,7 @@ use ureq::{
     middleware::MiddlewareNext,
 };
 
-use termframe::ureqmw::cache::CacheMiddleware;
+use termframe::{font::CachedDownloader, ureqmw::cache::CacheMiddleware};
 
 #[test]
 fn caches_successful_fetches_under_the_original_request_uri() {
@@ -32,5 +32,9 @@ fn caches_successful_fetches_under_the_original_request_uri() {
         .call()
         .unwrap();
     assert_eq!(hit.body_mut().read_to_vec().unwrap(), b"font data");
+    let downloader = CachedDownloader::new(dir.path());
+    let font = downloader.load(url.parse().unwrap()).unwrap();
+    assert_eq!(font.data(), b"font data");
+
     dir.close().unwrap();
 }

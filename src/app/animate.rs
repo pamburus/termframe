@@ -2,6 +2,7 @@
 
 // std imports
 use std::{
+    collections::HashMap,
     fs::File,
     io::{self, BufReader},
     path::{Path, PathBuf},
@@ -16,9 +17,10 @@ use crate::Convert;
 use crate::{
     animation::{self, CaptureOptions},
     cast::{self, Recording},
+    config::animation::Animation,
     error::Result,
     output::Output,
-    render::{self, FontOptions, svg},
+    render::{FontOptions, svg},
 };
 
 mod live;
@@ -60,19 +62,26 @@ pub struct Request {
     pub start_at: f64,
 }
 
+/// Appearance and playback policy for an animated SVG.
+pub struct Options<'a> {
+    pub appearance: Appearance,
+    pub env: &'a HashMap<String, String>,
+    pub timing: Animation,
+}
+
 /// Animates the requested recording and writes the SVG to the output.
 ///
 /// The fonts are prepared by `fonts` from the characters that the animation shows.
 /// A live session cannot be repeated, so one that cannot be rendered is saved as an asciicast.
 /// The built-in live recorder requires exclusive use of the terminal. On Unix, the
 /// host process group must stay in the foreground when using a controlling terminal.
-pub fn run<F>(request: Request, appearance: Appearance, fonts: F, notices: Notices) -> Result<()>
+pub fn run<'a, F>(request: Request, options: Options<'a>, fonts: F, notices: Notices) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
 {
     run_with_recorder(
         request,
-        appearance,
+        options,
         fonts,
         LiveRecorder::new(cast::record, notices).with_backend("asciinema"),
     )
@@ -81,9 +90,9 @@ where
 /// Animates a recording using a caller-provided live recorder.
 ///
 /// The recorder callback receives the supplied command line unchanged.
-pub fn run_with_recorder<F, R>(
+pub fn run_with_recorder<'a, F, R>(
     request: Request,
-    appearance: Appearance,
+    options: Options<'a>,
     fonts: F,
     recorder: LiveRecorder<R>,
 ) -> Result<()>
@@ -92,17 +101,18 @@ where
     R: FnOnce(Option<&str>, Box<dyn FnOnce() + Send>) -> anyhow::Result<cast::Recorded>,
 {
     let title = request.title.clone();
+    let render = |recording: &Recording, title| render(recording, &request, options, title, fonts);
     match &request.source {
         Source::Cast(input) => {
             ensure_distinct(input, &request.output)?;
             let recording = read(input)?;
             let title = title.or_else(|| default_title(input));
-            render(&recording, &request, appearance, title, fonts)
+            render(&recording, title)
         }
         Source::Record { command } => {
             let title = title.or_else(|| command.clone());
             recorder.run(command.as_deref(), &request.output, |recording| {
-                render(recording, &request, appearance, title, fonts)
+                render(recording, title)
             })
         }
     }
@@ -112,41 +122,36 @@ where
 fn render<F>(
     recording: &Recording,
     request: &Request,
-    appearance: Appearance,
+    options: Options<'_>,
     title: Option<String>,
     fonts: F,
 ) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
 {
-    let settings = &appearance.settings.animation;
+    let Options {
+        appearance,
+        env,
+        timing,
+    } = options;
     let capture = animation::capture(
         recording,
         &CaptureOptions {
             background: appearance.theme.bg.convert(),
             foreground: appearance.theme.fg.convert(),
-            env: &appearance.settings.env,
-            fps: settings.fps.into(),
+            env,
+            fps: timing.fps.into(),
             start_at: request.start_at,
         },
     )?;
     let playback = capture.playback(
-        settings.max_idle.into(),
-        settings.crossfade.into(),
-        settings.fps.into(),
+        timing.max_idle.into(),
+        timing.crossfade.into(),
+        timing.fps.into(),
     )?;
-    let options = render::Options {
-        font: fonts(&capture.chars())?,
-        settings: appearance.settings.clone(),
-        theme: appearance.theme,
-        window: appearance.window,
-        mode: appearance.mode,
-        title,
-        background: None,
-        foreground: None,
-    };
+    let options = appearance.paint(fonts(&capture.chars())?, title);
     super::render_to_output(&request.output, || {
-        Ok(svg::animation::render_playback(&playback, &options)?)
+        Ok(svg::animation::render_paint_playback(&playback, options)?)
     })
 }
 

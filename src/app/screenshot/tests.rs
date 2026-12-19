@@ -27,9 +27,8 @@ fn redirected_capture_uses_request_size_with_conflicting_settings() {
         config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
         theme::AdaptiveTheme,
     };
-    use std::rc::Rc;
 
-    use super::{Appearance, Output, Request, Source, run};
+    use super::{Appearance, Options, Output, Request, Source, run};
 
     let mut settings = Settings::default();
     settings.terminal.width = 40.into();
@@ -45,11 +44,15 @@ fn redirected_capture_uses_request_size_with_conflicting_settings() {
             title: None,
             output: Output::Stdout,
         },
-        Appearance {
-            settings: Rc::new(settings),
-            theme: AdaptiveTheme::default().resolve(Mode::Dark),
-            window: WindowStyleConfig::default().window,
-            mode: Mode::Dark,
+        Options {
+            appearance: Appearance {
+                drawing: (&settings).into(),
+                theme: AdaptiveTheme::default().resolve(Mode::Dark),
+                window: WindowStyleConfig::default().window,
+                mode: Mode::Dark,
+            },
+            env: settings.env,
+            syntax: settings.syntax,
         },
         |content| {
             captured.push_str(content);

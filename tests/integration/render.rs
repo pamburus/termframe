@@ -15,7 +15,7 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("library.svg");
-    let settings = Rc::new(Settings::default());
+    let settings = Settings::default();
     let mode = Mode::Dark;
     let run = |fonts: &dyn Fn(&str) -> termframe::error::Result<FontOptions>| {
         let mut input = BufReader::with_capacity(2, "demo".as_bytes());
@@ -27,11 +27,15 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
                 title: None,
                 output: Output::File(path.clone()),
             },
-            Appearance {
-                settings: Rc::clone(&settings),
-                theme: AdaptiveTheme::default().resolve(mode),
-                window: WindowStyleConfig::default().window,
-                mode,
+            screenshot::Options {
+                appearance: Appearance {
+                    drawing: (&settings).into(),
+                    theme: AdaptiveTheme::default().resolve(mode),
+                    window: WindowStyleConfig::default().window,
+                    mode,
+                },
+                env: settings.env.clone(),
+                syntax: settings.syntax.clone(),
             },
             fonts,
         )

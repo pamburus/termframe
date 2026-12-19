@@ -1,6 +1,7 @@
 //! Captures and renders a still screenshot.
 
 use std::{
+    collections::HashMap,
     io::{self, BufRead},
     time::Duration,
 };
@@ -11,7 +12,7 @@ use crate::{
     Convert,
     appearance::Appearance,
     command,
-    config::{Dimension, DimensionWithInitial},
+    config::{Dimension, DimensionWithInitial, Syntax},
     error::Result,
     output::Output,
     render::{self, svg::SvgRenderer},
@@ -53,14 +54,26 @@ pub struct Request<'a> {
     pub output: Output,
 }
 
+/// Appearance and terminal policy for a still screenshot.
+pub struct Options {
+    pub appearance: Appearance,
+    pub env: HashMap<String, String>,
+    pub syntax: Syntax,
+}
+
 /// Captures terminal input and writes a still SVG.
 ///
 /// The caller prepares fonts from the displayed characters passed to `fonts`.
 pub fn run(
     request: Request<'_>,
-    appearance: Appearance,
+    options: Options,
     fonts: impl FnOnce(&str) -> Result<render::FontOptions>,
 ) -> Result<()> {
+    let Options {
+        appearance,
+        env,
+        syntax,
+    } = options;
     let Request {
         source,
         width,
@@ -68,19 +81,13 @@ pub fn run(
         title,
         output,
     } = request;
-    let Appearance {
-        settings,
-        theme,
-        window,
-        mode,
-    } = appearance;
 
     let mut terminal = Terminal::new(term::Options {
         cols: Some(initial_size(width, 240)),
         rows: Some(initial_size(height, 1024)),
-        background: Some(theme.bg.convert()),
-        foreground: Some(theme.fg.convert()),
-        env: settings.env.clone(),
+        background: Some(appearance.theme.bg.convert()),
+        foreground: Some(appearance.theme.fg.convert()),
+        env,
     });
 
     let title = match source {
@@ -95,11 +102,10 @@ pub fn run(
             timeout,
         } => {
             if let Some(prompt) = prompt {
-                let theme: Option<syntax::Theme> = settings
-                    .syntax
+                let theme: Option<syntax::Theme> = syntax
                     .theme
                     .as_ref()
-                    .map(|t| t.resolve(mode))
+                    .map(|t| t.resolve(appearance.mode))
                     .filter(|&name| !matches!(name, "-" | ""))
                     .map(|name| name.parse())
                     .transpose()
@@ -146,18 +152,7 @@ pub fn run(
 
     let content = terminal.surface().screen_chars_to_string();
 
-    let options = render::Options {
-        settings,
-        font: fonts(&content)?,
-        theme,
-        window,
-        title,
-        mode,
-        background: None,
-        foreground: None,
-    };
-
-    let renderer = SvgRenderer::new(options);
+    let renderer = SvgRenderer::from(appearance.paint(fonts(&content)?, title));
     super::render_to_output(&output, || Ok(renderer.render_screen(terminal.screen())?))
 }
 

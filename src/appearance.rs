@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use crate::{
-    config::{Settings, mode::Mode, winstyle::Window},
+    config::{mode::Mode, winstyle::Window},
+    render::{DrawingOptions, FontOptions, PaintOptions},
     theme::Theme,
 };
 
@@ -17,12 +18,26 @@ use crate::{
 /// }
 /// ```
 pub struct Appearance {
-    /// Application settings.
-    pub settings: Rc<Settings>,
+    /// Layout and drawing choices.
+    pub drawing: DrawingOptions,
     /// Resolved theme.
     pub theme: Rc<Theme>,
     /// Window style.
     pub window: Window,
     /// Appearance mode.
     pub mode: Mode,
+}
+
+impl Appearance {
+    /// Combines the shared appearance with the prepared fonts and workflow title.
+    pub fn paint(self, font: FontOptions, title: Option<String>) -> PaintOptions {
+        PaintOptions {
+            drawing: self.drawing,
+            theme: self.theme,
+            window: self.window,
+            mode: self.mode,
+            font,
+            title,
+        }
+    }
 }

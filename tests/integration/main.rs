@@ -9,6 +9,7 @@ mod cast;
 mod errors;
 mod fonts;
 mod help;
+mod http_cache;
 mod render;
 mod term;
 mod themes;

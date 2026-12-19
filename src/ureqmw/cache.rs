@@ -86,8 +86,7 @@ impl CacheMiddleware {
         key: &str,
         fetch: impl FnOnce() -> Result<Response<Body>>,
     ) -> Result<Response<Body>> {
-        let uri = key.parse::<Uri>().map_err(ureq::http::Error::from)?;
-        let key = uri.to_string();
+        let key = cache_key(key)?;
         let locker = self.lockers.locker(key.clone());
         let _guard = locker.lock();
 
@@ -134,6 +133,11 @@ impl CacheMiddleware {
 
         Ok(response)
     }
+}
+
+fn cache_key(url: &str) -> Result<String> {
+    let uri = url.parse::<Uri>().map_err(ureq::http::Error::from)?;
+    Ok(uri.to_string())
 }
 
 impl Middleware for CacheMiddleware {

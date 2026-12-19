@@ -231,3 +231,35 @@ fn redirect_targets_preserve_encoded_path_segments() {
         Err(Error::Protocol(ureq_proto::Error::BadLocationHeader(_)))
     ));
 }
+
+#[test]
+fn test_font_download_retries_malformed_redirect() {
+    // A malformed first redirect should retain ureq's retryable protocol error.
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let fetch_count = Arc::clone(&attempts);
+    let agent = ureq::Agent::config_builder()
+        .middleware(move |_: Request<SendBody>, _: MiddlewareNext| {
+            if fetch_count.fetch_add(1, Ordering::Relaxed) == 0 {
+                Ok(Response::builder()
+                    .status(302)
+                    .body(Body::builder().data([]))
+                    .unwrap())
+            } else {
+                Ok(Response::new(Body::builder().data(b"font")))
+            }
+        })
+        .build()
+        .new_agent();
+    let https = Proxy::new("http://environment-proxy:8080").unwrap();
+    let url = url::Url::parse("https://example.test/font.ttf").unwrap();
+    let font = crate::font::FontFile::load_url_with(url, |url| {
+        get_with_proxies(&agent, url, None, Some(&https))
+    })
+    .unwrap();
+    assert_eq!(font.data(), b"font");
+    assert_eq!(attempts.load(Ordering::Relaxed), 2);
+}

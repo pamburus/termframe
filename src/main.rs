@@ -15,12 +15,13 @@ use clap::{CommandFactory, Parser};
 use enumset_ext::EnumSetExt;
 use env_logger::{self as logger};
 use itertools::Itertools;
-use portable_pty::CommandBuilder;
 use rayon::prelude::*;
 
 // local imports
 use termframe::{
-    Convert, animate, cast, cli, command,
+    Convert, animate,
+    appearance::Appearance,
+    cast, cli,
     config::{
         self, Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
         winstyle::WindowStyleConfig,
@@ -29,12 +30,12 @@ use termframe::{
     font::{self, CachedDownloader, FontFile},
     fontformat::FontFormat,
     help,
-    render::{self, CharSet, CharSetFn, svg::SvgRenderer},
+    render::{self, CharSet, CharSetFn},
     syntax,
-    term::{self, Terminal},
     theme::{AdaptiveTheme, Theme},
 };
 
+mod screenshot;
 mod termination;
 
 /// Entry point of the application
@@ -119,14 +120,14 @@ impl App {
         };
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
 
+        let appearance = Appearance {
+            settings: settings.clone(),
+            theme,
+            window,
+            mode,
+        };
+        let fonts = |text: &str| self.make_font_options(&settings, text);
         if let Some(request) = opt.animation() {
-            let appearance = animate::Appearance {
-                settings: settings.clone(),
-                theme,
-                window,
-                mode,
-            };
-            let fonts = |text: &str| self.make_font_options(&settings, text);
             return match request.source {
                 animate::Source::Cast(_) => animate::run(request, appearance, fonts),
                 animate::Source::Record { .. } => animate::run_with_recorder(
@@ -143,104 +144,35 @@ impl App {
             };
         }
 
-        let mut terminal = Terminal::new(term::Options {
-            cols: Some(
-                settings
-                    .terminal
-                    .width
-                    .initial_or(opt.width.min().or_else(|| opt.width.max()).unwrap_or(240)),
-            ),
-            rows: Some(
-                settings.terminal.height.initial_or(
-                    opt.height
-                        .min()
-                        .or_else(|| opt.height.max())
-                        .unwrap_or(1024),
-                ),
-            ),
-            background: Some(theme.bg.convert()),
-            foreground: Some(theme.fg.convert()),
-            env: settings.env.clone(),
-        });
-
-        let timeout = Some(std::time::Duration::from_secs(opt.timeout));
-
-        if let Some(command) = &opt.command {
-            if opt.show_command {
-                let theme: Option<syntax::Theme> = settings
-                    .syntax
-                    .theme
-                    .as_ref()
-                    .map(|t| t.resolve(mode))
-                    .filter(|&name| !matches!(name, "-" | ""))
-                    .map(|name| name.parse())
-                    .transpose()
-                    .map_err(|e: syntax::ThemeParseError| anyhow::anyhow!(e))?;
-                if let Some(theme) = &theme {
-                    log::debug!("use syntax theme {:?}", theme.display_name());
-                }
-                let command = command::to_terminal(&opt.command_prompt, command, &opt.args, theme);
-                terminal.feed(io::Cursor::new(command), io::sink())?;
+        let stdin = io::stdin();
+        let mut reader;
+        let source = if let Some(program) = opt.command.as_deref() {
+            screenshot::Source::Command {
+                program,
+                args: &opt.args,
+                prompt: opt.show_command.then_some(opt.command_prompt.as_str()),
+                timeout: std::time::Duration::from_secs(opt.timeout),
             }
-
-            let mut command = CommandBuilder::new(command);
-            command.args(&opt.args);
-            terminal.run(command, timeout)?;
         } else {
-            if io::stdin().is_terminal() {
+            if stdin.is_terminal() {
                 return Ok(cli::Opt::command().print_help()?);
             }
-
-            terminal.feed(io::BufReader::new(io::stdin()), io::sink())?;
-        }
-
-        let mut resized = false;
-        let width = if matches!(opt.width.current, cli::Dimension::Fixed(_)) {
-            terminal.surface().dimensions().0 as u16
-        } else {
-            let width = terminal.recommended_width();
-            log::info!("recommended terminal width: {width}");
-            opt.width.fit(width)
+            reader = stdin.lock();
+            screenshot::Source::Redirected(&mut reader)
         };
-        if terminal.surface().dimensions().0 as u16 != width {
-            terminal.set_width(width);
-            resized = true;
-        }
-        let height = if matches!(opt.height.current, cli::Dimension::Fixed(_)) {
-            terminal.surface().dimensions().1 as u16
-        } else {
-            let height = terminal.recommended_height();
-            log::info!("recommended terminal height: {height}");
-            opt.height.fit(height)
-        };
-        if terminal.surface().dimensions().1 as u16 != height {
-            resized = true;
-        }
-        terminal.set_height(height);
-        if resized {
-            log::info!("resized terminal to {width}x{height}");
-        }
 
-        let content = terminal.surface().screen_chars_to_string();
         let output = opt.output();
-
-        let options = render::Options {
-            settings: settings.clone(),
-            font: self.make_font_options(&settings, &content)?,
-            theme,
-            window,
-            title: opt
-                .title
-                .or_else(|| command::to_title(opt.command, &opt.args)),
-            mode,
-            background: Some(terminal.background().convert()),
-            foreground: Some(terminal.foreground().convert()),
-        };
-
-        let renderer = SvgRenderer::new(options);
-        renderer.render(terminal.surface(), &mut output.open()?)?;
-
-        Ok(())
+        screenshot::run(
+            screenshot::Request {
+                source,
+                width: opt.width,
+                height: opt.height,
+                title: opt.title,
+                output,
+            },
+            appearance,
+            fonts,
+        )
     }
 
     /// Creates font options based on the settings and the text to render

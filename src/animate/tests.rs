@@ -1,6 +1,12 @@
+// std imports
+use std::rc::Rc;
+
 // local imports
 use super::*;
-use crate::{config::winstyle::WindowStyleConfig, testing::*};
+use crate::{
+    config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
+    testing::*,
+};
 
 #[test]
 fn default_title_uses_file_name() {

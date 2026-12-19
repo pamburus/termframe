@@ -8,6 +8,7 @@ use termwiz::color::SrgbaTuple;
 pub mod animate;
 pub mod animation;
 pub mod appdirs;
+pub mod appearance;
 pub mod cast;
 pub mod cli;
 pub mod command;

@@ -4,7 +4,6 @@
 use std::{
     io::{self, Write},
     path::{Path, PathBuf},
-    rc::Rc,
     sync::mpsc,
     thread,
     time::Duration,
@@ -19,12 +18,13 @@ use crate::Convert;
 use crate::{
     animation::{self, CaptureOptions},
     cast::{self, Recording},
-    config::{Settings, mode::Mode, winstyle::Window},
     error::{Error, Result},
     output::Output,
     render::{self, FontOptions, svg::animation as svg},
-    theme::Theme,
 };
+
+/// Resolved appearance for animation.
+pub use crate::appearance::Appearance;
 
 /// The recording to animate.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,18 +57,6 @@ pub struct Request {
     pub title: Option<String>,
     /// Recording timestamp where playback starts, in seconds.
     pub start_at: f64,
-}
-
-/// The appearance shared with still screenshots.
-pub struct Appearance {
-    /// Application settings, including the animation settings.
-    pub settings: Rc<Settings>,
-    /// Resolved theme.
-    pub theme: Rc<Theme>,
-    /// Window style.
-    pub window: Window,
-    /// Appearance mode.
-    pub mode: Mode,
 }
 
 /// Animates the requested recording and writes the SVG to the output.

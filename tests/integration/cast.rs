@@ -464,3 +464,26 @@ fn name_prefix(svg: &str) -> &str {
 
 #[cfg(unix)]
 mod unix;
+
+#[test]
+fn cast_renders_at_recorded_width_without_screenshot_sizing() {
+    let dir = tempfile::tempdir().unwrap();
+    let render = |width| {
+        let path = dir.path().join("grid.cast");
+        fs::write(
+            &path,
+            format!("{{\"version\":2,\"width\":{width},\"height\":5}}\n[0,\"o\",\"hi\"]\n"),
+        )
+        .unwrap();
+        let svg = cast_command(&path, &["--padding", "0"]).stdout();
+        svg.split_once(r#"width=""#)
+            .unwrap()
+            .1
+            .split_once('"')
+            .unwrap()
+            .0
+            .parse::<f64>()
+            .unwrap()
+    };
+    assert_eq!(render(40), 2.0 * render(20));
+}

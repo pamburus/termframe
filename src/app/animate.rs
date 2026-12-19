@@ -126,14 +126,15 @@ where
             background: appearance.theme.bg.convert(),
             foreground: appearance.theme.fg.convert(),
             env: &appearance.settings.env,
-            fps: settings.fps,
+            fps: settings.fps.into(),
             start_at: request.start_at,
         },
     )?;
-    let timing = svg::animation::Timing {
-        durations: capture.durations(*settings.max_idle),
-        crossfade: settings.crossfade.seconds(settings.fps),
-    };
+    let playback = capture.playback(
+        settings.max_idle.into(),
+        settings.crossfade.into(),
+        settings.fps.into(),
+    )?;
     let options = render::Options {
         font: fonts(&capture.chars())?,
         settings: appearance.settings.clone(),
@@ -145,7 +146,7 @@ where
         foreground: None,
     };
     super::render_to_output(&request.output, || {
-        Ok(svg::animation::render(&capture, &timing, &options)?)
+        Ok(svg::animation::render_playback(&playback, &options)?)
     })
 }
 

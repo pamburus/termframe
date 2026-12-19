@@ -439,6 +439,21 @@ fn cast_crossfade_composites_changing_backgrounds_with_their_text() {
                 .contains("animation-timing-function: steps(1,end)")
         );
     }
+    let final_frame = svg
+        .lines()
+        .find(|line| line.starts_with("@keyframes f2 "))
+        .unwrap();
+    for (keyframes, start, end) in [(final_frame, 1, 0), (outgoing, 0, 1)] {
+        let (start_stop, end_stop) = keyframes
+            .split_once("97.5% {")
+            .unwrap()
+            .1
+            .split_once("100% {")
+            .unwrap();
+        assert!(start_stop.starts_with(&format!(" opacity: {start};")));
+        assert!(start_stop.contains("animation-timing-function: linear"));
+        assert!(end_stop.starts_with(&format!(" opacity: {end};")));
+    }
     let (decorations, _) = svg.split_once("<g class=\"crossfade\">").unwrap();
     assert!(!decorations.contains("<rect class=\"anim-background\""));
     let document = roxmltree::Document::parse(&svg).unwrap();

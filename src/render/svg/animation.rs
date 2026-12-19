@@ -19,7 +19,10 @@ use super::{
     id, resolve_ids, url,
 };
 use crate::Convert;
-use crate::{animation::Capture, render};
+use crate::{
+    animation::{Capture, CapturedPlayback, Playback},
+    render,
+};
 
 // sub-modules
 mod artwork;
@@ -37,22 +40,30 @@ pub struct Timing {
 ///
 /// Each frame is rendered with `options`, in its own colors.
 pub fn render(capture: &Capture, timing: &Timing, options: &render::Options) -> Result<String> {
-    let mut frames = Vec::with_capacity(capture.frames.len());
+    let playback = CapturedPlayback::new(&capture.frames, &timing.durations, timing.crossfade)?;
+    render_playback(&playback, options)
+}
+
+/// Renders the captured frames and their resolved playback timing.
+pub fn render_playback(
+    playback: &CapturedPlayback<'_>,
+    options: &render::Options,
+) -> Result<String> {
+    let captured = playback.frames();
+    let timing = playback.timing();
+    let mut frames = Vec::with_capacity(captured.len());
     let mut used_faces = HashSet::new();
-    let crossfade = timing.crossfade > 0.0 && capture.frames.len() > 1;
+    let crossfade = timing.has_transitions();
     let mut artwork = SharedArtwork::default();
     let mut window = None;
     let background = crossfade.then(|| {
         crossfade::Background::new(
-            capture
-                .frames
-                .iter()
-                .map(|frame| frame.background.convert()),
+            captured.iter().map(|frame| frame.background.convert()),
             background_opacity(&options.settings),
         )
     });
     let mut renderer = SvgRenderer::new(options.clone());
-    for (index, frame) in capture.frames.iter().enumerate() {
+    for (index, frame) in captured.iter().enumerate() {
         let screen = frame.screen();
         renderer.apply_screen_colors(screen);
         let class = frame_scope(index);
@@ -81,15 +92,7 @@ pub fn render(capture: &Capture, timing: &Timing, options: &render::Options) -> 
     let faces = collect_font_faces(&options.font, used_faces)?;
     let mut definitions = artwork.finish();
     artwork::share_paths(&mut frames, &mut definitions);
-    let document = assemble(
-        frames,
-        &timing.durations,
-        &faces,
-        definitions,
-        timing.crossfade,
-        window,
-        background,
-    )?;
+    let document = assemble(frames, timing, &faces, definitions, window, background)?;
     Ok(resolve_ids(&document))
 }
 
@@ -233,45 +236,31 @@ impl SharedArtwork {
 /// Combines rendered per-frame SVG documents into a single CSS-animated SVG.
 ///
 /// Frames are stacked at the same origin. A `@keyframes` rule per frame shows
-/// it only during its share of the timeline, paced by `durations`. The last
+/// it only during its share of the timeline, paced by playback. The last
 /// frame is shown as a static image when reduced motion is requested.
 fn assemble(
     frames: Vec<RenderedSvg>,
-    durations: &[f64],
+    playback: &Playback,
     faces: &[String],
     definitions: Option<element::Definitions>,
-    overlap: f64,
     window: Option<AnimationWindow>,
     background: Option<crossfade::Background>,
 ) -> Result<String> {
-    if frames.is_empty() {
-        bail!("no frames to assemble");
-    }
-    if durations
-        .iter()
-        .any(|duration| !duration.is_finite() || *duration <= 0.0)
-    {
-        bail!("frame durations must be finite and greater than zero");
-    }
-
     let (width, height) = frames[0].size;
-    let total: f64 = durations.iter().sum();
-    if !total.is_finite() || total <= 0.0 {
-        bail!("recording has no measurable duration");
-    }
-
-    let mut cumulative = 0.0;
+    let total = playback.total();
+    let percent = |seconds| seconds / total * 100.0;
     let mut bounds = Vec::with_capacity(frames.len());
-    for duration in durations {
-        cumulative += duration;
-        let percent = cumulative / total * 100.0;
+    for end in playback.bounds() {
+        let percent = percent(*end);
         if percent <= bounds.last().copied().unwrap_or(0.0) {
             bail!("frame timing exceeds animation precision");
         }
         bounds.push(percent);
     }
 
-    let crossfade = crossfade::Timeline::new(&bounds, total, overlap);
+    let crossfade = playback.transitions(percent).map(|transitions| {
+        crossfade::Timeline::new(&bounds, transitions.ends, transitions.loop_start)
+    });
     let timing = if crossfade.is_some() {
         "linear"
     } else {

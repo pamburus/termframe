@@ -780,3 +780,72 @@ fn capture_retains_reverse_video_and_owns_the_snapshot() {
     assert!(retained.surface.screen_chars_to_string().starts_with('A'));
     assert!(!same_screen(retained.surface, terminal.screen().surface));
 }
+
+#[test]
+fn playback_caps_idle_and_resolves_the_sampling_overlap() {
+    let capture = crate::testing::capture_at_fps(&[(0.0, "a"), (0.25, "b"), (5.0, "c")], 20.0);
+    let playback = capture
+        .playback(
+            1.0.try_into().unwrap(),
+            0.5.try_into().unwrap(),
+            20.0.try_into().unwrap(),
+        )
+        .unwrap();
+    assert!(std::ptr::eq(playback.frames(), capture.frames.as_slice()));
+    let playback = playback.timing();
+    assert_eq!(playback.bounds(), [0.25, 1.25, 2.25]);
+    let transitions = playback.transitions(std::convert::identity).unwrap();
+    assert_eq!(transitions.ends, [0.025, 0.275, 1.275]);
+    assert_eq!(transitions.loop_start, 2.225);
+}
+
+#[test]
+fn playback_reserves_half_a_short_final_hold_for_the_loop() {
+    let playback = Playback::new(3, &[0.25, 0.25, 0.125], 1.0).unwrap();
+    let transitions = playback.transitions(std::convert::identity).unwrap();
+    assert_eq!(transitions.ends, [0.25, 0.5, 0.5625]);
+    assert_eq!(transitions.loop_start, 0.5625);
+    assert!(
+        Playback::new(1, &[1.0], 0.5)
+            .unwrap()
+            .transitions(std::convert::identity)
+            .is_none()
+    );
+    assert!(
+        Playback::new(2, &[1.0, 1.0], 0.0)
+            .unwrap()
+            .transitions(std::convert::identity)
+            .is_none()
+    );
+}
+
+#[test]
+fn playback_rejects_invalid_overlap() {
+    for overlap in [-1.0, f64::NAN, f64::INFINITY] {
+        assert!(Playback::new(1, &[1.0], overlap).is_err());
+    }
+}
+
+#[test]
+fn playback_rejects_a_hold_lost_in_cumulative_rounding() {
+    let error = Playback::new(2, &[1e16, 1.0], 0.0).err().unwrap();
+    assert_eq!(
+        error.to_string(),
+        "frame timing exceeds animation precision"
+    );
+}
+
+#[test]
+fn playback_caps_incoming_transitions_at_the_next_frame() {
+    let playback = Playback::new(3, &[0.25, 0.25, 0.25], 1.0).unwrap();
+    let transitions = playback.transitions(std::convert::identity).unwrap();
+    assert_eq!(transitions.ends[1], playback.bounds()[1]);
+}
+
+#[test]
+fn playback_preserves_overlap_representable_in_mapped_coordinates() {
+    let playback = Playback::new(2, &[1.0, 1.0], 8e-17).unwrap();
+    let position = |seconds| seconds / playback.total() * 100.0;
+    let transitions = playback.transitions(position).unwrap();
+    assert!(transitions.ends[1] > position(playback.bounds()[0]));
+}

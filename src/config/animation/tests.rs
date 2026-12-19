@@ -7,8 +7,8 @@ use crate::config::Settings;
 fn default_settings_hold_the_animation_defaults() {
     let animation = Settings::default().animation;
     assert_eq!(animation.fps.get(), 20.0);
-    assert_eq!(animation.crossfade, Crossfade(0.0));
-    assert_eq!(*animation.max_idle, Duration::from_secs(1));
+    assert_eq!(animation.crossfade, Crossfade::try_from(0.0).unwrap());
+    assert_eq!(animation.max_idle.get(), Duration::from_secs(1));
 }
 
 #[test]
@@ -30,8 +30,17 @@ fn fps_accepts_positive_rates_up_to_the_limit() {
 
 #[test]
 fn crossfade_accepts_a_fraction_of_a_frame() {
-    assert_eq!("1".parse::<Crossfade>().unwrap(), Crossfade(1.0));
-    assert_eq!("0.5".parse::<Crossfade>().unwrap().seconds(Fps(10.0)), 0.05);
+    assert_eq!(
+        "1".parse::<Crossfade>().unwrap(),
+        Crossfade::try_from(1.0).unwrap()
+    );
+    assert_eq!(
+        "0.5"
+            .parse::<Crossfade>()
+            .unwrap()
+            .seconds(Fps::try_from(10.0).unwrap()),
+        0.05
+    );
     for value in ["-0.1", "1.1", "NaN"] {
         assert_eq!(
             value.parse::<Crossfade>(),
@@ -58,9 +67,9 @@ fn max_idle_accepts_a_positive_number_of_seconds() {
 
 #[test]
 fn values_display_as_they_are_written() {
-    assert_eq!(Fps(29.97).to_string(), "29.97");
-    assert_eq!(Crossfade(0.0).to_string(), "0");
-    assert_eq!(MaxIdle(Duration::from_millis(1500)).to_string(), "1.5");
+    assert_eq!(Fps::try_from(29.97).unwrap().to_string(), "29.97");
+    assert_eq!(Crossfade::try_from(0.0).unwrap().to_string(), "0");
+    assert_eq!(MaxIdle::try_from(1.5).unwrap().to_string(), "1.5");
 }
 
 #[test]
@@ -71,8 +80,11 @@ fn settings_accept_integers_and_floats() {
     )])
     .unwrap();
     assert_eq!(settings.animation.fps.get(), 30.0);
-    assert_eq!(settings.animation.crossfade, Crossfade(0.5));
-    assert_eq!(*settings.animation.max_idle, Duration::from_secs(2));
+    assert_eq!(
+        settings.animation.crossfade,
+        Crossfade::try_from(0.5).unwrap()
+    );
+    assert_eq!(settings.animation.max_idle.get(), Duration::from_secs(2));
 }
 
 #[test]
@@ -97,7 +109,7 @@ fn settings_keep_positive_max_idle_at_nanosecond_resolution() {
         )])
         .unwrap();
         assert_eq!(
-            *settings.animation.max_idle,
+            settings.animation.max_idle.get(),
             Duration::from_nanos(1),
             "{value}"
         );
@@ -135,7 +147,7 @@ fn max_idle_schema_checks_seconds_and_settings_check_rounded_duration() {
         ] {
             let duration = Settings::load([crate::config::Source::string(text, format)])
                 .ok()
-                .map(|settings| *settings.animation.max_idle);
+                .map(|settings| settings.animation.max_idle.get());
             assert_eq!(duration, expected_duration, "{value}");
         }
     }

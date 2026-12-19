@@ -14,6 +14,7 @@ pub mod cast;
 pub mod cli;
 pub mod command;
 pub mod config;
+pub mod diagnostics;
 pub mod error;
 pub mod font;
 pub mod fontformat;

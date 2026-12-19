@@ -61,3 +61,19 @@ fn missing_config_is_reported_before_decoding_forwarded_arguments() {
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("missing.toml"));
 }
+
+#[test]
+fn unknown_theme_suggests_listing_available_themes() {
+    let output = Termframe::new(["--theme", "one-doubl"]).run();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        error.lines().any(|line| {
+            line.contains("tip:")
+                && line.contains("--list-themes")
+                && line.ends_with("to list available themes")
+        }),
+        "{error}"
+    );
+}

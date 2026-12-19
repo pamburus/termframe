@@ -542,7 +542,7 @@ fn test_make_window_integration_with_title() {
     };
 
     // Call make_window to exercise title rendering paths
-    let result = make_window(&options, 200.0, 150.0, screen);
+    let result = make_window(&options, 200.0, 150.0, screen, None).into_document();
 
     // Verify the result contains SVG content
     let svg_str = result.to_string();
@@ -627,7 +627,7 @@ fn test_make_window_integration_no_title() {
         foreground: None,
     };
 
-    let result = make_window(&options, 200.0, 150.0, screen);
+    let result = make_window(&options, 200.0, 150.0, screen, None).into_document();
     let svg_str = result.to_string();
     assert!(!svg_str.is_empty());
 }
@@ -1158,7 +1158,7 @@ fn test_render_drops_characters_xml_does_not_allow() {
 
 /// Returns the window buttons as SVG.
 fn buttons_svg(options: &Options) -> String {
-    make_buttons(options, 100.0).to_string()
+    make_buttons(options, 100.0, "").to_string()
 }
 
 #[test]
@@ -1901,4 +1901,40 @@ fn test_make_buttons_shadow_shrunk_to_nothing() {
             "{svg}"
         );
     }
+}
+
+#[test]
+fn test_static_svg_keeps_palette_and_font_face_together() {
+    let mut options = Options::sample();
+    Rc::make_mut(&mut options.settings)
+        .rendering
+        .svg
+        .var_palette = true;
+    options.font.faces.push(FontFace {
+        family: "Monospace".into(),
+        weight: FontWeight::Normal,
+        style: None,
+        url: "https://example.org/demo.terminal.woff2".into(),
+        format: None,
+        chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
+        metrics_match: true,
+    });
+    let mut surface = Surface::new(8, 1);
+    surface.add_change("Hello");
+    let mut output = Vec::new();
+    SvgRenderer::new(options)
+        .render(&surface, &mut output)
+        .unwrap();
+    let svg = String::from_utf8(output).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let style = doc
+        .descendants()
+        .find(|node| node.tag_name().name() == "style")
+        .unwrap()
+        .text()
+        .unwrap();
+    assert!(style.contains(".terminal {"));
+    assert!(style.contains("@font-face {"));
+    assert!(style.contains("url(https://example.org/demo.terminal.woff2)"));
+    assert!(!style.contains("cast-frame-"));
 }

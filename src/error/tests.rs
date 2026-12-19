@@ -16,6 +16,9 @@ impl AppInfoProvider for AppWithUsage {
         match request {
             UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
             UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
+            UsageRequest::RenderCast(path) => {
+                Some(("--cast".into(), path.display().to_string().into()))
+            }
         }
     }
 }
@@ -58,6 +61,21 @@ fn test_usage_tip_names_only_the_option() {
         tips(window_style_not_found()),
         [format!(
             "{TIP} use \u{1b}[1m--list-window-styles\u{1b}[0m to list available window styles"
+        )]
+    );
+}
+
+#[test]
+fn test_recording_saved_tip_keeps_the_error_and_names_the_saved_file() {
+    let err = Error::RecordingSaved {
+        error: Box::new(Error::Io(io::Error::other("cannot write"))),
+        path: "/tmp/session.cast".into(),
+    };
+    assert_eq!(err.to_string(), "cannot write");
+    assert_eq!(
+        tips(err),
+        [format!(
+            "{TIP} the recording was saved to /tmp/session.cast; use \u{1b}[1m--cast\u{1b}[0m /tmp/session.cast to render it again"
         )]
     );
 }

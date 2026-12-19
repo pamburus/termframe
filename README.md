@@ -108,6 +108,75 @@ Prebuilt binaries are available for x86-64 and ARM64 on Linux (GNU and musl), ma
     termframe -W 80..200:4@120 -H @40 -o output.svg -- command
     ```
 
+* Render an asciicast recording as an animated SVG
+
+    ```sh
+    termframe --cast recording.cast -o demo.svg
+    ```
+
+## Animated recordings
+
+`--cast` replays an [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/)
+or [v3](https://docs.asciinema.org/manual/asciicast/v3/)
+recording (asciinema, termsvg) instead of running a command. The recording is
+replayed into an internal terminal and each captured screen is rendered with the
+configured font, theme and window style, then combined into one SVG that
+contains all frames and the animation. The result needs no JavaScript and its
+text stays selectable. URL-backed fonts remain external unless `--embed-fonts`
+is enabled.
+
+The terminal size comes from the recording header; `--width`, `--height` and a
+command are rejected together with `--cast`, as are `--timeout`,
+`--show-command` and `--command-prompt`. Use `--cast -` to read from stdin.
+For a file, the window title defaults to its name. Set either input's title
+with `--title`.
+
+On Unix, `--record` starts an interactive asciinema 3 session and writes the SVG
+when the session ends. It streams the recording through a private pipe. Add
+`-- COMMAND [ARGS...]` to record a specific command. Without one, asciinema runs
+its default command, which is your shell unless its configuration sets another.
+In a shell, press Ctrl+D or type `exit` to end the session. If the SVG cannot be
+rendered or written after the session ends, the recording is saved to a file in
+the temporary directory and its path is shown, so it can be rendered again with
+`--cast`.
+
+```sh
+termframe --record --fps 10 --crossfade 1 -o demo.svg
+```
+
+The following playback options work with `--cast` and `--record`. Run `termframe --help=long` for their defaults and limits.
+
+| Option | Description |
+| ------ | ----------- |
+| `--fps <FPS>` | Sample the terminal at this many frames per second. Identical consecutive samples share a frame. |
+| `--crossfade <FRACTION>` | Blend consecutive terminal screens over a fraction of the sampling interval. Range: `0` (off) to `1`. |
+| `--max-idle <SECONDS>` | Cap playback pauses, including the final hold. |
+| `--start-at <SECONDS>` | Start playback at this recording timestamp. Earlier output establishes the starting screen. |
+
+Crossfades blend terminal content and any recorded changes to the default
+background color. A constant background is drawn once, and the window and
+shadow stay fixed. Viewers who prefer reduced motion see the final screen.
+
+Limitations:
+
+* Only output events affect the rendered screen, so
+  the recorded terminal size is fixed for the whole animation.
+* The terminal grid size is limited. A recording with a larger terminal is
+  rejected with the limit in the error message; record it again in a smaller
+  terminal.
+* The total size of the captured screens is limited. If a recording reaches
+  this limit, lower `--fps`, use `--start-at` to skip earlier playback, or
+  record a smaller terminal.
+* Frames share unchanged text rows and window artwork. Recordings with many
+  distinct screens can still produce large files. Lower `--fps` to capture fewer
+  frames.
+* Terminal features that the SVG renderer does not support, such as inline
+  images, are not rendered. Replay supports alternate-screen switching via
+  DEC mode 1049.
+* Fonts loaded from URLs are referenced rather than embedded by default, so an
+  offline viewer may substitute them. Use `--embed-fonts` for offline font
+  fidelity.
+
 > [!NOTE]
 > It is recommended to set proper initial values for commands that may use
 > terminal capabilities to scale their output or interface depending on the terminal size.

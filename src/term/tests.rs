@@ -1401,3 +1401,24 @@ fn test_stop_on_failure_does_not_kill_after_exit() {
     assert!(result.is_err());
     assert_eq!(*kills.lock().unwrap(), 0);
 }
+
+#[test]
+fn replay_preserves_separate_carriage_return_and_line_feed_events() {
+    let mut terminal = Terminal::new(Options {
+        cols: Some(8),
+        rows: Some(2),
+        ..Default::default()
+    });
+    let mut positions = Vec::new();
+    terminal
+        .replay(
+            ["ABC", "\r", "\nX"].into_iter(),
+            Some,
+            |_, surface, _, _| {
+                positions.push(surface.cursor_position());
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert_eq!(positions, [(3, 0), (0, 0), (1, 1)]);
+}

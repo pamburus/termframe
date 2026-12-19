@@ -1,5 +1,5 @@
 // std imports
-use std::{fmt, str::FromStr};
+use std::{fmt, str::FromStr, time::Duration};
 
 // third-party imports
 use clap::{
@@ -14,6 +14,49 @@ use enumset_ext::convert::str::EnumSet;
 use crate::config::{
     self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
 };
+
+const ANIMATION_OPTIONS: &str = "Animation Options";
+const ANIMATION_INPUT: &str = "animation_input";
+
+fn parse_seconds(value: &str) -> Result<Duration, String> {
+    let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
+    Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())
+}
+
+fn parse_max_idle(value: &str) -> Result<Duration, String> {
+    let duration = parse_seconds(value)?;
+    if duration.is_zero() {
+        return Err("must be greater than zero".to_owned());
+    }
+    Ok(duration)
+}
+
+fn parse_start_at(value: &str) -> Result<f64, String> {
+    let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
+    Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())?;
+    Ok(seconds)
+}
+
+fn parse_crossfade(value: &str) -> Result<f64, String> {
+    let fraction = value.parse::<f64>().map_err(|err| err.to_string())?;
+    if !(0.0..=1.0).contains(&fraction) {
+        return Err("must be between 0 and 1".to_owned());
+    }
+    Ok(fraction)
+}
+
+fn parse_fps(value: &str) -> Result<f64, String> {
+    let fps = value.parse::<f64>().map_err(|err| err.to_string())?;
+    if !(fps > 0.0 && fps <= config::MAX_SAMPLE_FPS)
+        || Duration::try_from_secs_f64(fps.recip()).is_err()
+    {
+        return Err(format!(
+            "must be positive and at most {}",
+            config::MAX_SAMPLE_FPS
+        ));
+    }
+    Ok(fps)
+}
 
 const STYLES: Styles = Styles::styled()
     .header(AnsiColor::Green.on_default().bold())
@@ -233,6 +276,48 @@ pub struct Opt {
     /// Use '-' for stdout.
     #[arg(long, short = 'o', overrides_with = "output", value_name = "FILE")]
     pub output: Option<String>,
+
+    /// Render asciicast v2 or v3 as SVG (use '-' for stdin).
+    #[arg(
+        long,
+        value_name = "FILE",
+        help_heading = ANIMATION_OPTIONS,
+        group = ANIMATION_INPUT,
+        conflicts_with_all = ["command", "args", "width", "height", "timeout", "show_command", "command_prompt"]
+    )]
+    pub cast: Option<String>,
+
+    /// Record with asciinema and render an SVG on exit.
+    #[arg(
+        long,
+        help_heading = ANIMATION_OPTIONS,
+        group = ANIMATION_INPUT,
+        conflicts_with_all = ["width", "height", "timeout", "show_command", "command_prompt"]
+    )]
+    pub record: bool,
+
+    /// Sample the terminal at this many frames per second.
+    #[arg(long_help = format!(
+        "Sample the terminal at this many frames per second.\n\n\
+         Consecutive identical screens share a frame. Maximum: {}.",
+        config::MAX_SAMPLE_FPS
+    ))]
+    #[arg(long, default_value_t = config::DEFAULT_FPS, value_name = "FPS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_fps)]
+    pub fps: f64,
+
+    /// Crossfade by a fraction of a frame (0 to 1).
+    #[arg(long, default_value = "0.0", value_name = "FRACTION", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_crossfade)]
+    pub crossfade: f64,
+
+    /// Cap playback pauses, including the final hold.
+    #[arg(long, default_value = "1", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_max_idle)]
+    pub max_idle: Duration,
+
+    /// Start playback at this recording timestamp.
+    ///
+    /// Earlier output is replayed to reconstruct the starting screen.
+    #[arg(long, default_value = "0", value_name = "SECONDS", help_heading = ANIMATION_OPTIONS, requires = ANIMATION_INPUT, value_parser = parse_start_at)]
+    pub start_at: f64,
 
     /// Command timeout.
     #[arg(

@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.5"
+version = "0.12.0-alpha.6"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -78,6 +78,7 @@ enumset-ext = { git = "https://github.com/pamburus/hl.git", rev = "592810038ed29
     "serde"
 ] }
 enumset-serde = { git = "https://github.com/pamburus/hl.git", rev = "592810038ed29ad4fe954da15928d2d8a737ad19" }
+finl_unicode = "1.5"
 env_logger = "0.11"
 exponential-backoff = "2"
 hex = "0.4"
@@ -92,13 +93,15 @@ owo-colors = "4"
 portable-pty = "0.9"
 rayon = "1"
 rust-embed = "8"
+same-file = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1" }
+serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
 shell-escape = "0.1"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }
 svg = "0.18"
+tempfile = "3"
 term_size = "0.3"
 termwiz = "0.23"
 thiserror = "2"
@@ -110,13 +113,18 @@ wild = "2"
 yaml-peg = "1"
 
 [dev-dependencies]
-tempfile = "3"
+roxmltree = "0.21"
 
 [build-dependencies]
 anyhow = "1"
 sha2 = "0.11"
 tidy-themes = { path = "tools/tidy-themes" }
 ureq-proto = "0.7"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", features = ["fs", "poll", "signal", "term"] }
+scopeguard = "1"
+signal-hook = "0.3"
 
 [target.'cfg(not(windows))'.dependencies]
 ureq = "3.5.2"

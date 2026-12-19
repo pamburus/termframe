@@ -145,3 +145,19 @@ fn characters_xml_does_not_allow_are_dropped() {
         assert!(output.contains(&format!(">{ch}")), "{output}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn command_capture_retains_output_from_an_alternate_screen() {
+    let output = Termframe::new([
+        "--mode",
+        "dark",
+        "--window=false",
+        "--show-command=false",
+        "--",
+        "printf",
+        "PRIMARY\\033[?1049hALTERNATE\\033[?1049l",
+    ])
+    .stdout();
+    assert!(output.contains("PRIMARYALTERNATE"), "{output}");
+}

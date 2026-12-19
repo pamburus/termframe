@@ -1,57 +1,57 @@
-<svg height="787.2" width="853.6" xmlns="http://www.w3.org/2000/svg">
+<svg height="902.4" width="853.6" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="795.2" id="tf53194d06-shadow" width="861.6" x="-36" y="-24">
+<filter filterUnits="userSpaceOnUse" height="910.4" id="tfb53b6a6b-shadow" width="861.6" x="-36" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#00000066" filter="url(#tf53194d06-shadow)" height="723.2" rx="16" ry="16" width="789.6" x="0" y="12"/>
-<rect fill="#fafafa" height="723.2" rx="16" ry="16" width="789.6"/>
-<clipPath id="tf53194d06-header">
+<rect fill="#00000066" filter="url(#tfb53b6a6b-shadow)" height="838.4" rx="16" ry="16" width="789.6" x="0" y="12"/>
+<rect fill="#fafafa" height="838.4" rx="16" ry="16" width="789.6"/>
+<clipPath id="tfb53b6a6b-header">
 <rect height="32" width="789.6"/>
 </clipPath>
-<rect clip-path="url(#tf53194d06-header)" fill="#ffffff" height="64" rx="16" ry="16" width="789.6"/>
+<rect clip-path="url(#tfb53b6a6b-header)" fill="#ffffff" height="64" rx="16" ry="16" width="789.6"/>
 <line stroke="#0000001a" stroke-width="0.5" x1="0" x2="789.6" y1="32" y2="32"/><text dominant-baseline="central" fill="#4c4c4c" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle" x="394.8" y="16">termframe --help</text>
 <g>
-<filter height="134%" id="tf53194d06-blur-22b69353" width="134%" x="-17%" y="-17%">
+<filter height="134%" id="tfb53b6a6b-blur-22b69353" width="134%" x="-17%" y="-17%">
 <feGaussianBlur stdDeviation="0.6"/>
 </filter>
-<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tf53194d06-blur-22b69353)" r="5.5"/>
-<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tf53194d06-blur-22b69353)" r="5.5"/>
-<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tf53194d06-blur-22b69353)" r="5.5"/>
+<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tfb53b6a6b-blur-22b69353)" r="5.5"/>
+<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tfb53b6a6b-blur-22b69353)" r="5.5"/>
+<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tfb53b6a6b-blur-22b69353)" r="5.5"/>
 <circle cx="16" cy="16" fill="#fa6c62" r="7"/>
-<clipPath id="tf53194d06-clip-06cab632">
+<clipPath id="tfb53b6a6b-clip-06cab632">
 <circle cx="16" cy="16" r="7"/>
 </clipPath>
-<filter height="122%" id="tf53194d06-blur-0d5db02f" width="124%" x="-12%" y="-11%">
+<filter height="122%" id="tfb53b6a6b-blur-0d5db02f" width="124%" x="-12%" y="-11%">
 <feGaussianBlur stdDeviation="0.38"/>
 </filter>
-<filter height="304%" id="tf53194d06-blur-cb234f59" width="212%" x="-56%" y="-102%">
+<filter height="304%" id="tfb53b6a6b-blur-cb234f59" width="212%" x="-56%" y="-102%">
 <feGaussianBlur stdDeviation="2.57"/>
 </filter>
-<g clip-path="url(#tf53194d06-clip-06cab632)">
-<ellipse cx="16" cy="16" fill="none" filter="url(#tf53194d06-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#c30303e7" stroke-width="0.8"/>
-<ellipse cx="16" cy="20.1" fill="#f1d7d773" filter="url(#tf53194d06-blur-cb234f59)" rx="6.9" ry="3.8"/>
+<g clip-path="url(#tfb53b6a6b-clip-06cab632)">
+<ellipse cx="16" cy="16" fill="none" filter="url(#tfb53b6a6b-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#c30303e7" stroke-width="0.8"/>
+<ellipse cx="16" cy="20.1" fill="#f1d7d773" filter="url(#tfb53b6a6b-blur-cb234f59)" rx="6.9" ry="3.8"/>
 </g>
 <circle cx="39" cy="16" fill="#febe17" r="7"/>
-<clipPath id="tf53194d06-clip-b1523847">
+<clipPath id="tfb53b6a6b-clip-b1523847">
 <circle cx="39" cy="16" r="7"/>
 </clipPath>
-<g clip-path="url(#tf53194d06-clip-b1523847)">
-<ellipse cx="39" cy="16" fill="none" filter="url(#tf53194d06-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#a21203fd" stroke-width="0.8"/>
-<ellipse cx="39" cy="20.1" fill="#fcfade71" filter="url(#tf53194d06-blur-cb234f59)" rx="6.9" ry="3.8"/>
+<g clip-path="url(#tfb53b6a6b-clip-b1523847)">
+<ellipse cx="39" cy="16" fill="none" filter="url(#tfb53b6a6b-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#a21203fd" stroke-width="0.8"/>
+<ellipse cx="39" cy="20.1" fill="#fcfade71" filter="url(#tfb53b6a6b-blur-cb234f59)" rx="6.9" ry="3.8"/>
 </g>
 <circle cx="62" cy="16" fill="#70d141" r="7"/>
-<clipPath id="tf53194d06-clip-326e2783">
+<clipPath id="tfb53b6a6b-clip-326e2783">
 <circle cx="62" cy="16" r="7"/>
 </clipPath>
-<g clip-path="url(#tf53194d06-clip-326e2783)">
-<ellipse cx="62" cy="16" fill="none" filter="url(#tf53194d06-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#054f04e9" stroke-width="0.8"/>
-<ellipse cx="62" cy="20.1" fill="#faeafa7c" filter="url(#tf53194d06-blur-cb234f59)" rx="6.9" ry="3.8"/>
+<g clip-path="url(#tfb53b6a6b-clip-326e2783)">
+<ellipse cx="62" cy="16" fill="none" filter="url(#tfb53b6a6b-blur-0d5db02f)" rx="6.9" ry="7.4" stroke="#054f04e9" stroke-width="0.8"/>
+<ellipse cx="62" cy="20.1" fill="#faeafa7c" filter="url(#tfb53b6a6b-blur-cb234f59)" rx="6.9" ry="3.8"/>
 </g>
 </g>
-<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="691.2" width="789.6" y="32">
+<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="806.4" width="789.6" y="32">
 <svg fill="#383a42" x="9.6" y="7.2">
 <g>
-<svg height="676.8" viewBox="0 0 64.2 56.4" width="770.4">
+<svg height="792" viewBox="0 0 64.2 66" width="770.4">
 <g stroke-width="0.025"/>
 </svg>
 <svg height="14.4" overflow="hidden" width="770.4" y="0">
@@ -186,11 +186,32 @@
 <svg height="14.4" overflow="hidden" width="770.4" y="662.4">
 <text xml:space="preserve" y="0.96em"><tspan>  </tspan><tspan fill="#0997b3" font-weight="bold">-V</tspan><tspan fill="#383a42">, </tspan><tspan fill="#0997b3" font-weight="bold">--version</tspan><tspan>                      </tspan><tspan fill="#383a42">Print </tspan><tspan fill="#383a42">version </tspan></text>
 </svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="691.2">
+<text xml:space="preserve" y="0.96em"><tspan fill="#50a14f" font-weight="bold">Animation </tspan><tspan fill="#50a14f" font-weight="bold">Options:</tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="705.6">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--cast</tspan><tspan> </tspan><tspan fill="#0997b3">&lt;FILE&gt;</tspan><tspan>           </tspan><tspan fill="#383a42">Render </tspan><tspan fill="#383a42">asciicast </tspan><tspan fill="#383a42">v2 </tspan><tspan fill="#383a42">or </tspan><tspan fill="#383a42">v3 </tspan><tspan fill="#383a42">as </tspan><tspan fill="#383a42">SVG </tspan><tspan fill="#383a42">(use </tspan><tspan fill="#383a42">'-' </tspan><tspan fill="#383a42">for </tspan><tspan fill="#383a42">stdin) </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="720">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--record</tspan><tspan>                </tspan><tspan fill="#383a42">Record </tspan><tspan fill="#383a42">with </tspan><tspan fill="#383a42">asciinema </tspan><tspan fill="#383a42">and </tspan><tspan fill="#383a42">render </tspan><tspan fill="#383a42">an </tspan><tspan fill="#383a42">SVG </tspan><tspan fill="#383a42">on </tspan><tspan fill="#383a42">exit </tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="734.4">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--fps</tspan><tspan> </tspan><tspan fill="#0997b3">&lt;FPS&gt;</tspan><tspan>             </tspan><tspan fill="#383a42">Sample </tspan><tspan fill="#383a42">the </tspan><tspan fill="#383a42">terminal </tspan><tspan fill="#383a42">at </tspan><tspan fill="#383a42">this </tspan><tspan fill="#383a42">many </tspan><tspan fill="#383a42">frames </tspan><tspan fill="#383a42">per </tspan><tspan fill="#383a42">second </tspan><tspan fill="#0997b3" opacity="0.5">[default: </tspan><tspan fill="#0997b3">20</tspan><tspan fill="#0997b3" opacity="0.5">]</tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="748.8">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--crossfade</tspan><tspan> </tspan><tspan fill="#0997b3">&lt;FRACTION&gt;</tspan><tspan>  </tspan><tspan fill="#383a42">Crossfade </tspan><tspan fill="#383a42">by </tspan><tspan fill="#383a42">a </tspan><tspan fill="#383a42">fraction </tspan><tspan fill="#383a42">of </tspan><tspan fill="#383a42">a </tspan><tspan fill="#383a42">frame </tspan><tspan fill="#383a42">(0 </tspan><tspan fill="#383a42">to </tspan><tspan fill="#383a42">1) </tspan><tspan fill="#0997b3" opacity="0.5">[default: </tspan><tspan fill="#0997b3">0.0</tspan><tspan fill="#0997b3" opacity="0.5">]</tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="763.2">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--max-idle</tspan><tspan> </tspan><tspan fill="#0997b3">&lt;SECONDS&gt;</tspan><tspan>    </tspan><tspan fill="#383a42">Cap </tspan><tspan fill="#383a42">playback </tspan><tspan fill="#383a42">pauses, </tspan><tspan fill="#383a42">including </tspan><tspan fill="#383a42">the </tspan><tspan fill="#383a42">final </tspan><tspan fill="#383a42">hold </tspan><tspan fill="#0997b3" opacity="0.5">[default: </tspan><tspan fill="#0997b3">1</tspan><tspan fill="#0997b3" opacity="0.5">]</tspan></text>
+</svg>
+<svg height="14.4" overflow="hidden" width="770.4" y="777.6">
+<text xml:space="preserve" y="0.96em"><tspan>      </tspan><tspan fill="#0997b3" font-weight="bold">--start-at</tspan><tspan> </tspan><tspan fill="#0997b3">&lt;SECONDS&gt;</tspan><tspan>    </tspan><tspan fill="#383a42">Start </tspan><tspan fill="#383a42">playback </tspan><tspan fill="#383a42">at </tspan><tspan fill="#383a42">this </tspan><tspan fill="#383a42">recording </tspan><tspan fill="#383a42">timestamp </tspan><tspan fill="#0997b3" opacity="0.5">[default: </tspan><tspan fill="#0997b3">0</tspan><tspan fill="#0997b3" opacity="0.5">]</tspan></text>
+</svg>
 </g>
 </svg>
 </svg>
-<rect fill="none" height="723.2" rx="16" ry="16" stroke="#00000033" stroke-width="0.5" width="789.6"/>
-<rect fill="none" height="721.7" rx="15.25" ry="15.25" stroke="#ffffff29" stroke-width="0.5" width="788.1" x="0.75" y="0.75"/>
+<rect fill="none" height="838.4" rx="16" ry="16" stroke="#00000033" stroke-width="0.5" width="789.6"/>
+<rect fill="none" height="836.9" rx="15.25" ry="15.25" stroke="#ffffff29" stroke-width="0.5" width="788.1" x="0.75" y="0.75"/>
 </g>
 <style>
 @font-face {

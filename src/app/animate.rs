@@ -33,7 +33,7 @@ pub enum Source {
     Cast(Input),
     /// A live session of `command`, or of the user's shell, recorded until it ends.
     Record {
-        /// The command line to record.
+        /// An already encoded recorder command line, or `None` for the default shell.
         command: Option<String>,
     },
 }
@@ -75,6 +75,7 @@ where
 /// Animates a recording using a caller-provided live recorder.
 ///
 /// Supply a backend name to include it in the start and end notices.
+/// The recorder callback receives the supplied command line unchanged.
 pub fn run_with_recorder<F, R>(
     request: Request,
     appearance: Appearance,

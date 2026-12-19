@@ -13,7 +13,7 @@ use enumset_ext::convert::str::EnumSet;
 // local imports
 use crate::{
     animate::{self, Input, Source},
-    command,
+    cast, command,
     config::{
         self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
         animation::{Crossfade, Fps, MaxIdle},
@@ -370,6 +370,7 @@ impl Opt {
 
     /// Returns the animation request, if a recording is to be animated.
     pub fn animation(&self) -> Option<animate::Request> {
+        let mut title = self.title.clone();
         let source = if let Some(cast) = &self.cast {
             Source::Cast(if cast == STDIO {
                 Input::Stdin
@@ -377,8 +378,12 @@ impl Opt {
                 Input::File(cast.into())
             })
         } else if self.record {
+            title = title.or_else(|| command::to_title(self.command.as_deref(), &self.args));
             Source::Record {
-                command: command::to_title(self.command.as_deref(), &self.args),
+                command: self
+                    .command
+                    .as_deref()
+                    .map(|program| cast::encode_command(program, &self.args)),
             }
         } else {
             return None;
@@ -386,7 +391,7 @@ impl Opt {
         Some(animate::Request {
             source,
             output: self.output(),
-            title: self.title.clone(),
+            title,
             start_at: self.start_at,
         })
     }

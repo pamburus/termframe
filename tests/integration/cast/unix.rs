@@ -58,7 +58,7 @@ fn record_streams_v3_to_svg_with_playback_options() {
         r#"#!/bin/sh
 [ "$1" = record ] && [ "$2" = --output-format ] && [ "$3" = asciicast-v3 ] || exit 2
 [ "$4" = --overwrite ] && [ "$5" = --quiet ] && [ "$6" = --command ] || exit 3
-[ "$7" = "printf 'hi there'" ] && [ -p "$8" ] || exit 4
+[ "$7" = "'printf' 'hi there'" ] && [ -p "$8" ] || exit 4
 /bin/cat "$RECORD_FIXTURE" > "$8"
 "#,
     )
@@ -242,17 +242,21 @@ fn library_recording_preserves_host_sigterm_handling() {
         let mode = Mode::Dark;
         let request = || Request {
             source: Source::Record {
-                command: Some("demo".into()),
+                command: Some("printf 'two words'".into()),
             },
             output: Output::File(svg.clone()),
             title: None,
             start_at: 0.0,
         };
-        let appearance = || Appearance {
-            settings: std::rc::Rc::new(Settings::default()),
-            theme: AdaptiveTheme::default().resolve(mode),
-            window: WindowStyleConfig::default().window,
-            mode,
+        let appearance = || {
+            let mut settings = Settings::default();
+            settings.window.enabled = true;
+            Appearance {
+                settings: std::rc::Rc::new(settings),
+                theme: AdaptiveTheme::default().resolve(mode),
+                window: WindowStyleConfig::default().window,
+                mode,
+            }
         };
         let fonts = |_: &str| {
             Ok(FontOptions {
@@ -273,14 +277,26 @@ fn library_recording_preserves_host_sigterm_handling() {
         assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
         for backend in [None, Some("custom-recorder")] {
             fs::remove_file(&svg).unwrap();
-            animate::run_with_recorder(request(), appearance(), fonts, backend, |_, started| {
-                started();
-                let cast = format!("{RECORDED_HEADER}\n[0,\"o\",\"demo\"]\n").into_bytes();
-                let recording = termframe::cast::parse(cast.as_slice());
-                Ok(termframe::cast::Recorded { recording, cast })
-            })
+            animate::run_with_recorder(
+                request(),
+                appearance(),
+                fonts,
+                backend,
+                |encoded, started| {
+                    assert_eq!(encoded, Some("printf 'two words'"));
+                    started();
+                    let header = RECORDED_HEADER.replace("20", "80");
+                    let cast = format!("{header}\n[0,\"o\",\"demo\"]\n").into_bytes();
+                    let recording = termframe::cast::parse(cast.as_slice());
+                    Ok(termframe::cast::Recorded { recording, cast })
+                },
+            )
             .unwrap();
-            assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
+            let rendered = fs::read_to_string(&svg).unwrap();
+            let document = roxmltree::Document::parse(&rendered).unwrap();
+            assert!(document.descendants().any(|node| {
+                node.has_tag_name("text") && node.text() == Some("printf 'two words'")
+            }));
         }
         let log = Path::new(&ack).with_extension("stderr");
         let expected = [
@@ -1022,4 +1038,75 @@ exec /bin/sleep 5
     assert!(!pipe.exists());
     assert!(!output.exists());
     drop(stop_processes);
+}
+
+#[test]
+fn record_preserves_argv_with_explicit_title() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let program = dir.path().join("program with spaces");
+    let recorder = dir.path().join("asciinema");
+    let reserved = dir.path().join("if");
+    fs::write(
+        &program,
+        "#!/bin/sh\nprintf '%s\\000' \"$@\" > \"$CAPTURED\"\n",
+    )
+    .unwrap();
+    let header = RECORDED_HEADER.replace("20", "160");
+    fs::write(
+        &recorder,
+        format!(
+            "#!/bin/sh\n[ \"$6\" = --command ] || exit 2\n/bin/sh -c \"$7\" || exit 3\nprintf '%s\\n%s\\n' '{header}' '[0,\"o\",\"recorded\"]' > \"$8\"\n"
+        ),
+    )
+    .unwrap();
+    fs::copy(&program, &reserved).unwrap();
+    for executable in [&program, &reserved, &recorder] {
+        fs::set_permissions(executable, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+
+    let args = ["two words", "both'\"quotes", "", "ž", "$HOME; * | >"];
+    let program = program.to_str().unwrap();
+    for (index, (program, title)) in [
+        (program, None),
+        (program, Some("Explicit recording title")),
+        ("if", None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let captured = dir.path().join(format!("argv-{index}"));
+        let mut cli = vec!["--record", "--window=true"];
+        if let Some(title) = title {
+            cli.extend(["--title", title]);
+        }
+        cli.extend(["--", program]);
+        cli.extend(args);
+        let output = command(&cli)
+            .env("PATH", dir.path())
+            .env("CAPTURED", &captured)
+            .recording()
+            .run();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let svg = String::from_utf8(output.stdout).unwrap();
+        let expected_title = title
+            .map(str::to_owned)
+            .unwrap_or_else(|| termframe::command::to_title(Some(program), args).unwrap());
+        let document = roxmltree::Document::parse(&svg).unwrap();
+        assert!(
+            document.descendants().any(|node| {
+                node.has_tag_name("text") && node.text() == Some(expected_title.as_str())
+            }),
+            "{svg}"
+        );
+        assert_eq!(
+            fs::read(&captured).unwrap(),
+            (args.join("\0") + "\0").into_bytes()
+        );
+    }
 }

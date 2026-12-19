@@ -188,7 +188,9 @@ fn partial_updates_preserve_omitted_options_with_defaults() {
     use crate::cli::Opt;
 
     assert_eq!(Opt::try_parse_from(["termframe"]).unwrap().timeout, 5);
-    let mut command = Opt::try_parse_from(["termframe", "--timeout", "10"]).unwrap();
+    let mut command =
+        Opt::try_parse_from(["termframe", "--timeout", "8", "--timeout", "10"]).unwrap();
+    assert_eq!(command.timeout, 10);
     command
         .try_update_from(["termframe", "--font-size", "25"])
         .unwrap();

@@ -150,8 +150,10 @@ The following playback options work with `--cast` and `--record`. Run `termframe
 | ------ | ----------- |
 | `--fps <FPS>` | Sample the terminal at this many frames per second. Identical consecutive samples share a frame. |
 | `--crossfade <FRACTION>` | Blend consecutive terminal screens over a fraction of the sampling interval. Range: `0` (off) to `1`. |
-| `--max-idle <SECONDS>` | Cap playback pauses, including the final hold. |
+| `--max-idle <SECONDS>` | Cap playback pauses, and hold the final screen this long before the animation loops. |
 | `--start-at <SECONDS>` | Start playback at this recording timestamp. Earlier output establishes the starting screen. |
+
+The defaults of `--fps`, `--crossfade` and `--max-idle` come from the `[animation]` section of the [configuration file](#configuration-files), as `fps`, `crossfade` and `max-idle`.
 
 Crossfades blend terminal content and any recorded changes to the default
 background color. A constant background is drawn once, and the window and

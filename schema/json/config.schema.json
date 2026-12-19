@@ -41,6 +41,9 @@
     "rendering": {
       "$ref": "#/definitions/rendering"
     },
+    "animation": {
+      "$ref": "#/definitions/animation"
+    },
     "fonts": {
       "type": "array",
       "items": {
@@ -229,6 +232,26 @@
         },
         "svg": {
           "$ref": "#/definitions/svg"
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 120
+        },
+        "crossfade": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "max-idle": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     },

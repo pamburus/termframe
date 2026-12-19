@@ -1,7 +1,10 @@
 use indexmap::IndexMap;
 use svg::{Node, node::element};
 
-use crate::render::svg::{RenderedSvg, id as svg_id, resolved_len};
+use super::{
+    super::{id as svg_id, resolved_len},
+    RenderedSvg,
+};
 
 /// Shares repeated paths when their definition and references save space.
 pub(super) fn share_paths(

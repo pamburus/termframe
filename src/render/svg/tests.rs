@@ -542,7 +542,8 @@ fn test_make_window_integration_with_title() {
     };
 
     // Call make_window to exercise title rendering paths
-    let result = make_window(&options, 200.0, 150.0, screen, None).into_document();
+    let window = make_window(&options, 200.0, 150.0, "");
+    let result = window.around(screen);
 
     // Verify the result contains SVG content
     let svg_str = result.to_string();
@@ -627,7 +628,8 @@ fn test_make_window_integration_no_title() {
         foreground: None,
     };
 
-    let result = make_window(&options, 200.0, 150.0, screen, None).into_document();
+    let window = make_window(&options, 200.0, 150.0, "");
+    let result = window.around(screen);
     let svg_str = result.to_string();
     assert!(!svg_str.is_empty());
 }
@@ -1936,5 +1938,5 @@ fn test_static_svg_keeps_palette_and_font_face_together() {
     assert!(style.contains(".terminal {"));
     assert!(style.contains("@font-face {"));
     assert!(style.contains("url(https://example.org/demo.terminal.woff2)"));
-    assert!(!style.contains("cast-frame-"));
+    assert!(!style.contains("anim-frame-"));
 }

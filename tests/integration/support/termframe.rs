@@ -34,8 +34,6 @@ pub fn isolate_environment(mut apply: impl FnMut(OsString, Option<OsString>)) {
 /// A `termframe` command that uses only the bundled configuration and is isolated from the environment of the tests.
 pub struct Termframe {
     command: Command,
-    #[cfg(unix)]
-    stderr: Option<Stdio>,
 }
 
 impl Termframe {
@@ -63,16 +61,18 @@ impl Termframe {
             .args(["--config", "-"])
             .args(args)
             .stdin(Stdio::null());
-        Self {
-            command,
-            #[cfg(unix)]
-            stderr: None,
-        }
+        Self { command }
     }
 
     /// Reads the standard input from the file at `path`, relative to the root of the repository.
     pub fn stdin_file(mut self, path: impl AsRef<Path>) -> Self {
         self.command.stdin(File::open(repo_file(path)).unwrap());
+        self
+    }
+
+    /// Appends an argument to the command.
+    pub fn arg(mut self, arg: impl AsRef<OsStr>) -> Self {
+        self.command.arg(arg);
         self
     }
 
@@ -95,76 +95,6 @@ impl Termframe {
             );
         }
         output
-    }
-
-    /// Sends the standard error of a recording run to `stderr` instead of capturing it.
-    #[cfg(unix)]
-    pub fn stderr(mut self, stderr: impl Into<Stdio>) -> Self {
-        self.stderr = Some(stderr.into());
-        self
-    }
-
-    /// Bounds tests that exercise blocking recorder I/O and cleans up the fake recorder on timeout.
-    #[cfg(unix)]
-    pub fn run_recording(self) -> Output {
-        self.run_recording_with(|_| {})
-    }
-
-    #[cfg(unix)]
-    pub fn run_recording_with(mut self, mut on_poll: impl FnMut(u32)) -> Output {
-        use std::{
-            io::{Read, Seek, SeekFrom},
-            os::unix::process::CommandExt,
-            thread,
-            time::{Duration, Instant},
-        };
-
-        use nix::{
-            sys::signal::{Signal, killpg},
-            unistd::Pid,
-        };
-
-        let mut stdout = tempfile::tempfile().unwrap();
-        let mut stderr = tempfile::tempfile().unwrap();
-        let mut child = self
-            .command
-            .process_group(0)
-            .stdout(stdout.try_clone().unwrap())
-            .stderr(
-                self.stderr
-                    .take()
-                    .unwrap_or_else(|| stderr.try_clone().unwrap().into()),
-            )
-            .spawn()
-            .unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let status = loop {
-            if let Some(status) = child.try_wait().unwrap() {
-                break status;
-            }
-            if Instant::now() >= deadline {
-                let _ = killpg(
-                    Pid::from_raw(child.id().try_into().unwrap()),
-                    Signal::SIGKILL,
-                );
-                child.wait().unwrap();
-                panic!("termframe recording timed out");
-            }
-            on_poll(child.id());
-            thread::sleep(Duration::from_millis(10));
-        };
-
-        let read_output = |file: &mut File| {
-            file.seek(SeekFrom::Start(0)).unwrap();
-            let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).unwrap();
-            bytes
-        };
-        Output {
-            status,
-            stdout: read_output(&mut stdout),
-            stderr: read_output(&mut stderr),
-        }
     }
 
     /// Runs the command, checks that it succeeds and returns its standard output and standard error.
@@ -203,3 +133,7 @@ pub fn repo_file(path: impl AsRef<Path>) -> PathBuf {
 pub fn has_line(output: &str, line: &str) -> bool {
     output.lines().any(|l| l == line)
 }
+
+// Recording and the commands that tests run need Unix.
+#[cfg(unix)]
+mod unix;

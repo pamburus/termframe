@@ -143,6 +143,22 @@ precision = 3
 stroke = 0.025
 
 #
+# Animation settings, used when rendering a recording.
+#
+[animation]
+#
+# Screen samples per second, at most 120.
+# Consecutive identical screens share a frame.
+fps = 20
+#
+# Crossfade between screens, as a fraction of a frame, from 0 (cut) to 1.
+crossfade = 0
+#
+# Longest time a screen is held, in seconds.
+# The final screen is held this long before the animation loops.
+max-idle = 1
+
+#
 # Font "JetBrains Mono".
 #
 [[fonts]]

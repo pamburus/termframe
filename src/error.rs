@@ -13,6 +13,7 @@ use thiserror::Error;
 use yaml_peg::serde as yaml;
 
 use crate::{
+    animation,
     config::{theme, winstyle},
     xerr::{HighlightQuoted, Suggestions},
 };
@@ -79,13 +80,13 @@ pub enum Error {
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 
-    /// A live recording that could not be turned into an SVG, saved so that it can be rendered again
-    #[error("{error:#}")]
-    RecordingSaved {
-        /// Why the SVG could not be produced
+    /// A live recording that could not be rendered; it was saved so that it can be rendered again
+    #[error("recording could not be rendered: {error:#}")]
+    RecordingNotRendered {
+        /// Why the recording could not be rendered
         error: Box<Error>,
         /// Where the recording was saved
-        path: PathBuf,
+        saved: PathBuf,
     },
 }
 
@@ -96,36 +97,47 @@ impl Error {
         A: AppInfoProvider,
     {
         match self {
-            Error::Theme(theme::Error::ThemeNotFound { suggestions, .. }) => {
-                let did_you_mean = did_you_mean(suggestions);
-                let usage = usage(app, UsageRequest::ListThemes)
-                    .map(|usage| format!("use {usage} to list available themes"));
-                Tips {
-                    did_you_mean,
-                    usage,
-                }
+            Error::Theme(theme::Error::ThemeNotFound { suggestions, .. }) => Tips {
+                did_you_mean: did_you_mean(suggestions),
+                usage: usage(app, UsageRequest::ListThemes)
+                    .map(|usage| format!("use {usage} to list available themes"))
+                    .into_iter()
+                    .collect(),
+            },
+            Error::WindowStyle(winstyle::Error::WindowStyleNotFound { suggestions, .. }) => Tips {
+                did_you_mean: did_you_mean(suggestions),
+                usage: usage(app, UsageRequest::ListWindowStyles)
+                    .map(|usage| format!("use {usage} to list available window styles"))
+                    .into_iter()
+                    .collect(),
+            },
+            Error::RecordingNotRendered { error, saved } => {
+                let mut tips = error.tips(app);
+                tips.usage.extend(
+                    usage(app, UsageRequest::RenderCast(saved.clone())).map(|usage| {
+                        format!(
+                            "the recording was saved to {}; use {usage} to render it again",
+                            saved.display()
+                        )
+                    }),
+                );
+                tips
             }
-            Error::WindowStyle(winstyle::Error::WindowStyleNotFound { suggestions, .. }) => {
-                let did_you_mean = did_you_mean(suggestions);
-                let usage = usage(app, UsageRequest::ListWindowStyles)
-                    .map(|usage| format!("use {usage} to list available window styles"));
-                Tips {
-                    did_you_mean,
-                    usage,
-                }
-            }
-            Error::RecordingSaved { path, .. } => {
-                let usage = usage(app, UsageRequest::RenderCast(path.clone())).map(|usage| {
-                    format!(
-                        "the recording was saved to {}; use {usage} to render it again",
-                        path.display()
-                    )
-                });
-                Tips {
+            Error::Other(error) => match error.downcast_ref() {
+                Some(animation::Error::TooManyFrames) => Tips {
                     did_you_mean: None,
-                    usage,
-                }
-            }
+                    usage: usage(app, UsageRequest::SampleRate)
+                        .zip(usage(app, UsageRequest::StartAt))
+                        .map(|(fps, start_at)| {
+                            format!(
+                                "lower the rate with {fps}, start later with {start_at}, or use a smaller terminal"
+                            )
+                        })
+                        .into_iter()
+                        .collect(),
+                },
+                None => Default::default(),
+            },
             _ => Default::default(),
         }
     }
@@ -154,7 +166,7 @@ impl Error {
 #[derive(Debug, Default)]
 struct Tips<'a> {
     did_you_mean: Option<DidYouMean<'a>>,
-    usage: Option<String>,
+    usage: Vec<String>,
 }
 
 impl std::fmt::Display for Tips<'_> {
@@ -166,7 +178,7 @@ impl std::fmt::Display for Tips<'_> {
             writeln!(f, "{prefix} {did_you_mean}")?;
         }
 
-        if let Some(usage) = &self.usage {
+        for usage in &self.usage {
             writeln!(f, "{prefix} {usage}")?;
         }
 
@@ -182,11 +194,18 @@ pub trait AppInfoProvider {
     }
 }
 
-/// Enum representing usage request types.
+/// What a usage suggestion should let the user do.
 pub enum UsageRequest {
+    /// List the available themes.
     ListThemes,
+    /// List the available window styles.
     ListWindowStyles,
+    /// Render the recording saved at the path.
     RenderCast(PathBuf),
+    /// Change the rate at which a recording is sampled.
+    SampleRate,
+    /// Start playback later in a recording.
+    StartAt,
 }
 
 /// Type alias for usage response.

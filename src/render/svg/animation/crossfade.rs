@@ -122,7 +122,7 @@ impl Background {
 
     fn rectangle(&self, color: &csscolorparser::Color, top: f32) -> svg::node::element::Rectangle {
         let mut background = svg::node::element::Rectangle::new()
-            .set("class", "cast-background")
+            .set("class", "anim-background")
             .set("y", top)
             .set("width", "100%")
             .set("height", "100%")

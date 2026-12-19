@@ -13,13 +13,7 @@ struct AppWithUsage;
 
 impl AppInfoProvider for AppWithUsage {
     fn usage_suggestion(&self, request: UsageRequest) -> Option<UsageResponse> {
-        match request {
-            UsageRequest::ListThemes => Some(("--list-themes".into(), "".into())),
-            UsageRequest::ListWindowStyles => Some(("--list-window-styles".into(), "".into())),
-            UsageRequest::RenderCast(path) => {
-                Some(("--cast".into(), path.display().to_string().into()))
-            }
-        }
+        crate::cli::usage(request)
     }
 }
 
@@ -66,17 +60,41 @@ fn test_usage_tip_names_only_the_option() {
 }
 
 #[test]
-fn test_recording_saved_tip_keeps_the_error_and_names_the_saved_file() {
-    let err = Error::RecordingSaved {
+fn test_recording_not_rendered_names_the_problem_and_the_saved_file() {
+    let err = Error::RecordingNotRendered {
         error: Box::new(Error::Io(io::Error::other("cannot write"))),
-        path: "/tmp/session.cast".into(),
+        saved: "/tmp/session.cast".into(),
     };
-    assert_eq!(err.to_string(), "cannot write");
+    assert_eq!(
+        err.to_string(),
+        "recording could not be rendered: cannot write"
+    );
     assert_eq!(
         tips(err),
         [format!(
             "{TIP} the recording was saved to /tmp/session.cast; use \u{1b}[1m--cast\u{1b}[0m /tmp/session.cast to render it again"
         )]
+    );
+}
+
+#[test]
+fn test_recording_not_rendered_keeps_the_tips_of_its_error() {
+    let err = Error::RecordingNotRendered {
+        error: Box::new(Error::Other(
+            anyhow::Error::from(crate::animation::Error::TooManyFrames).context("capturing"),
+        )),
+        saved: "/tmp/session.cast".into(),
+    };
+    assert_eq!(
+        tips(err),
+        [
+            format!(
+                "{TIP} lower the rate with \u{1b}[1m--fps\u{1b}[0m, start later with \u{1b}[1m--start-at\u{1b}[0m, or use a smaller terminal"
+            ),
+            format!(
+                "{TIP} the recording was saved to /tmp/session.cast; use \u{1b}[1m--cast\u{1b}[0m /tmp/session.cast to render it again"
+            ),
+        ]
     );
 }
 

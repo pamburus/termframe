@@ -62,41 +62,6 @@ fn empty_input_renders_empty_window() {
     assert!(output.trim_end().ends_with("</svg>"), "{output}");
 }
 
-// Windows has no `echo` executable to run in the pseudo-terminal.
-#[cfg(unix)]
-#[test]
-fn command_is_shown_with_syntax_highlighting() {
-    let output =
-        Termframe::new(["--mode", "dark", "--show-command", "--", "echo", "hello"]).stdout();
-    assert!(output.contains(">echo hello</text>"), "{output}");
-    assert!(
-        output.contains(r#"font-weight="bold">echo</tspan>"#),
-        "{output}"
-    );
-}
-
-// Windows has no `echo` executable to run in the pseudo-terminal.
-#[cfg(unix)]
-#[test]
-fn command_is_shown_without_syntax_highlighting() {
-    let output = Termframe::new([
-        "--mode",
-        "dark",
-        "--show-command",
-        "--syntax-theme",
-        "-",
-        "--",
-        "echo",
-        "hello",
-    ])
-    .stdout();
-    assert!(output.contains(">echo </tspan>"), "{output}");
-    assert!(
-        !output.contains(r#"font-weight="bold">echo</tspan>"#),
-        "{output}"
-    );
-}
-
 #[test]
 fn trace_log_is_written() {
     let (_, errors) = Termframe::new([
@@ -147,17 +112,4 @@ fn characters_xml_does_not_allow_are_dropped() {
 }
 
 #[cfg(unix)]
-#[test]
-fn command_capture_retains_output_from_an_alternate_screen() {
-    let output = Termframe::new([
-        "--mode",
-        "dark",
-        "--window=false",
-        "--show-command=false",
-        "--",
-        "printf",
-        "PRIMARY\\033[?1049hALTERNATE\\033[?1049l",
-    ])
-    .stdout();
-    assert!(output.contains("PRIMARYALTERNATE"), "{output}");
-}
+mod unix;

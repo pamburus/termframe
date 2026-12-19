@@ -1,0 +1,466 @@
+// std imports
+use std::{collections::HashMap, rc::Rc, time::Duration};
+
+// local imports
+use super::*;
+use crate::{
+    animation::{self, CaptureOptions},
+    config::{
+        Settings,
+        mode::Mode,
+        winstyle::{Window, WindowStyleConfig},
+    },
+    render::FontOptions,
+    testing::*,
+    theme::Theme,
+};
+
+/// Assembles the frames, with the placeholder of the name prefix removed, so assertions can use the
+/// plain names.
+fn assemble(frames: &[RenderedSvg], durations: &[f64]) -> Result<String> {
+    super::assemble(frames.to_vec(), durations, &[], None, 0.0, None, None)
+        .map(|svg| svg.replace(&id(""), ""))
+}
+
+fn frame(width: f32, height: f32, body: &str) -> RenderedSvg {
+    RenderedSvg {
+        document: svg::Document::new()
+            .set("width", width)
+            .set("height", height)
+            .add(svg::node::Text::new(body)),
+        size: (width, height),
+    }
+}
+
+#[test]
+fn assemble_single_frame_is_static() {
+    let svg = assemble(&[frame(20.0, 10.0, "x")], &[1.0]).unwrap();
+    assert!(svg.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
+    assert!(svg.contains("viewBox=\"0 0 20 10\""));
+    assert!(svg.contains(
+        "@keyframes f0 { 0%,100% { opacity: 1; visibility: visible; pointer-events: auto } }"
+    ));
+    assert!(svg.contains("animation:f0 1s steps(1,end) infinite"));
+    assert!(!svg.contains("@keyframes f1"));
+}
+
+#[test]
+fn assemble_orders_frames_by_share_of_timeline() {
+    let frames = vec![
+        frame(10.0, 5.0, "a"),
+        frame(10.0, 5.0, "b"),
+        frame(10.0, 5.0, "c"),
+    ];
+    let svg = assemble(&frames, &[1.0, 1.0, 2.0]).unwrap();
+    assert!(svg.contains("@keyframes f0 { 0%,25% { opacity: 1; visibility: visible; pointer-events: auto } 25%,100% { opacity: 0; visibility: hidden; pointer-events: none } }"));
+    assert!(svg.contains(
+        "@keyframes f1 { 0%,25% { opacity: 0; visibility: hidden; pointer-events: none } 25%,50% { opacity: 1; visibility: visible; pointer-events: auto } 50%,100% { opacity: 0; visibility: hidden; pointer-events: none } }"
+    ));
+    assert!(svg.contains("@keyframes f2 { 0%,50% { opacity: 0; visibility: hidden; pointer-events: none } 50%,100% { opacity: 1; visibility: visible; pointer-events: auto } }"));
+    assert!(svg.contains("animation:f0 4s"));
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let frames: Vec<_> = doc
+        .root_element()
+        .children()
+        .filter(|node| node.has_tag_name("g"))
+        .map(|group| group.first_element_child().unwrap().text().unwrap().trim())
+        .collect();
+    assert_eq!(frames, ["a", "b", "c"]);
+}
+
+#[test]
+fn assemble_rejects_empty_input() {
+    let error = assemble(&[], &[]).unwrap_err();
+    assert!(error.to_string().contains("no frames"));
+}
+
+#[test]
+fn assemble_rejects_invalid_durations() {
+    for duration in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        let error = assemble(&[frame(1.0, 1.0, "")], &[duration]).unwrap_err();
+        assert!(error.to_string().contains("durations must be finite"));
+    }
+}
+
+#[test]
+fn assemble_declares_reduced_motion_fallback() {
+    let svg = assemble(&[frame(10.0, 5.0, ""), frame(10.0, 5.0, "")], &[1.0, 1.0]).unwrap();
+    assert!(
+        svg.contains("@media (prefers-reduced-motion: reduce){.frame{animation:none !important;")
+    );
+    assert!(svg.contains(".frame:last-of-type{opacity:1;visibility:visible;pointer-events:auto}"));
+}
+
+#[test]
+fn assemble_handles_large_durations() {
+    let svg = assemble(&[frame(10.0, 5.0, "")], &[3600.0]).unwrap();
+    assert!(svg.contains("animation:f0 3600s"));
+}
+
+/// Options of an animation, as the use case derives them from the settings.
+struct Options {
+    settings: Rc<Settings>,
+    theme: Rc<Theme>,
+    window: Window,
+    mode: Mode,
+    title: Option<String>,
+    max_idle: Duration,
+    crossfade: f64,
+}
+
+/// Renders the capture with frame durations capped at `max_idle`.
+fn render(capture: &Capture, options: &Options, font: FontOptions) -> Result<String> {
+    let timing = Timing {
+        durations: capture.durations(options.max_idle),
+        crossfade: options.crossfade,
+    };
+    let options = render::Options {
+        settings: options.settings.clone(),
+        font,
+        theme: options.theme.clone(),
+        window: options.window.clone(),
+        title: options.title.clone(),
+        mode: options.mode,
+        background: None,
+        foreground: None,
+    };
+    super::render(capture, &timing, &options)
+}
+
+fn test_render_options() -> Options {
+    let mut settings = Settings::default();
+    settings.window.enabled = false;
+    Options {
+        settings: Rc::new(settings),
+        theme: Rc::new(test_theme()),
+        window: WindowStyleConfig::default().window,
+        mode: Mode::Dark,
+        title: Some("test title".to_owned()),
+        max_idle: Duration::from_millis(1000),
+        crossfade: 0.0,
+    }
+}
+
+fn frame_parts(svg: &str) -> Vec<&str> {
+    svg.split("<g class=\"frame ").skip(1).collect::<Vec<_>>()
+}
+
+#[test]
+fn render_capture_uses_each_frames_colors() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07"), (0.4, "B")]);
+    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+    let frames = frame_parts(&svg);
+
+    assert_eq!(frames.len(), 3);
+    assert!(frames[0].contains("fill=\"#101010\""));
+    assert!(frames[1].contains("fill=\"#ff0000\""));
+    assert!(frames[2].contains("fill=\"#ff0000\""));
+}
+
+#[test]
+fn render_capture_renders_window_title() {
+    let mut options = test_render_options();
+    let mut settings = (*options.settings).clone();
+    settings.window.enabled = true;
+    options.settings = Rc::new(settings);
+
+    let capture = capture_events(&[(0.0, "hello")]);
+    let svg = render(&capture, &options, test_font()).unwrap();
+
+    assert!(svg.contains("test title"));
+    assert_well_formed(&svg);
+}
+
+#[test]
+fn render_capture_renders_full_pipeline() {
+    let capture = capture_events(&[(0.0, "hello"), (1.0, "world")]);
+    let options = test_render_options();
+    let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+
+    assert_eq!(frame_parts(&svg).len(), 2);
+    assert!(svg.contains("hello"));
+    assert!(svg.contains("world"));
+    assert!(svg.contains("prefers-reduced-motion"));
+    assert!(svg.contains("animation:f0 2s"));
+    assert!(svg.contains("font-family=\"monospace\""));
+    assert_well_formed(&svg);
+    assert_eq!(
+        plain_names(&render(&capture, &options, test_font()).unwrap()),
+        svg
+    );
+}
+
+#[test]
+fn render_capture_honors_start_time() {
+    let theme = test_theme();
+    let env = HashMap::new();
+    let capture = animation::capture(
+        &recording(&[(0.0, "one"), (0.5, "two"), (1.0, "three")]),
+        &CaptureOptions {
+            background: theme.bg.convert(),
+            foreground: theme.fg.convert(),
+            env: &env,
+            fps: FPS.try_into().unwrap(),
+            start_at: 0.5,
+        },
+    )
+    .unwrap();
+    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+
+    assert_eq!(frame_parts(&svg).len(), 2);
+    assert!(svg.contains("two"));
+    assert!(svg.contains("three"));
+}
+
+#[test]
+fn render_capture_handles_empty_recording() {
+    let capture = capture_events(&[]);
+    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+
+    assert_eq!(frame_parts(&svg).len(), 1);
+    assert_well_formed(&svg);
+}
+
+#[test]
+fn assemble_rejects_overflowing_durations() {
+    let frames = vec![frame(10.0, 5.0, ""), frame(10.0, 5.0, "")];
+    let error = assemble(&frames, &[f64::MAX, f64::MAX]).unwrap_err();
+    assert!(error.to_string().contains("no measurable duration"));
+}
+
+#[test]
+fn render_capture_uses_each_frames_foreground() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]10;#00ff00\x07"), (0.4, "B")]);
+    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+    let frames = frame_parts(&svg);
+
+    assert_eq!(frames.len(), 3);
+    assert!(frames[0].contains("#e0e0e0"));
+    assert!(frames[1].contains("#00ff00"));
+    assert!(frames[2].contains("#00ff00"));
+}
+
+#[test]
+fn render_capture_scopes_var_palette_per_frame() {
+    let mut options = test_render_options();
+    let mut settings = (*options.settings).clone();
+    settings.rendering.svg.var_palette = true;
+    options.settings = Rc::new(settings);
+
+    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07"), (0.4, "B")]);
+    let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+    let frames = frame_parts(&svg);
+
+    assert_eq!(frames.len(), 3);
+    assert!(svg.contains(".anim-frame-0 .terminal {"));
+    assert!(svg.contains(".anim-frame-1 .terminal {"));
+    assert!(svg.contains("--bg: #ff0000;"));
+    assert!(!svg.contains("\n.terminal {"));
+    assert_well_formed(&svg);
+}
+
+#[test]
+fn assemble_hides_inactive_frames_from_hit_testing() {
+    let svg = assemble(&[frame(10.0, 5.0, ""), frame(10.0, 5.0, "")], &[1.0, 1.0]).unwrap();
+
+    assert!(svg.contains(".frame{opacity:0;visibility:hidden;pointer-events:none}"));
+    assert!(svg.contains("visibility: visible; pointer-events: auto"));
+    assert!(svg.contains("visibility: hidden; pointer-events: none"));
+    assert!(svg.contains(".frame:last-of-type{opacity:1;visibility:visible;pointer-events:auto}"));
+}
+
+#[test]
+fn assemble_rejects_indistinguishable_frame_boundaries() {
+    let frames = [frame(10.0, 5.0, "A"), frame(10.0, 5.0, "B")];
+    assert!(assemble(&frames, &[1e16, 0.05]).is_err());
+}
+
+#[test]
+fn render_capture_shares_font_faces_without_rewriting_urls() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
+    for url in [
+        "https://example.org/demo.terminal.woff2",
+        "data:font/woff2;base64,QUJD",
+    ] {
+        let mut font = test_font();
+        font.faces.push(render::FontFace {
+            family: "monospace".into(),
+            weight: render::FontWeight::Normal,
+            style: None,
+            url: url.into(),
+            format: None,
+            chars: Rc::new(render::CharSetFn::new(|_| true)),
+            metrics_match: true,
+        });
+        let svg = plain_names(&render(&capture, &test_render_options(), font).unwrap());
+        assert_eq!(svg.matches("@font-face").count(), 1);
+        assert_eq!(svg.matches(url).count(), 1);
+        assert!(svg.find("@font-face").unwrap() < svg.find("<g class=\"frame").unwrap());
+        assert_well_formed(&svg);
+    }
+}
+
+#[test]
+fn render_capture_shares_window_artwork_and_unchanged_rows() {
+    let capture = capture_events(&[
+        (0.0, "unchanged\r\nA"),
+        (0.2, "B"),
+        (0.4, "\x1b]11;#ff0000\x07C"),
+    ]);
+    let mut options = test_render_options();
+    Rc::make_mut(&mut options.settings).window.enabled = true;
+    Rc::make_mut(&mut options.settings).window.shadow = true;
+    options.window.shadow.enabled = true;
+
+    let result = render(&capture, &options, test_font()).unwrap();
+    let document = roxmltree::Document::parse(&result).unwrap();
+    let mut ids = HashSet::new();
+    for id in document
+        .descendants()
+        .filter_map(|node| node.attribute("id"))
+    {
+        assert!(ids.insert(id), "duplicate ID {id}");
+    }
+    let definitions = document
+        .root_element()
+        .children()
+        .find(|node| node.has_tag_name("defs"))
+        .unwrap();
+    let backdrops: Vec<_> = document
+        .root_element()
+        .children()
+        .filter(|node| node.has_tag_name("g"))
+        .map(|frame| {
+            frame
+                .descendants()
+                .find(|node| node.has_tag_name("use"))
+                .unwrap()
+                .attribute("href")
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(backdrops.len(), 3);
+    assert_eq!(backdrops[0], backdrops[1]);
+    assert_ne!(backdrops[0], backdrops[2]);
+    let red_backdrop = definitions
+        .children()
+        .find(|node| node.attribute("id") == backdrops[2].strip_prefix('#'))
+        .unwrap();
+    assert!(
+        red_backdrop
+            .descendants()
+            .any(|node| { node.has_tag_name("rect") && node.attribute("fill") == Some("#ff0000") })
+    );
+    let rows: Vec<_> = definitions
+        .children()
+        .filter(|node| {
+            node.descendants()
+                .filter(|child| child.is_text())
+                .filter_map(|child| child.text())
+                .map(str::trim)
+                .collect::<String>()
+                == "unchanged"
+        })
+        .collect();
+    assert_eq!(rows.len(), 1, "{result}");
+    let row_href = format!("#{}", rows[0].attribute("id").unwrap());
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.attribute("href") == Some(&row_href))
+            .count(),
+        3
+    );
+    for attribute in ["clip-path", "filter", "href"] {
+        for value in document
+            .descendants()
+            .filter_map(|node| node.attribute(attribute))
+        {
+            let id = value
+                .strip_prefix("url(#")
+                .and_then(|value| value.strip_suffix(')'))
+                .or_else(|| value.strip_prefix('#'))
+                .unwrap();
+            assert!(ids.contains(id), "missing referenced ID {id}");
+        }
+    }
+    // One window shadow for each background, however many frames use it.
+    assert_eq!(
+        document
+            .descendants()
+            .filter(|node| node.has_tag_name("filter"))
+            .filter(|node| node
+                .attribute("id")
+                .is_some_and(|id| id.ends_with("-shadow")))
+            .count(),
+        2
+    );
+    assert!(plain_names(&result).contains(".frame:last-of-type{opacity:1;visibility:visible"));
+}
+
+#[test]
+fn crossfade_window_without_a_divider_paints_only_the_border_above_the_terminal() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
+    let mut options = test_render_options();
+    Rc::make_mut(&mut options.settings).window.enabled = true;
+    options.crossfade = 0.1;
+    options.window.header.border = None;
+
+    let svg = render(&capture, &options, test_font()).unwrap();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let overlay = window_overlay(&document);
+    let children = overlay
+        .children()
+        .filter(|node| node.is_element())
+        .map(|node| node.tag_name().name())
+        .collect::<Vec<_>>();
+    assert_eq!(children, ["rect", "rect"], "{svg}");
+}
+
+/// Returns the group painted above the terminal area of a crossfading window.
+fn window_overlay<'a>(document: &'a roxmltree::Document<'a>) -> roxmltree::Node<'a, 'a> {
+    let interior = document
+        .descendants()
+        .find(|node| {
+            node.attribute("clip-path")
+                .is_some_and(|clip| clip.ends_with("-anim-window-interior)"))
+        })
+        .unwrap();
+    let overlay = interior.next_sibling_element().unwrap();
+    assert!(overlay.has_tag_name("use"));
+    let overlay_id = overlay
+        .attribute("href")
+        .unwrap()
+        .strip_prefix('#')
+        .unwrap();
+    document
+        .descendants()
+        .find(|node| node.attribute("id") == Some(overlay_id))
+        .unwrap()
+}
+
+#[test]
+fn crossfade_paints_the_window_divider_above_the_terminal() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
+    let mut options = test_render_options();
+    Rc::make_mut(&mut options.settings).window.enabled = true;
+    options.crossfade = 0.1;
+    options.window.header.border.as_mut().unwrap().width = 4.0.into();
+
+    let svg = render(&capture, &options, test_font()).unwrap();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let interior = document
+        .descendants()
+        .find(|node| {
+            node.attribute("clip-path")
+                .is_some_and(|clip| clip.ends_with("-anim-window-interior)"))
+        })
+        .unwrap();
+    let divider = window_overlay(&document)
+        .children()
+        .find(|node| node.has_tag_name("line"))
+        .unwrap();
+    assert_eq!(divider.attribute("stroke-width"), Some("4"));
+    let background = interior.first_element_child().unwrap();
+    assert_eq!(background.attribute("y"), divider.attribute("y1"));
+}

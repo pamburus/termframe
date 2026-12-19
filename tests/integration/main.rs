@@ -1,4 +1,4 @@
-//! Integration tests that run the `termframe` binary.
+//! Integration tests that run the `termframe` binary, or its library against the operating system.
 //!
 //! All of them are in one test binary, so it is linked once.
 //! Each area of behaviour has a module of its own, and helpers shared by the modules are in `support`.
@@ -10,4 +10,5 @@ mod errors;
 mod fonts;
 mod help;
 mod render;
+mod term;
 mod themes;

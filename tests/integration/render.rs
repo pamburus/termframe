@@ -2,14 +2,14 @@ use crate::support::termframe::{Termframe, repo_file};
 
 #[test]
 fn library_screenshot_uses_buffered_input_and_caller_fonts() {
-    use std::{io::BufReader, rc::Rc};
+    use std::{cell::Cell, io::BufReader, rc::Rc};
 
     use termframe::{
         app::screenshot::{self, Request, Source},
         appearance::Appearance,
         config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
         output::Output,
-        render::{FontMetrics, FontOptions},
+        render::{CharSetFn, FontFace, FontMetrics, FontOptions, FontWeight},
         theme::AdaptiveTheme,
     };
 
@@ -17,7 +17,7 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
     let path = dir.path().join("library.svg");
     let settings = Rc::new(Settings::default());
     let mode = Mode::Dark;
-    let run = |fonts: fn(&str) -> termframe::error::Result<FontOptions>| {
+    let run = |fonts: &dyn Fn(&str) -> termframe::error::Result<FontOptions>| {
         let mut input = BufReader::with_capacity(2, "demo".as_bytes());
         screenshot::run(
             Request {
@@ -37,12 +37,18 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
         )
     };
 
+    let fail = || run(&|_| Err(anyhow::anyhow!("font provider failed").into())).unwrap_err();
+    assert_eq!(fail().to_string(), "font provider failed");
+    assert!(!path.exists());
+
     std::fs::write(&path, "existing SVG").unwrap();
-    let error = run(|_| Err(anyhow::anyhow!("font provider failed").into())).unwrap_err();
-    assert_eq!(error.to_string(), "font provider failed");
+    assert_eq!(fail().to_string(), "font provider failed");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing SVG");
 
-    run(|content| {
+    let observed_destination = Rc::new(Cell::new(false));
+    run(&|content| {
+        let path = path.clone();
+        let observed_destination = Rc::clone(&observed_destination);
         assert!(content.contains("demo"), "{content:?}");
         Ok(FontOptions {
             family: vec!["controlled-monospace".into()],
@@ -52,16 +58,56 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
                 ascender: 9.6,
                 descender: -2.4,
             },
-            faces: Vec::new(),
+            faces: vec![FontFace {
+                family: "controlled-monospace".into(),
+                weight: FontWeight::Normal,
+                style: None,
+                url: "font.woff2".into(),
+                format: None,
+                chars: Rc::new(CharSetFn::new(move |_| {
+                    assert_eq!(std::fs::read(&path).unwrap(), b"existing SVG");
+                    observed_destination.set(true);
+                    true
+                })),
+                metrics_match: true,
+            }],
             weights: Default::default(),
         })
     })
     .unwrap();
 
+    assert!(observed_destination.get());
     let svg = std::fs::read_to_string(path).unwrap();
     assert!(svg.contains("<svg"));
     assert!(svg.contains("demo"));
     assert!(svg.contains("controlled-monospace"));
+}
+
+#[test]
+fn still_svg_matches_between_stdout_and_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("output.svg");
+    let render = |output| {
+        Termframe::new(["--mode", "dark", "-o", output])
+            .stdin_file("assets/test/input/sample.ansi")
+            .stdout()
+    };
+    assert!(render(path.to_str().unwrap()).is_empty());
+    assert_eq!(std::fs::read(&path).unwrap(), render("-").as_bytes());
+}
+
+#[test]
+fn still_svg_reports_a_destination_open_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = Termframe::new(["--mode", "dark", "-o"])
+        .arg(dir.path())
+        .stdin_file("assets/test/input/sample.ansi")
+        .run();
+
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!output.stderr.is_empty());
+    assert!(dir.path().is_dir());
 }
 
 #[test]

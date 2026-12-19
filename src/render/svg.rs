@@ -192,12 +192,17 @@ impl SvgRenderer {
 
     /// Renders the given terminal surface to the specified target as an SVG.
     pub fn render(&self, surface: &Surface, target: &mut dyn std::io::Write) -> Result<()> {
+        Ok(target.write_all(self.render_document(surface)?.as_bytes())?)
+    }
+
+    /// Builds a complete SVG document with its final IDs.
+    pub fn render_document(&self, surface: &Surface) -> Result<String> {
         let layers = self.render_layers(surface, None, None)?;
         let window = self.render_window(layers.screen.size(), "");
         let doc = layers
             .into_document(window, &self.options.font)?
             .to_string();
-        Ok(target.write_all(resolve_ids(&doc).as_bytes())?)
+        Ok(resolve_ids(&doc))
     }
 
     /// Renders the window around a screen of the given size, if the window is enabled.

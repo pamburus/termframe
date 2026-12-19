@@ -6,10 +6,7 @@ use std::{
     io::{self, BufReader, Read},
     os::fd::AsFd,
     process::Command,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -17,6 +14,7 @@ use std::{
 // third-party imports
 use anyhow::{Context, Result, ensure};
 use nix::{
+    errno::Errno,
     fcntl::{OFlag, open},
     poll::{PollFd, PollFlags, poll},
     sys::{
@@ -24,7 +22,7 @@ use nix::{
         stat::Mode,
         termios::{SetArg, tcgetattr, tcsetattr},
     },
-    unistd::{Pid, mkfifo},
+    unistd::{Pid, getpgrp, mkfifo, tcgetpgrp},
 };
 
 // local imports
@@ -37,18 +35,19 @@ const NOTICE_TIMEOUT: Duration = Duration::from_millis(250);
 struct CancellablePipe<'a> {
     pipe: &'a mut File,
     child_finished: &'a AtomicBool,
-    terminated: &'a AtomicBool,
+    cancelled: &'a AtomicBool,
     cast: Vec<u8>,
+    interrupted: bool,
 }
 
 impl Read for CancellablePipe<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         loop {
-            // Keep draining while the recorder handles SIGTERM. Once it is
+            // Keep draining while the recorder shuts down. Once it is
             // reaped, shutdown cannot depend on descendants closing writers.
-            if self.child_finished.load(Ordering::Acquire)
-                && self.terminated.load(Ordering::Relaxed)
+            if self.child_finished.load(Ordering::Acquire) && self.cancelled.load(Ordering::Relaxed)
             {
+                self.interrupted = true;
                 return Ok(0);
             }
             match self.pipe.read(buf) {
@@ -67,40 +66,15 @@ impl Read for CancellablePipe<'_> {
     }
 }
 
-/// Records an interactive terminal session as asciicast v3.
-pub fn record(command: Option<&str>, started: impl FnOnce() + Send + 'static) -> Result<Recorded> {
-    let terminated = Arc::new(AtomicBool::new(false));
-    let finished = Arc::new(AtomicBool::new(false));
-    // While recording and its cleanup run, any number of SIGTERMs only cancel the
-    // recording. The flag is set before the default action checks `finished`, so a
-    // signal either takes the default action or is seen by the check below.
-    signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&terminated))
-        .context("installing the recording termination handler")?;
-    signal_hook::flag::register_conditional_default(
-        signal_hook::consts::SIGTERM,
-        Arc::clone(&finished),
-    )
-    .context("installing the fallback termination handler")?;
-    let result = {
-        let _finish = scopeguard::guard(&finished, |finished| {
-            finished.store(true, Ordering::SeqCst);
-        });
-        session(command, started, &terminated)
-    };
-    if terminated.load(Ordering::SeqCst) {
-        // Finish signal termination after cleanup without writing to stderr again.
-        signal_hook::low_level::emulate_default_handler(signal_hook::consts::SIGTERM)
-            .context("restoring SIGTERM termination")?;
-    }
-    result
-}
-
 /// Runs the recorder and reads its recording, cleaning up before it returns.
-fn session(
+pub(super) fn record(
     command: Option<&str>,
     started: impl FnOnce() + Send + 'static,
-    terminated: &AtomicBool,
+    cancelled: &AtomicBool,
 ) -> Result<Recorded> {
+    if cancelled.load(Ordering::Relaxed) {
+        return Err(cancellation_error().into());
+    }
     let directory = tempfile::Builder::new()
         .prefix("termframe-record-")
         .tempdir()
@@ -149,32 +123,40 @@ fn session(
     // pipe cannot stop the first SIGTERM from cancelling the recorder.
     let notice = thread::Builder::new().spawn(started).ok();
 
+    let restore_terminal = || {
+        let Some(settings) = &terminal_settings else {
+            return;
+        };
+        if may_restore_terminal(tcgetpgrp(terminal), getpgrp(), tty.is_some()) {
+            let _ = tcsetattr(terminal, SetArg::TCSANOW, settings);
+        }
+    };
+
     let child_finished = AtomicBool::new(false);
     let result = thread::scope(|scope| {
         let child_finished = &child_finished;
-        let termination = &terminated;
+        let termination = &cancelled;
         let reader = scope.spawn(move || {
             let mut pipe = File::from(reader);
             let mut reader = BufReader::new(CancellablePipe {
                 pipe: &mut pipe,
                 child_finished,
-                terminated: termination,
+                cancelled: termination,
                 cast: Vec::new(),
+                interrupted: false,
             });
             let recording = parse(&mut reader);
             if recording.is_err() {
                 // Let asciinema finish the session even if the cast cannot be rendered.
                 let _ = io::copy(&mut reader, &mut io::sink());
             }
-            (recording, reader.into_inner().cast)
+            let reader = reader.into_inner();
+            (recording, reader.cast, reader.interrupted)
         });
 
         let status = loop {
-            if terminated.load(Ordering::Relaxed) {
-                break Err(io::Error::new(
-                    io::ErrorKind::Interrupted,
-                    "recording terminated by SIGTERM",
-                ));
+            if cancelled.load(Ordering::Relaxed) {
+                break Err(cancellation_error());
             }
             if let Some(status) = child.try_wait().transpose() {
                 break status;
@@ -192,15 +174,27 @@ fn session(
             let _ = child.kill();
             let _ = child.wait();
         }
-        if !status.as_ref().is_ok_and(|status| status.success())
-            && let Some(settings) = terminal_settings
-        {
-            let _ = tcsetattr(terminal, SetArg::TCSANOW, &settings);
-        }
+        let failed = !status.as_ref().is_ok_and(|status| status.success());
+        let cancelled_before_drain = cancelled.load(Ordering::Relaxed);
         child_finished.store(true, Ordering::Release);
         drop(keep_open);
-        let (recording, cast) = reader.join().expect("the recording reader panicked");
+        if failed {
+            // Unlink the FIFO even if job control stops restoration. Open readers
+            // can still drain buffered data and any remaining writers.
+            drop(directory);
+            if !cancelled_before_drain {
+                // An inherited writer must not delay terminal restoration on failure.
+                restore_terminal();
+            }
+        }
+        let (recording, cast, interrupted) = reader.join().expect("the recording reader panicked");
+        if failed && cancelled_before_drain {
+            restore_terminal();
+        }
         let recording = status.context("waiting for asciinema").and_then(|status| {
+            if interrupted {
+                return Err(cancellation_error()).context("reading the recording from asciinema");
+            }
             ensure!(
                 status.success(),
                 "asciinema recording failed ({status}); asciinema 3 is required"
@@ -212,7 +206,7 @@ fn session(
 
     // The notice is best effort: a stalled stderr must not hold up a finished recording.
     let deadline = Instant::now() + NOTICE_TIMEOUT;
-    while !terminated.load(Ordering::Relaxed)
+    while !cancelled.load(Ordering::Relaxed)
         && notice.as_ref().is_some_and(|notice| !notice.is_finished())
         && Instant::now() < deadline
     {
@@ -220,3 +214,18 @@ fn session(
     }
     Ok(result)
 }
+
+fn cancellation_error() -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, "recording cancelled")
+}
+
+fn may_restore_terminal(foreground: nix::Result<Pid>, host_group: Pid, controlling: bool) -> bool {
+    match foreground {
+        Ok(group) => group == host_group,
+        // A caller may supply a PTY on stdin without a controlling terminal.
+        Err(error) => error == Errno::ENOTTY && !controlling,
+    }
+}
+
+#[cfg(test)]
+mod tests;

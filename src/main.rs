@@ -48,6 +48,7 @@ mod help;
 mod output;
 mod render;
 mod term;
+mod termination;
 mod theme;
 mod ureqmw;
 mod xerr;
@@ -151,9 +152,21 @@ impl App {
                 window,
                 mode,
             };
-            return animate::run(request, appearance, |text| {
-                self.make_font_options(&settings, text)
-            });
+            let fonts = |text: &str| self.make_font_options(&settings, text);
+            return match request.source {
+                animate::Source::Cast(_) => animate::run(request, appearance, fonts),
+                animate::Source::Record { .. } => animate::run_with_recorder(
+                    request,
+                    appearance,
+                    fonts,
+                    Some("asciinema"),
+                    |command, started| {
+                        termination::with_sigterm_cleanup(|cancelled| {
+                            cast::record_with_cancellation(command, started, cancelled)
+                        })
+                    },
+                ),
+            };
         }
 
         let mut terminal = Terminal::new(term::Options {

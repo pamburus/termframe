@@ -6,7 +6,7 @@ use termwiz::surface::Change;
 
 use crate::{
     config::{
-        Number, PaddingOption, Settings,
+        Number, PaddingOption,
         mode::Mode,
         winstyle::{
             Font, Layers, Selective, SelectiveColor, Window, WindowBorder, WindowBorderColors,
@@ -14,7 +14,7 @@ use crate::{
             WindowTitle,
         },
     },
-    render::{FontMetrics, FontOptions, FontWeights, Options},
+    render::{FontMetrics, FontOptions, FontWeights},
     theme::Palette,
 };
 
@@ -22,10 +22,10 @@ trait Sample {
     fn sample() -> Self;
 }
 
-impl Sample for Options {
+impl Sample for PaintOptions {
     fn sample() -> Self {
-        Options {
-            settings: Default::default(),
+        PaintOptions {
+            drawing: test_drawing(),
             font: FontOptions {
                 family: vec!["Monospace".to_string()],
                 size: 12.0,
@@ -50,8 +50,6 @@ impl Sample for Options {
             window: WindowStyleConfig::default().window,
             title: Some("Sample Title".to_string()),
             mode: Mode::Light,
-            background: None,
-            foreground: None,
         }
     }
 }
@@ -511,8 +509,8 @@ fn test_make_window_integration_with_title() {
     };
 
     // Create Options with title
-    let options = Options {
-        settings: Default::default(),
+    let options = PaintOptions {
+        drawing: test_drawing(),
         font: FontOptions {
             family: vec!["Monospace".to_string()],
             size: 12.0,
@@ -537,12 +535,12 @@ fn test_make_window_integration_with_title() {
         window: window_config,
         title: Some("Test Title".to_string()),
         mode: Mode::Light,
-        background: None,
-        foreground: None,
     };
 
     // Call make_window to exercise title rendering paths
-    let window = make_window(&options, 200.0, 150.0, "");
+    let window = SvgRenderer::from(options)
+        .render_window((200.0, 150.0), "")
+        .unwrap();
     let result = window.around(screen);
 
     // Verify the result contains SVG content
@@ -598,8 +596,8 @@ fn test_make_window_integration_no_title() {
         },
     };
 
-    let options = Options {
-        settings: Rc::new(Settings::default()),
+    let options = PaintOptions {
+        drawing: test_drawing(),
         font: FontOptions {
             family: vec!["Monospace".to_string()],
             size: 12.0,
@@ -624,11 +622,11 @@ fn test_make_window_integration_no_title() {
         window: window_config,
         title: None,
         mode: Mode::Light,
-        background: None,
-        foreground: None,
     };
 
-    let window = make_window(&options, 200.0, 150.0, "");
+    let window = SvgRenderer::from(options)
+        .render_window((200.0, 150.0), "")
+        .unwrap();
     let result = window.around(screen);
     let svg_str = result.to_string();
     assert!(!svg_str.is_empty());
@@ -638,7 +636,7 @@ fn test_make_window_integration_no_title() {
 fn test_subclusters_plain() {
     let mut surface = Surface::new(5, 2);
     surface.add_change(Change::Text("a".into()));
-    let options = Options::sample();
+    let options = PaintOptions::sample();
 
     let lines = surface.screen_lines();
     let lines = lines.iter().collect_vec();
@@ -673,7 +671,7 @@ fn test_subclusters_plain() {
 fn test_subclusters_skip_builtin_glyphs() {
     let mut surface = Surface::new(6, 1);
     surface.add_change(Change::Text("a─b▌█c".into()));
-    let options = Options::sample();
+    let options = PaintOptions::sample();
 
     let lines = surface.screen_lines();
     let line = &lines[0];
@@ -688,7 +686,7 @@ fn test_subclusters_skip_builtin_glyphs() {
 fn test_subclusters_combining_characters() {
     let mut surface = Surface::new(5, 2);
     surface.add_change(Change::Text("◌́".into()));
-    let options = Options::sample();
+    let options = PaintOptions::sample();
 
     let lines = surface.screen_lines();
     let lines = lines.iter().collect_vec();
@@ -773,8 +771,8 @@ fn test_render_with_unresolved_font() {
     let mut surface = Surface::new(10, 1);
     surface.add_change(Change::Text("test".into()));
 
-    let options = Options::sample();
-    let renderer = SvgRenderer::new(options);
+    let options = PaintOptions::sample();
+    let renderer = SvgRenderer::from(options);
 
     let mut output = Vec::new();
     renderer.render(&surface, &mut output).unwrap();
@@ -796,7 +794,7 @@ fn test_render_underline_color() {
     surface.add_change(Change::AllAttributes(attrs));
     surface.add_change(Change::Text("test".into()));
 
-    let renderer = SvgRenderer::new(Options::sample());
+    let renderer = SvgRenderer::from(PaintOptions::sample());
     let mut output = Vec::new();
     renderer.render(&surface, &mut output).unwrap();
 
@@ -813,7 +811,7 @@ fn test_render_faint_builtin_glyphs() {
     surface.add_change(Change::AllAttributes(attrs));
     surface.add_change(Change::Text("╭─░▒".into()));
 
-    let renderer = SvgRenderer::new(Options::sample());
+    let renderer = SvgRenderer::from(PaintOptions::sample());
     let mut output = Vec::new();
     renderer.render(&surface, &mut output).unwrap();
     let svg = String::from_utf8(output).unwrap();
@@ -840,15 +838,15 @@ fn test_render_without_stroke_with_var_palette() {
     surface.add_change(Change::AllAttributes(CellAttributes::default()));
     surface.add_change(Change::Text("╭─".into()));
 
-    let mut settings = Settings::default();
-    settings.rendering.svg.stroke = None;
-    settings.rendering.svg.var_palette = true;
-    let options = Options {
-        settings: Rc::new(settings),
-        ..Options::sample()
+    let mut drawing = test_drawing();
+    drawing.stroke = None;
+    drawing.var_palette = true;
+    let options = PaintOptions {
+        drawing,
+        ..PaintOptions::sample()
     };
 
-    let renderer = SvgRenderer::new(options);
+    let renderer = SvgRenderer::from(options);
     let mut output = Vec::new();
     renderer.render(&surface, &mut output).unwrap();
     let svg = String::from_utf8(output).unwrap();
@@ -883,7 +881,7 @@ fn test_make_buttons_icon_kinds() {
         icon: icon(kind),
     };
 
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window.buttons = WindowButtons {
         position: WindowButtonsPosition::Left,
         shape: Some(WindowButtonShape::Circle),
@@ -904,7 +902,7 @@ fn test_make_buttons_icon_kinds() {
 
 #[test]
 fn test_make_buttons_icon_stroke() {
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window.buttons = WindowButtons {
         position: WindowButtonsPosition::Left,
         shape: None,
@@ -999,7 +997,11 @@ fn render_with_background_opacity(opacity: f32, window: bool) -> String {
 
 /// Renders a line of text with a shadow in the light mode, changed by `configure`,
 /// with the prefix of the element ids removed.
-fn render_with_options(opacity: f32, window: bool, configure: impl FnOnce(&mut Options)) -> String {
+fn render_with_options(
+    opacity: f32,
+    window: bool,
+    configure: impl FnOnce(&mut PaintOptions),
+) -> String {
     without_id_prefix(&render_with_shadow(opacity, window, Mode::Light, configure))
 }
 
@@ -1008,7 +1010,7 @@ fn render_with_shadow(
     opacity: f32,
     window: bool,
     mode: Mode,
-    configure: impl FnOnce(&mut Options),
+    configure: impl FnOnce(&mut PaintOptions),
 ) -> String {
     let mut attrs = CellAttributes::default();
     attrs.set_background(ColorAttribute::PaletteIndex(1));
@@ -1018,20 +1020,20 @@ fn render_with_shadow(
     surface.add_change(Change::AllAttributes(attrs));
     surface.add_change(Change::Text("cd".into()));
 
-    let mut settings = Settings::default();
-    settings.rendering.background_opacity = opacity.into();
-    settings.window.enabled = window;
-    settings.window.shadow = true;
-    let mut options = Options {
-        settings: Rc::new(settings),
+    let mut drawing = test_drawing();
+    drawing.background_opacity = opacity.into();
+    drawing.window.enabled = window;
+    drawing.window.shadow = true;
+    let mut options = PaintOptions {
+        drawing,
         mode,
-        ..Options::sample()
+        ..PaintOptions::sample()
     };
     options.window.shadow.enabled = true;
     configure(&mut options);
 
     let mut output = Vec::new();
-    SvgRenderer::new(options)
+    SvgRenderer::from(options)
         .render(&surface, &mut output)
         .unwrap();
     String::from_utf8(output).unwrap()
@@ -1114,12 +1116,12 @@ fn test_render_ids_unique_per_document() {
 fn test_render_drops_characters_xml_does_not_allow() {
     let bad = "\u{0}\u{1}\u{8}\u{B}\u{C}\u{E}\u{1F}\u{FFFE}\u{FFFF}";
 
-    let mut settings = Settings::default();
-    settings.window.enabled = true;
-    let mut options = Options {
-        settings: Rc::new(settings),
+    let mut drawing = test_drawing();
+    drawing.window.enabled = true;
+    let mut options = PaintOptions {
+        drawing,
         title: Some(format!("a{bad}b")),
-        ..Options::sample()
+        ..PaintOptions::sample()
     };
     options.font.family = vec![format!("Mono{bad}space")];
     options.font.faces = vec![FontFace {
@@ -1138,7 +1140,7 @@ fn test_render_drops_characters_xml_does_not_allow() {
     surface.add_change(Change::Text(format!("c{bad}d")));
 
     let mut output = Vec::new();
-    SvgRenderer::new(options)
+    SvgRenderer::from(options)
         .render(&surface, &mut output)
         .unwrap();
     let svg = String::from_utf8(output).unwrap();
@@ -1159,7 +1161,7 @@ fn test_render_drops_characters_xml_does_not_allow() {
 }
 
 /// Returns the window buttons as SVG.
-fn buttons_svg(options: &Options) -> String {
+fn buttons_svg(options: &PaintOptions) -> String {
     make_buttons(options, 100.0, "").to_string()
 }
 
@@ -1249,7 +1251,7 @@ fn test_render_title_bar_stays_opaque_with_translucent_background() {
     let fills = header_fills(&svg);
     assert_eq!(fills.len(), 2, "{svg}");
     assert_eq!(fills[0], "#ffffff", "{svg}");
-    let options = Options::sample();
+    let options = PaintOptions::sample();
     let header = options.window.header.color.resolve(options.mode);
     assert_eq!(fills[1], header.to_css_hex().to_string(), "{svg}");
 
@@ -1260,7 +1262,7 @@ fn test_render_title_bar_stays_opaque_with_translucent_background() {
 
 #[test]
 fn test_render_keeps_cells_of_dropped_characters() {
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.font.faces = vec![FontFace {
         family: "Monospace".into(),
         weight: FontWeight::Normal,
@@ -1275,7 +1277,7 @@ fn test_render_keeps_cells_of_dropped_characters() {
     surface.add_change(Change::Text("x\u{FFFE}y z".into()));
 
     let mut output = Vec::new();
-    SvgRenderer::new(options)
+    SvgRenderer::from(options)
         .render(&surface, &mut output)
         .unwrap();
     let svg = String::from_utf8(output).unwrap();
@@ -1295,7 +1297,7 @@ fn test_render_keeps_cells_of_dropped_characters() {
 
 #[test]
 fn test_make_buttons_square_paint() {
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window.buttons = WindowButtons {
         position: WindowButtonsPosition::Right,
         shape: Some(WindowButtonShape::Square),
@@ -1325,7 +1327,7 @@ fn test_make_buttons_square_paint() {
 
 /// Returns options with circle buttons of radius 5 at x 10, 30, ... and y 16, styled by `items`,
 /// the `[[window.buttons.items]]` tables of a window style.
-fn overlay_options(items: &str) -> Options {
+fn overlay_options(items: &str) -> PaintOptions {
     let style: WindowStyleConfig = toml::from_str(&format!(
         r##"
         [window]
@@ -1351,7 +1353,7 @@ fn overlay_options(items: &str) -> Options {
     ))
     .unwrap();
 
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window = style.window;
     options
 }
@@ -1521,7 +1523,7 @@ fn test_make_buttons_overlay_radius_rounded_to_zero() {
         ]
         "##,
     );
-    Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+    options.drawing.precision = 0;
 
     // An ellipse with a radius that rounds to zero draws nothing, so it is left out with its filter,
     // and the other layers are still drawn.
@@ -1542,7 +1544,7 @@ fn test_make_buttons_overlay_radius_rounded_to_zero() {
 
 #[test]
 fn test_make_buttons_overlay_under_stroke() {
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window.buttons = WindowButtons {
         position: WindowButtonsPosition::Left,
         shape: Some(WindowButtonShape::Circle),
@@ -1627,7 +1629,7 @@ fn test_make_buttons_shadow() {
     )
     .unwrap();
 
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window = style.window;
     options.mode = Mode::Light;
 
@@ -1783,7 +1785,7 @@ fn assert_blur_region_covers(svg: &str, filter: &str, sigma: f32, shape: [f32; 4
 fn test_shadow_filter_region_low_precision() {
     // The window shadow, with a blur and offsets that are rounded when written.
     let svg = render_with_options(1.0, true, |options| {
-        Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+        options.drawing.precision = 0;
         options.window.shadow.blur = Number::from(0.5);
         options.window.shadow.x = Number::from(-0.5);
         options.window.shadow.y = Number::from(-0.5);
@@ -1824,9 +1826,9 @@ fn test_shadow_filter_region_low_precision() {
         "##,
     )
     .unwrap();
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window = style.window;
-    Rc::make_mut(&mut options.settings).rendering.svg.precision = 0;
+    options.drawing.precision = 0;
 
     let svg = buttons_svg(&options);
     let id = url_ids(&svg, "filter")[0].to_owned();
@@ -1882,7 +1884,7 @@ fn test_make_buttons_shadow_shrunk_to_nothing() {
         "##,
     )
     .unwrap();
-    let mut options = Options::sample();
+    let mut options = PaintOptions::sample();
     options.window = style.window;
 
     for shape in [WindowButtonShape::Circle, WindowButtonShape::Square] {
@@ -1907,11 +1909,8 @@ fn test_make_buttons_shadow_shrunk_to_nothing() {
 
 #[test]
 fn test_static_svg_keeps_palette_and_font_face_together() {
-    let mut options = Options::sample();
-    Rc::make_mut(&mut options.settings)
-        .rendering
-        .svg
-        .var_palette = true;
+    let mut options = PaintOptions::sample();
+    options.drawing.var_palette = true;
     options.font.faces.push(FontFace {
         family: "Monospace".into(),
         weight: FontWeight::Normal,
@@ -1924,7 +1923,7 @@ fn test_static_svg_keeps_palette_and_font_face_together() {
     let mut surface = Surface::new(8, 1);
     surface.add_change("Hello");
     let mut output = Vec::new();
-    SvgRenderer::new(options)
+    SvgRenderer::from(options)
         .render(&surface, &mut output)
         .unwrap();
     let svg = String::from_utf8(output).unwrap();
@@ -1939,4 +1938,93 @@ fn test_static_svg_keeps_palette_and_font_face_together() {
     assert!(style.contains("@font-face {"));
     assert!(style.contains("url(https://example.org/demo.terminal.woff2)"));
     assert!(!style.contains("anim-frame-"));
+}
+
+pub(super) fn test_drawing() -> DrawingOptions {
+    DrawingOptions {
+        padding: PaddingOption::Symmetric {
+            horizontal: 0.8.into(),
+            vertical: 0.6.into(),
+        }
+        .resolve(),
+        line_height: 1.2.into(),
+        faint_opacity: 0.5.into(),
+        background_opacity: 1.0.into(),
+        bold_is_bright: false,
+        builtin_glyphs: true,
+        stroke: Some(0.025.into()),
+        precision: 3,
+        var_palette: false,
+        window: crate::render::WindowOptions {
+            enabled: true,
+            shadow: true,
+            margin: None,
+        },
+    }
+}
+
+#[test]
+fn legacy_renderer_options_preserve_colors_and_window_settings() {
+    let mut surface = Surface::new(2, 1);
+    surface.add_change("A");
+
+    for shadow in [false, true] {
+        let mut sample = PaintOptions::sample();
+        sample.window.shadow.enabled = true;
+        let mut settings = crate::config::Settings::default();
+        settings.window.enabled = true;
+        settings.window.shadow = shadow;
+        settings.window.margin = Some(PaddingOption::Uniform(17.0.into()));
+        let renderer = SvgRenderer::new(Options {
+            settings: Rc::new(settings),
+            font: sample.font,
+            theme: sample.theme,
+            window: sample.window,
+            title: sample.title,
+            mode: sample.mode,
+            background: Some(Color::from_rgba8(255, 0, 0, 255)),
+            foreground: Some(Color::from_rgba8(0, 255, 0, 255)),
+        });
+
+        let mut output = Vec::new();
+        Render::render(&renderer, &surface, &mut output).unwrap();
+        let svg = String::from_utf8(output).unwrap();
+        assert!(svg.contains("translate(17,17)"), "{svg}");
+        assert!(svg.contains("fill=\"#ff0000\""), "{svg}");
+        assert!(svg.contains("fill=\"#00ff00\""), "{svg}");
+
+        let document = roxmltree::Document::parse(&svg).unwrap();
+        let has_window_shadow = document.descendants().any(|node| {
+            node.has_tag_name("filter")
+                && node
+                    .attribute("id")
+                    .is_some_and(|id| id.ends_with("shadow"))
+        });
+        assert_eq!(has_window_shadow, shadow, "{svg}");
+    }
+}
+
+#[test]
+fn configured_bold_colors_select_the_bright_palette_entry() {
+    let mut attrs = CellAttributes::default();
+    attrs.set_intensity(Intensity::Bold);
+    attrs.set_foreground(ColorAttribute::PaletteIndex(1));
+    let mut surface = Surface::new(2, 1);
+    surface.add_change(Change::AllAttributes(attrs));
+    surface.add_change("A");
+
+    for (enabled, expected) in [(false, "#aa0000"), (true, "#ff5555")] {
+        let mut settings = crate::config::Settings::default();
+        settings.rendering.bold_is_bright = enabled;
+        let mut options = PaintOptions::sample();
+        options.drawing = (&settings).into();
+        let palette = &mut Rc::make_mut(&mut options.theme).palette;
+        palette[1] = Color::from_rgba8(0xaa, 0, 0, 255);
+        palette[9] = Color::from_rgba8(0xff, 0x55, 0x55, 255);
+
+        let svg = SvgRenderer::from(options)
+            .render_document(&surface)
+            .unwrap();
+        assert!(svg.contains(&format!("fill=\"{expected}\"")), "{svg}");
+    }
 }

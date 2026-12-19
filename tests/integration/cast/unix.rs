@@ -247,15 +247,17 @@ fn library_recording_preserves_host_sigterm_handling() {
             title: None,
             start_at: 0.0,
         };
-        let appearance = || {
-            let mut settings = Settings::default();
-            settings.window.enabled = true;
-            Appearance {
-                settings: std::rc::Rc::new(settings),
+        let mut settings = Settings::default();
+        settings.window.enabled = true;
+        let options = || animate::Options {
+            appearance: Appearance {
+                drawing: (&settings).into(),
                 theme: AdaptiveTheme::default().resolve(mode),
                 window: WindowStyleConfig::default().window,
                 mode,
-            }
+            },
+            env: &settings.env,
+            timing: settings.animation,
         };
         let fonts = |_: &str| {
             Ok(FontOptions {
@@ -274,7 +276,7 @@ fn library_recording_preserves_host_sigterm_handling() {
         let notices = Notices::write(move |message| {
             let _ = send_notice.send(message.to_owned());
         });
-        animate::run(request(), appearance(), fonts, notices.clone()).unwrap();
+        animate::run(request(), options(), fonts, notices.clone()).unwrap();
         assert_host_handler();
         assert!(RECEIVED.load(Ordering::SeqCst));
         assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
@@ -309,7 +311,7 @@ fn library_recording_preserves_host_sigterm_handling() {
                 Some(name) => recorder.with_backend(name),
                 None => recorder,
             };
-            animate::run_with_recorder(request, appearance(), fonts, recorder).unwrap();
+            animate::run_with_recorder(request, options(), fonts, recorder).unwrap();
             let rendered = fs::read_to_string(rendered_path).unwrap();
             let document = roxmltree::Document::parse(&rendered).unwrap();
             assert!(document.descendants().any(|node| {

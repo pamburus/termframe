@@ -102,7 +102,7 @@ impl App {
             return list_fonts(&defaults);
         }
 
-        let settings = Rc::new(opt.patch(defaults.clone()));
+        let settings = opt.patch(defaults.clone());
 
         let mode = settings.mode.into();
 
@@ -117,32 +117,31 @@ impl App {
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
 
         let appearance = Appearance {
-            settings: settings.clone(),
+            drawing: (&settings).into(),
             theme,
             window,
             mode,
         };
         let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
         if let Some(request) = opt.animation() {
-            return match request.source {
-                animate::Source::Cast(_) => {
-                    animate::run(request, appearance, fonts, animate::Notices::Ignore)
-                }
-                animate::Source::Record { .. } => animate::run_with_recorder(
-                    request,
+            return animate::run_with_recorder(
+                request,
+                animate::Options {
                     appearance,
-                    fonts,
-                    animate::LiveRecorder::new(
-                        |command, started| {
-                            termination::with_sigterm_cleanup(|cancelled| {
-                                cast::record_with_cancellation(command, started, cancelled)
-                            })
-                        },
-                        animate::Notices::write(write_notice),
-                    )
-                    .with_backend("asciinema"),
-                ),
-            };
+                    env: &settings.env,
+                    timing: settings.animation,
+                },
+                fonts,
+                animate::LiveRecorder::new(
+                    |command, started| {
+                        termination::with_sigterm_cleanup(|cancelled| {
+                            cast::record_with_cancellation(command, started, cancelled)
+                        })
+                    },
+                    animate::Notices::write(write_notice),
+                )
+                .with_backend("asciinema"),
+            );
         }
 
         let stdin = io::stdin();
@@ -171,7 +170,11 @@ impl App {
                 title: opt.title,
                 output,
             },
-            appearance,
+            screenshot::Options {
+                appearance,
+                env: settings.env.clone(),
+                syntax: settings.syntax.clone(),
+            },
             fonts,
         )
     }

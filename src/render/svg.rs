@@ -17,9 +17,10 @@ use termwiz::{
     surface::{Line, Surface, line::CellRef},
 };
 
-use super::{FontFace, FontStyle, FontWeight, Padding, Render, Theme, glyphs};
+use super::{
+    DrawingOptions, FontFace, FontStyle, FontWeight, Padding, PaintOptions, Render, Theme, glyphs,
+};
 use crate::config::{
-    Settings,
     types::Number,
     winstyle::{
         BlurredEllipse, LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape,
@@ -36,7 +37,10 @@ pub mod animation;
 
 /// A renderer for generating SVG representations of terminal surfaces.
 pub struct SvgRenderer {
-    options: Options,
+    options: PaintOptions,
+    window_margin: Padding,
+    background: Option<Color>,
+    foreground: Option<Color>,
 }
 
 /// Reuses equal groups by reference, so that several renderings placed in one document can share them.
@@ -186,10 +190,43 @@ impl WindowLayers {
 /// Class of the terminal screen element.
 const TERMINAL_CLASS: &str = "terminal";
 
+impl From<PaintOptions> for SvgRenderer {
+    /// Creates a painter from stable drawing inputs.
+    fn from(options: PaintOptions) -> Self {
+        let window_margin = options
+            .drawing
+            .window
+            .margin
+            .unwrap_or(options.window.margin)
+            .resolve()
+            .r2p(options.drawing.precision);
+        Self {
+            window_margin,
+            options,
+            background: None,
+            foreground: None,
+        }
+    }
+}
+
 impl SvgRenderer {
     /// Creates a new `SvgRenderer` with the given options.
     pub fn new(options: Options) -> Self {
-        Self { options }
+        let background = options.background;
+        let foreground = options.foreground;
+        Self {
+            background,
+            foreground,
+            ..Self::from(PaintOptions::from(options))
+        }
+    }
+
+    fn bg(&self) -> &Color {
+        self.background.as_ref().unwrap_or(&self.options.theme.bg)
+    }
+
+    fn fg(&self) -> &Color {
+        self.foreground.as_ref().unwrap_or(&self.options.theme.fg)
     }
 
     /// Renders a screen with its effective colors.
@@ -199,8 +236,8 @@ impl SvgRenderer {
     }
 
     fn apply_screen_colors(&mut self, screen: ScreenRef<'_>) {
-        self.options.background = Some(screen.background.convert());
-        self.options.foreground = Some(screen.foreground.convert());
+        self.background = Some(screen.background.convert());
+        self.foreground = Some(screen.foreground.convert());
     }
 
     /// Renders the given terminal surface to the specified target as an SVG.
@@ -224,10 +261,10 @@ impl SvgRenderer {
     /// definitions of other windows in the same document.
     pub fn render_window(&self, screen: (f32, f32), ids: &str) -> Option<WindowLayers> {
         let opt = &self.options;
-        opt.settings
+        opt.drawing
             .window
             .enabled
-            .then(|| make_window(opt, screen.0, screen.1, ids))
+            .then(|| make_window(opt, self.bg(), self.window_margin, screen, ids))
     }
 
     /// Renders the given terminal surface into layers for the caller to put together.
@@ -241,13 +278,13 @@ impl SvgRenderer {
         mut shared: Option<&mut dyn SharedDefinitions>,
     ) -> Result<Layers> {
         let opt = &self.options;
-        let cfg = &opt.settings;
+        let cfg = &opt.drawing;
 
-        let bg = opt.bg();
-        let fg = opt.fg();
+        let bg = self.bg();
+        let fg = self.fg();
 
-        let fp = cfg.rendering.svg.precision; // floating point precision
-        let lh = cfg.rendering.line_height.r2p(fp); // line height in em
+        let fp = cfg.precision; // floating point precision
+        let lh = cfg.line_height.r2p(fp); // line height in em
         let lh_p = (lh * opt.font.size).r2p(fp); // line height in pixels
         let fw = opt.font.metrics.width.r2p(fp); // font width in em
         let dimensions = surface.dimensions(); // surface dimensions in cells
@@ -261,11 +298,10 @@ impl SvgRenderer {
             (size.0 * opt.font.size).r2p(fp),
             (size.1 * opt.font.size).r2p(fp),
         );
-        let pad = (cfg.padding.resolve() * opt.font.size).r2p(fp); // padding in pixels
+        let pad = (cfg.padding * opt.font.size).r2p(fp); // padding in pixels
         let tyo = ((lh + opt.font.metrics.descender + opt.font.metrics.ascender) / 2.0).r2p(fp); // text y-offset in em
 
-        let mut palette =
-            PaletteBuilder::new(*bg, *fg, opt.theme.clone(), cfg.rendering.svg.var_palette);
+        let mut palette = PaletteBuilder::new(*bg, *fg, opt.theme.clone(), cfg.var_palette);
 
         let mut background = element::Rectangle::new()
             .set("width", "100%")
@@ -286,7 +322,7 @@ impl SvgRenderer {
 
         let resolve_fg = |palette: &mut PaletteBuilder, attrs: &CellAttributes| {
             let color = attrs.foreground();
-            if cfg.rendering.bold_is_bright && attrs.intensity() == Intensity::Bold {
+            if cfg.bold_is_bright && attrs.intensity() == Intensity::Bold {
                 palette.bright_fg(color)
             } else {
                 palette.fg(color)
@@ -302,8 +338,8 @@ impl SvgRenderer {
         };
 
         let resolve_opacity = |attrs: &CellAttributes| {
-            if attrs.intensity() == Intensity::Half && cfg.rendering.faint_opacity.f32() < 1.0 {
-                cfg.rendering.faint_opacity.f32()
+            if attrs.intensity() == Intensity::Half && cfg.faint_opacity.f32() < 1.0 {
+                cfg.faint_opacity.f32()
             } else {
                 1.0
             }
@@ -329,7 +365,7 @@ impl SvgRenderer {
         });
 
         let mut bg_group = element::Group::new();
-        if let Some(stroke) = opt.settings.rendering.svg.stroke {
+        if let Some(stroke) = opt.drawing.stroke {
             bg_group = bg_group.set("stroke-width", stroke.r2p(fp));
         }
 
@@ -351,7 +387,7 @@ impl SvgRenderer {
 
             let color = shape.key;
             let mut path = element::Path::new().set("fill", color.clone()).set("d", d);
-            if cfg.rendering.svg.stroke.is_some() {
+            if cfg.stroke.is_some() {
                 path = path.set("stroke", color);
             }
 
@@ -685,14 +721,14 @@ fn build_glyph_group(
     lines: &[Cow<'_, Line>],
     cols: usize,
     cell: glyphs::Cell,
-    opt: &Options,
+    opt: &PaintOptions,
     mut style: impl FnMut(&CellAttributes) -> (ColorStyle, f32),
 ) -> Option<element::Group> {
-    if !opt.settings.rendering.builtin_glyphs {
+    if !opt.drawing.builtin_glyphs {
         return None;
     }
 
-    let fp = opt.settings.rendering.svg.precision;
+    let fp = opt.drawing.precision;
 
     // Distinct colors and, for each color, its distinct opacities in ascending order.
     let mut colors: Vec<(ColorStyle, Vec<f32>)> = Vec::new();
@@ -845,7 +881,7 @@ fn build_glyph_group(
     }
 
     let mut group = element::Group::new();
-    let stroke = opt.settings.rendering.svg.stroke;
+    let stroke = opt.drawing.stroke;
     if let Some(stroke) = stroke {
         group = group.set("stroke-width", stroke.r2p(fp));
     }
@@ -1048,24 +1084,24 @@ fn trim_text_to_width(text: &str, available_width: f32, char_width: f32, ellipsi
 }
 
 /// Returns the opacity of the default background, or `None` if it is fully opaque.
-pub(crate) fn background_opacity(cfg: &Settings) -> Option<f32> {
-    let opacity = cfg.rendering.background_opacity.f32();
-    (opacity < 1.0).then(|| opacity.max(0.0).r2p(cfg.rendering.svg.precision))
+pub(crate) fn background_opacity(cfg: &DrawingOptions) -> Option<f32> {
+    let opacity = cfg.background_opacity.f32();
+    (opacity < 1.0).then(|| opacity.max(0.0).r2p(cfg.precision))
 }
 
 /// Creates an SVG representation of a window with the given options.
 ///
 /// The ids of its definitions start with `scope`.
-fn make_window(opt: &Options, width: f32, height: f32, scope: &str) -> WindowLayers {
+fn make_window(
+    opt: &PaintOptions,
+    bg: &Color,
+    margin: Padding,
+    (width, height): (f32, f32),
+    scope: &str,
+) -> WindowLayers {
     let scoped_id = |name: &str| id(&format!("{scope}{name}"));
-    let cfg = &opt.settings;
-    let fp = cfg.rendering.svg.precision; // floating point precision
-    let margin = cfg
-        .window
-        .margin
-        .unwrap_or(opt.window.margin)
-        .resolve()
-        .r2p(fp); // margin in pixels
+    let cfg = &opt.drawing;
+    let fp = cfg.precision; // floating point precision
     let height = (height + opt.window.header.height).r2p(fp);
     let border = &opt.window.border;
 
@@ -1141,7 +1177,7 @@ fn make_window(opt: &Options, width: f32, height: f32, scope: &str) -> WindowLay
     let header_id = scoped_id("header");
 
     // background
-    let mut background = body().set("fill", opt.bg().to_css_hex().to_string());
+    let mut background = body().set("fill", bg.to_css_hex().to_string());
     if let Some(opacity) = bg_opacity {
         background = background.set("fill-opacity", opacity);
     }
@@ -1171,7 +1207,7 @@ fn make_window(opt: &Options, width: f32, height: f32, scope: &str) -> WindowLay
         header_layers.push(
             header_shape
                 .clone()
-                .set("fill", opt.bg().to_css_hex().to_string())
+                .set("fill", bg.to_css_hex().to_string())
                 .into(),
         );
     }
@@ -1301,9 +1337,9 @@ fn make_window(opt: &Options, width: f32, height: f32, scope: &str) -> WindowLay
 /// # Returns
 ///
 /// A `Group` element containing the window buttons.
-fn make_buttons(opt: &Options, width: f32, scope: &str) -> element::Group {
+fn make_buttons(opt: &PaintOptions, width: f32, scope: &str) -> element::Group {
     let cfg = &opt.window.buttons;
-    let fp = opt.settings.rendering.svg.precision; // floating point precision
+    let fp = opt.drawing.precision; // floating point precision
 
     let (x, factor) = match cfg.position {
         WindowButtonsPosition::Left => (0.0, 1.0),
@@ -1437,7 +1473,7 @@ fn make_buttons(opt: &Options, width: f32, scope: &str) -> element::Group {
 /// `shape` makes the button's shape at a center, grown on every side, with its bounds as drawn.
 /// `shared` holds the ids of the definitions the buttons share, which are appended only once.
 fn append_button<N: svg::Node + Clone>(
-    opt: &Options,
+    opt: &PaintOptions,
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
     center: (f32, f32),
@@ -1451,14 +1487,14 @@ fn append_button<N: svg::Node + Clone>(
 /// Appends the shadow of a window button, if it has one that is not fully transparent,
 /// with the same arguments as [`append_button`]. It goes under all buttons, drawn before them.
 fn append_button_shadow<N: svg::Node>(
-    opt: &Options,
+    opt: &PaintOptions,
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
     center: (f32, f32),
     shared: &mut SharedNames,
     group: &mut element::Group,
 ) {
-    let fp = opt.settings.rendering.svg.precision; // floating point precision
+    let fp = opt.drawing.precision; // floating point precision
 
     let Some(shadow) = &cfg.shadow else {
         return;
@@ -1520,14 +1556,14 @@ fn blur_filter(region: (f32, f32, f32, f32), blur: f32) -> element::Filter {
 /// The overlays cover the fill only: with overlays, the stroke goes on a copy of the shape drawn last.
 /// `bounds` are the shape's bounds `[left, top, right, bottom]` as drawn.
 fn append_button_shape<N: svg::Node + Clone>(
-    opt: &Options,
+    opt: &PaintOptions,
     cfg: &WindowButton,
     shape: N,
     bounds: [f32; 4],
     shared: &mut SharedNames,
     group: &mut element::Group,
 ) {
-    let fp = opt.settings.rendering.svg.precision; // floating point precision
+    let fp = opt.drawing.precision; // floating point precision
 
     let fill = (cfg.fill.as_ref()).map_or("none".into(), |fill| {
         fill.resolve(opt.mode).to_css_hex().to_string()
@@ -1673,8 +1709,8 @@ where
 }
 
 /// Sets the stroke of a window button.
-fn set_button_stroke<N: svg::Node>(opt: &Options, cfg: &WindowButton, node: &mut N) {
-    let fp = opt.settings.rendering.svg.precision; // floating point precision
+fn set_button_stroke<N: svg::Node>(opt: &PaintOptions, cfg: &WindowButton, node: &mut N) {
+    let fp = opt.drawing.precision; // floating point precision
 
     if let Some(stroke) = &cfg.stroke {
         node.assign("stroke", stroke.resolve(opt.mode).to_css_hex().to_string());
@@ -1839,7 +1875,7 @@ impl RoundToPrecision for Padding {
 /// # Returns
 ///
 /// A tuple containing the font weight and style.
-fn font_params(attrs: &CellAttributes, opt: &Options) -> (FontWeight, FontStyle) {
+fn font_params(attrs: &CellAttributes, opt: &PaintOptions) -> (FontWeight, FontStyle) {
     let weight = match attrs.intensity() {
         Intensity::Normal => opt.font.weights.normal,
         Intensity::Bold => opt.font.weights.bold,
@@ -1871,7 +1907,7 @@ fn find_matching_font(
     ch: char,
     weight: FontWeight,
     style: FontStyle,
-    opt: &Options,
+    opt: &PaintOptions,
 ) -> Option<usize> {
     for (i, font) in opt.font.faces.iter().enumerate().rev() {
         if match_font_face(font, Some(weight), Some(style), ch) {
@@ -1907,7 +1943,11 @@ fn find_matching_font(
 /// # Returns
 ///
 /// A `Subclusters` iterator for iterating over the subclusters.
-fn subdivide<'a>(line: &'a Line, cluster: &'a CellCluster, opt: &'a Options) -> Subclusters<'a> {
+fn subdivide<'a>(
+    line: &'a Line,
+    cluster: &'a CellCluster,
+    opt: &'a PaintOptions,
+) -> Subclusters<'a> {
     let (weight, style) = font_params(&cluster.attrs, opt);
 
     Subclusters {
@@ -1928,7 +1968,7 @@ fn subdivide<'a>(line: &'a Line, cluster: &'a CellCluster, opt: &'a Options) -> 
 struct Subclusters<'a> {
     line: &'a Line,
     cluster: &'a CellCluster,
-    opt: &'a Options,
+    opt: &'a PaintOptions,
     chars: std::str::CharIndices<'a>,
     cell_range: Range<usize>,
     text_range: Range<usize>,
@@ -2000,7 +2040,7 @@ impl<'a> Iterator for Subclusters<'a> {
             let ch = next.str().chars().next();
 
             // Characters drawn as shapes are left out of the text.
-            if self.opt.settings.rendering.builtin_glyphs && ch.is_some_and(glyphs::is_builtin) {
+            if self.opt.drawing.builtin_glyphs && ch.is_some_and(glyphs::is_builtin) {
                 if let Some(segment) = self.split() {
                     return Some(segment);
                 }

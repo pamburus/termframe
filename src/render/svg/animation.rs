@@ -49,6 +49,14 @@ pub fn render_playback(
     playback: &CapturedPlayback<'_>,
     options: &render::Options,
 ) -> Result<String> {
+    render_paint_playback(playback, options.clone().into())
+}
+
+/// Renders playback with stable painter inputs and each frame’s effective colors.
+pub fn render_paint_playback(
+    playback: &CapturedPlayback<'_>,
+    options: render::PaintOptions,
+) -> Result<String> {
     let captured = playback.frames();
     let timing = playback.timing();
     let mut frames = Vec::with_capacity(captured.len());
@@ -59,10 +67,10 @@ pub fn render_playback(
     let background = crossfade.then(|| {
         crossfade::Background::new(
             captured.iter().map(|frame| frame.background.convert()),
-            background_opacity(&options.settings),
+            background_opacity(&options.drawing),
         )
     });
-    let mut renderer = SvgRenderer::new(options.clone());
+    let mut renderer = SvgRenderer::from(options);
     for (index, frame) in captured.iter().enumerate() {
         let screen = frame.screen();
         renderer.apply_screen_colors(screen);
@@ -78,7 +86,6 @@ pub fn render_playback(
             let ids = format!(
                 "anim-window-{}-",
                 renderer
-                    .options
                     .bg()
                     .to_css_hex()
                     .to_string()
@@ -89,7 +96,7 @@ pub fn render_playback(
         frames.push(artwork.frame(layers, frame_window, crossfade, &mut window));
     }
 
-    let faces = collect_font_faces(&options.font, used_faces)?;
+    let faces = collect_font_faces(&renderer.options.font, used_faces)?;
     let mut definitions = artwork.finish();
     artwork::share_paths(&mut frames, &mut definitions);
     let document = assemble(frames, timing, &faces, definitions, window, background)?;

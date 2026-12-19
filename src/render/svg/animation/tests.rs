@@ -6,7 +6,6 @@ use super::*;
 use crate::{
     animation::{self, CaptureOptions},
     config::{
-        Settings,
         mode::Mode,
         winstyle::{Window, WindowStyleConfig},
     },
@@ -100,7 +99,7 @@ fn assemble_handles_large_durations() {
 
 /// Options of an animation, as the use case derives them from the settings.
 struct Options {
-    settings: Rc<Settings>,
+    drawing: render::DrawingOptions,
     theme: Rc<Theme>,
     window: Window,
     mode: Mode,
@@ -115,19 +114,18 @@ fn render(capture: &Capture, options: &Options, font: FontOptions) -> Result<Str
         durations: capture.durations(options.max_idle),
         crossfade: options.crossfade,
     };
-    super::render(capture, &timing, &renderer_options(options, font))
+    let playback = CapturedPlayback::new(&capture.frames, &timing.durations, timing.crossfade)?;
+    super::render_paint_playback(&playback, renderer_options(options, font))
 }
 
-fn renderer_options(options: &Options, font: FontOptions) -> render::Options {
-    render::Options {
-        settings: options.settings.clone(),
+fn renderer_options(options: &Options, font: FontOptions) -> render::PaintOptions {
+    render::PaintOptions {
+        drawing: options.drawing.clone(),
         font,
         theme: options.theme.clone(),
         window: options.window.clone(),
         title: options.title.clone(),
         mode: options.mode,
-        background: None,
-        foreground: None,
     }
 }
 
@@ -146,7 +144,7 @@ fn still_and_captured_screens_paint_the_same_text_and_background() {
     terminal.feed(input.as_bytes(), std::io::sink()).unwrap();
 
     let options = test_render_options();
-    let still = SvgRenderer::new(renderer_options(&options, test_font()))
+    let still = SvgRenderer::from(renderer_options(&options, test_font()))
         .render_screen(terminal.screen())
         .unwrap();
     let animated = render(&capture, &options, test_font()).unwrap();
@@ -179,10 +177,10 @@ fn still_and_captured_screens_paint_the_same_text_and_background() {
 }
 
 fn test_render_options() -> Options {
-    let mut settings = Settings::default();
-    settings.window.enabled = false;
+    let mut drawing = super::super::tests::test_drawing();
+    drawing.window.enabled = false;
     Options {
-        settings: Rc::new(settings),
+        drawing,
         theme: Rc::new(test_theme()),
         window: WindowStyleConfig::default().window,
         mode: Mode::Dark,
@@ -211,9 +209,7 @@ fn render_capture_uses_each_frames_colors() {
 #[test]
 fn render_capture_renders_window_title() {
     let mut options = test_render_options();
-    let mut settings = (*options.settings).clone();
-    settings.window.enabled = true;
-    options.settings = Rc::new(settings);
+    options.drawing.window.enabled = true;
 
     let capture = capture_events(&[(0.0, "hello")]);
     let svg = render(&capture, &options, test_font()).unwrap();
@@ -294,9 +290,7 @@ fn render_capture_uses_each_frames_foreground() {
 #[test]
 fn render_capture_scopes_var_palette_per_frame() {
     let mut options = test_render_options();
-    let mut settings = (*options.settings).clone();
-    settings.rendering.svg.var_palette = true;
-    options.settings = Rc::new(settings);
+    options.drawing.var_palette = true;
 
     let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07"), (0.4, "B")]);
     let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
@@ -359,8 +353,8 @@ fn render_capture_shares_window_artwork_and_unchanged_rows() {
         (0.4, "\x1b]11;#ff0000\x07C"),
     ]);
     let mut options = test_render_options();
-    Rc::make_mut(&mut options.settings).window.enabled = true;
-    Rc::make_mut(&mut options.settings).window.shadow = true;
+    options.drawing.window.enabled = true;
+    options.drawing.window.shadow = true;
     options.window.shadow.enabled = true;
 
     let result = render(&capture, &options, test_font()).unwrap();
@@ -453,7 +447,7 @@ fn render_capture_shares_window_artwork_and_unchanged_rows() {
 fn crossfade_window_without_a_divider_paints_only_the_border_above_the_terminal() {
     let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
     let mut options = test_render_options();
-    Rc::make_mut(&mut options.settings).window.enabled = true;
+    options.drawing.window.enabled = true;
     options.crossfade = 0.1;
     options.window.header.border = None;
 
@@ -494,7 +488,7 @@ fn window_overlay<'a>(document: &'a roxmltree::Document<'a>) -> roxmltree::Node<
 fn crossfade_paints_the_window_divider_above_the_terminal() {
     let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
     let mut options = test_render_options();
-    Rc::make_mut(&mut options.settings).window.enabled = true;
+    options.drawing.window.enabled = true;
     options.crossfade = 0.1;
     options.window.header.border.as_mut().unwrap().width = 4.0.into();
 
@@ -520,7 +514,16 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
 fn render_rejects_missing_and_extra_durations() {
     let capture = capture_events(&[(0.0, "a"), (1.0, "b")]);
     assert_eq!(capture.frames.len(), 2);
-    let options = renderer_options(&test_render_options(), test_font());
+    let options = render::Options {
+        settings: Default::default(),
+        font: test_font(),
+        theme: Rc::new(test_theme()),
+        window: WindowStyleConfig::default().window,
+        mode: Mode::Dark,
+        title: None,
+        background: None,
+        foreground: None,
+    };
     for durations in [vec![1.0], vec![1.0, 1.0, 1.0]] {
         let timing = Timing {
             durations,

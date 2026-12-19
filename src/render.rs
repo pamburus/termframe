@@ -7,7 +7,7 @@ use termwiz::surface::Surface;
 
 // local imports
 use crate::{
-    config::{Padding, Settings, mode::Mode, winstyle::Window},
+    config::{Padding, PaddingOption, Settings, mode::Mode, types::Number, winstyle::Window},
     fontformat::FontFormat,
     theme::Theme,
 };
@@ -27,7 +27,7 @@ pub trait Render {
     fn render(&self, surface: &Surface, target: &mut dyn io::Write) -> Result<()>;
 }
 
-/// Options for configuring the rendering `environment.
+/// Legacy rendering options accepted at the SVG entry points.
 #[derive(Debug, Clone)]
 pub struct Options {
     pub settings: Rc<Settings>,
@@ -49,6 +49,74 @@ impl Options {
     /// Get the foreground color, falling back to the theme's foreground color if not set.
     pub fn fg(&self) -> &Color {
         self.foreground.as_ref().unwrap_or(&self.theme.fg)
+    }
+}
+
+/// Stable inputs to the SVG painter.
+#[derive(Debug, Clone)]
+pub struct PaintOptions {
+    pub drawing: DrawingOptions,
+    pub font: FontOptions,
+    pub theme: Rc<Theme>,
+    pub window: Window,
+    pub title: Option<String>,
+    pub mode: Mode,
+}
+
+/// Layout and drawing choices shared by still and animated SVGs.
+#[derive(Debug, Clone)]
+pub struct DrawingOptions {
+    pub padding: Padding,
+    pub line_height: Number,
+    pub faint_opacity: Number,
+    pub background_opacity: Number,
+    pub bold_is_bright: bool,
+    pub builtin_glyphs: bool,
+    pub stroke: Option<Number>,
+    pub precision: u8,
+    pub var_palette: bool,
+    pub window: WindowOptions,
+}
+
+/// Window drawing options used with the resolved window style.
+#[derive(Debug, Clone)]
+pub struct WindowOptions {
+    pub enabled: bool,
+    pub shadow: bool,
+    pub margin: Option<PaddingOption>,
+}
+
+impl From<&Settings> for DrawingOptions {
+    fn from(settings: &Settings) -> Self {
+        Self {
+            padding: settings.padding.resolve(),
+            line_height: settings.rendering.line_height,
+            faint_opacity: settings.rendering.faint_opacity,
+            background_opacity: settings.rendering.background_opacity,
+            bold_is_bright: settings.rendering.bold_is_bright,
+            builtin_glyphs: settings.rendering.builtin_glyphs,
+            stroke: settings.rendering.svg.stroke,
+            precision: settings.rendering.svg.precision,
+            var_palette: settings.rendering.svg.var_palette,
+            window: WindowOptions {
+                enabled: settings.window.enabled,
+                shadow: settings.window.shadow,
+                margin: settings.window.margin,
+            },
+        }
+    }
+}
+
+impl From<Options> for PaintOptions {
+    fn from(options: Options) -> Self {
+        Self {
+            drawing: options.settings.as_ref().into(),
+            font: options.font,
+            theme: options.theme,
+            window: options.window,
+            title: options.title,
+            mode: options.mode,
+        }
     }
 }
 

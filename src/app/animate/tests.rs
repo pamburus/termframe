@@ -5,6 +5,7 @@ use std::rc::Rc;
 use super::*;
 use crate::{
     config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
+    render,
     testing::*,
 };
 

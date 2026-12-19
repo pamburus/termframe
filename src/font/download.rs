@@ -1,4 +1,4 @@
-use std::{result::Result, sync::LazyLock, time::Duration};
+use std::{path::Path, result::Result, sync::LazyLock, time::Duration};
 
 use anyhow::anyhow;
 use exponential_backoff::Backoff;
@@ -6,19 +6,47 @@ use ureq::{Agent, Body, Error, http::Response};
 use url::Url;
 
 use super::{FontFile, Location, Result as FontResult};
-use crate::ureqmw::proxy;
+use crate::ureqmw::{cache, proxy};
 
 // retry loop backoff configuration
 static BACKOFF: LazyLock<Backoff> =
     LazyLock::new(|| Backoff::new(8, Duration::from_secs(1), Some(Duration::from_secs(15))));
 
+/// Downloads font files with a shared HTTP agent and on-disk response cache.
+pub struct CachedDownloader {
+    agent: Agent,
+    cache: cache::CacheMiddleware,
+}
+
+impl CachedDownloader {
+    /// Creates a downloader that stores cached responses in the supplied directory.
+    pub fn new(cache_dir: &Path) -> Self {
+        Self {
+            agent: font_agent(),
+            cache: cache::new(cache_dir),
+        }
+    }
+
+    /// Loads a font from a URL, using the cached response when available.
+    pub fn load(&self, url: Url) -> FontResult<FontFile> {
+        FontFile::load_url_with(url, |url| {
+            self.cache
+                .get_or_fetch(url, || proxy::get(&self.agent, url))
+        })
+    }
+}
+
+fn font_agent() -> Agent {
+    Agent::config_builder()
+        .tls_config(proxy::tls_config())
+        .build()
+        .new_agent()
+}
+
 impl FontFile {
     /// Load a font file from a URL.
     pub fn load_url(url: Url) -> FontResult<Self> {
-        let agent = Agent::config_builder()
-            .tls_config(proxy::tls_config())
-            .build()
-            .new_agent();
+        let agent = font_agent();
         Self::load_url_with(url, |url| proxy::get(&agent, url))
     }
 

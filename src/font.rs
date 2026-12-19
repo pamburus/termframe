@@ -18,6 +18,8 @@ use crate::fontformat::FontFormat;
 
 mod download;
 
+pub use download::CachedDownloader;
+
 /// Represents a font file with its location and data.
 #[allow(dead_code)]
 pub struct FontFile {

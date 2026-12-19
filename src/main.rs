@@ -12,7 +12,6 @@ use anyhow::Context;
 use base64::prelude::*;
 use bitvec::prelude::*;
 use clap::{CommandFactory, Parser};
-use csscolorparser::Color;
 use enumset_ext::EnumSetExt;
 use env_logger::{self as logger};
 use itertools::Itertools;
@@ -20,42 +19,23 @@ use portable_pty::CommandBuilder;
 use rayon::prelude::*;
 
 // local imports
-use config::{
-    Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
-    winstyle::WindowStyleConfig,
+use termframe::{
+    Convert, animate, cast, cli, command,
+    config::{
+        self, Load, Patch, Settings, app_dirs, load::ItemInfo, theme::ThemeConfig,
+        winstyle::WindowStyleConfig,
+    },
+    error::{AppInfoProvider, Result, UsageRequest, UsageResponse},
+    font::{self, CachedDownloader, FontFile},
+    fontformat::FontFormat,
+    help,
+    render::{self, CharSet, CharSetFn, svg::SvgRenderer},
+    syntax,
+    term::{self, Terminal},
+    theme::{AdaptiveTheme, Theme},
 };
-use error::{AppInfoProvider, Result, UsageRequest, UsageResponse};
-use font::FontFile;
-use fontformat::FontFormat;
-use render::{CharSet, CharSetFn, svg::SvgRenderer};
-use term::Terminal;
-use termframe::syntax;
-use termwiz::color::SrgbaTuple;
-use theme::{AdaptiveTheme, Theme};
 
-// private modules
-mod animate;
-mod animation;
-mod appdirs;
-mod cast;
-mod cli;
-mod command;
-mod config;
-mod error;
-mod font;
-mod fontformat;
-mod help;
-mod output;
-mod render;
-mod term;
 mod termination;
-mod theme;
-mod ureqmw;
-mod xerr;
-
-// test utilities
-#[cfg(test)]
-mod testing;
 
 /// Entry point of the application
 fn main() {
@@ -79,19 +59,13 @@ impl AppInfoProvider for AppInfo {
 
 /// Represents the application
 struct App {
-    font_http: Option<(ureq::Agent, ureqmw::cache::CacheMiddleware)>,
+    font_http: Option<CachedDownloader>,
 }
 
 impl App {
     /// Creates a new instance of the application
     fn new() -> Self {
-        let font_http = app_dirs().map(|dirs| {
-            let agent = ureq::Agent::config_builder()
-                .tls_config(ureqmw::proxy::tls_config())
-                .build()
-                .new_agent();
-            (agent, ureqmw::cache::new(&dirs.cache_dir))
-        });
+        let font_http = app_dirs().map(|dirs| CachedDownloader::new(&dirs.cache_dir));
 
         Self { font_http }
     }
@@ -448,10 +422,8 @@ impl App {
         match location {
             font::Location::File(path) => Ok(FontFile::load_file(path)?),
             font::Location::Url(url) => {
-                if let Some((agent, cache)) = &self.font_http {
-                    Ok(FontFile::load_url_with(url, |url| {
-                        cache.get_or_fetch(url, || ureqmw::proxy::get(agent, url))
-                    })?)
+                if let Some(downloader) = &self.font_http {
+                    Ok(downloader.load(url)?)
                 } else {
                     Ok(FontFile::load_url(url)?)
                 }
@@ -637,41 +609,3 @@ const DEFAULT_FONT_METRICS: render::FontMetrics = render::FontMetrics {
     ascender: 1.02,
     descender: -0.3,
 };
-
-/// Trait for converting between types
-trait Convert<T> {
-    fn convert(&self) -> T;
-}
-
-impl Convert<render::FontWeight> for config::FontWeight {
-    fn convert(&self) -> render::FontWeight {
-        match self {
-            config::FontWeight::Normal => render::FontWeight::Normal,
-            config::FontWeight::Bold => render::FontWeight::Bold,
-            config::FontWeight::Fixed(weight) => render::FontWeight::Fixed(*weight),
-        }
-    }
-}
-
-impl Convert<render::FontWeights> for config::FontWeights {
-    fn convert(&self) -> render::FontWeights {
-        render::FontWeights {
-            normal: self.normal.convert(),
-            bold: self.bold.convert(),
-            faint: self.faint.convert(),
-        }
-    }
-}
-
-impl Convert<SrgbaTuple> for Color {
-    fn convert(&self) -> SrgbaTuple {
-        let x = self.to_rgba8();
-        (x[0], x[1], x[2], x[3]).into()
-    }
-}
-
-impl Convert<Color> for SrgbaTuple {
-    fn convert(&self) -> Color {
-        self.as_rgba_u8().into()
-    }
-}

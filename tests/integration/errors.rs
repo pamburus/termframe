@@ -42,3 +42,22 @@ fn missing_font_file_is_rejected() {
     assert!(error.contains("failed to load font"), "{error}");
     assert!(error.contains("missing-font.ttf"), "{error}");
 }
+
+#[cfg(unix)]
+#[test]
+fn missing_config_is_reported_before_decoding_forwarded_arguments() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.toml");
+    let output = Termframe::new([
+        OsStr::new("--config"),
+        missing.as_os_str(),
+        OsStr::new("--"),
+        OsStr::new("echo"),
+        OsStr::from_bytes(b"\xff"),
+    ])
+    .run();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("missing.toml"));
+}

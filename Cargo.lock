@@ -3621,6 +3621,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "settings-bindings"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "sha-1"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3935,7 +3944,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.16"
+version = "0.12.0-alpha.17"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3981,6 +3990,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_plain",
+ "settings-bindings",
  "sha2 0.11.3",
  "shell-escape",
  "signal-hook",

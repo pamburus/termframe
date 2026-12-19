@@ -144,15 +144,15 @@ jobs:
           scripts/test-theme-changes.py
 
       - name: Install Cargo Binstall
-        uses: cargo-bins/cargo-binstall@4d49f1d1ac88532b821c23d8f99c7ead3753d536 # v1.29.0
+        uses: cargo-bins/cargo-binstall@61bf47cba4e290bf1ba43faad383b29f44f7e5c6 # v1.30.0
         with:
-          version: "1.29.0"
+          version: "1.30.0"
 
       - name: Install and run a GitHub release with Cargo Binstall
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          [[ "$(cargo binstall -V)" == "1.29.0" ]]
+          [[ "$(cargo binstall -V)" == "1.30.0" ]]
           # Read the candidate manifest while fetching binaries from a published release.
           checkout="$(git rev-parse --show-toplevel)"
           source="file:///${checkout#/}"

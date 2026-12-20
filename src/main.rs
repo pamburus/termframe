@@ -3,6 +3,7 @@ use std::{
     io::{self, IsTerminal, stdout},
     process,
     rc::Rc,
+    time::Duration,
 };
 
 // third-party imports
@@ -164,7 +165,7 @@ impl App {
                 program,
                 args: &opt.args,
                 prompt: opt.show_command.then_some(opt.command_prompt.as_str()),
-                timeout: std::time::Duration::from_secs(opt.timeout),
+                timeout: Duration::from_secs(opt.timeout),
             }
         } else {
             let stdin = io::stdin();

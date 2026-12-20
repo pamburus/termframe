@@ -39,6 +39,66 @@ The test matrix still builds and tests each host. Rust artifacts use the existin
 
 Keep experimental rules advisory until clean and failing fixtures demonstrate the expected exit status and actionable diagnostics. Review the baseline before changing a rule to blocking and record accepted debt by rule and path in a removal issue. Record cold and warm timings with the same toolchain and fixture. For tool upgrades, run the same fixtures on both versions and restore the previous pin to verify rollback. Keep TOML formatting rollout under #946 and expanded asset checks under #927.
 
+### Rust type imports
+
+Prefer the shortest name that clearly identifies a type in the current scope.
+Import types directly for type references and associated calls, including a
+single call such as `Duration::from_secs(1)` after `use std::time::Duration;`.
+
+When two types share a name, give the type most relevant to the module the
+short name. Import the other type's parent, as in `time::Duration`, or use a
+higher-level parent when it makes the origin clearer. Use the full path when a
+shorter parent name is taken or misleading. Use an alias such as `StdDuration`
+when it improves clarity, especially for repeated conflicts. Keep familiar
+qualifications such as `io::Result` when they identify the error type.
+
+This convention covers type references and associated calls. Free functions,
+imports, re-exports and explicit trait disambiguation are outside its scope.
+
+Run these advisory checks separately so each diagnostic has one source.
+
+```sh
+cargo clippy --locked --workspace --all-targets --all-features -- --force-warn unused_qualifications
+cargo clippy --locked --workspace --all-targets --all-features -- --force-warn clippy::absolute_paths
+```
+
+The workspace trial on macOS with Clippy 1.100 at `9754c6e` found 117 rustc
+locations and 309 Clippy locations, with 19 shared locations. Rustc also flags
+qualified derives in `src/cli.rs`. Clippy flagged the timeout constructor in
+`src/main.rs` at 167:26 before it was changed to use the direct import.
+Keep both checks advisory and inspect suggestions before editing. When the
+checks overlap, start with the rustc diagnostic.
+
+Clippy defaults to a two-segment limit. Raising it to three silences both
+`std::time::Duration` and the necessary full path in the collision fixture.
+Allowing all of `std` also hides the direct-import opportunities. See the
+[Clippy configuration reference](https://doc.rust-lang.org/clippy/lint_configuration.html#absolute-paths-max-segments).
+Use [#997](https://github.com/pamburus/termframe/issues/997) to assess a
+resolved type-path check that can account for collisions. Which type deserves
+the short name remains a review decision. Handle broader cleanup separately.
+
+To reproduce the fixture, run from the repository root. Repeat with
+`--cfg test` to select the alternate import and with `--cfg probe` to add
+deliberately overqualified cases. Each run of the block uses a fresh scratch
+directory.
+
+```sh
+(
+  out_dir=$(mktemp -d) || exit 1
+  trap 'rm -rf -- "$out_dir"' EXIT
+  rustc --edition=2024 --crate-type=lib --emit=metadata -W unused_qualifications \
+    --out-dir "$out_dir" build/import-lint/paths.rs || exit 1
+  clippy-driver --edition=2024 --crate-type=lib --emit=metadata -W clippy::absolute_paths \
+    --out-dir "$out_dir" build/import-lint/paths.rs
+)
+```
+
+Rustc is silent without `--cfg probe` and reports the two redundant paths in
+`direct` with it. Clippy always reports the full path in `collision` and
+reports five additional paths in `direct` and `missing_import` with the
+probe enabled. Both miss the shorter-import opportunity in `parent_only`.
+The results are the same with the alternate cfg import.
+
 ## Workflow
 
 1. **Issue first.** Each problem or feature gets its own GitHub issue before work starts. If you discover an unrelated problem along the way, file a separate issue for it rather than fixing it in the same change.

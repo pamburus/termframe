@@ -1,4 +1,4 @@
-FROM nixos/nix:2.36.0
+FROM nixos/nix:2.36.1
 
 # Configure Nix to enable flakes and nix-command
 ENV NIX_CONFIG="experimental-features = nix-command flakes"

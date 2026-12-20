@@ -22,7 +22,35 @@ defaults:
     shell: bash -euxo pipefail {0}
 
 jobs:
+  classify:
+    if: github.event_name == 'pull_request' && github.head_ref != 'update-themes'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    outputs:
+      kinds: ${{ steps.paths.outcome == 'success' && steps.paths.outputs.kinds || '' }}
+    steps:
+      - name: Checkout PR merge commit and its history
+        id: checkout
+        timeout-minutes: 2
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed paths
+        id: paths
+        timeout-minutes: 1
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 build/ci/classify-pr.py "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: classify
+    if: ${{ !cancelled() }}
     # Platform names keep required check names stable when runner versions change
     name: test (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
@@ -36,20 +64,24 @@ jobs:
           - platform: windows
             os: windows-2025
 
+    env:
+      RUN_BUILD_CHECKS: &run-build-checks ${{ needs.classify.result != 'success' || needs.classify.outputs.kinds != '["documentation"]' }}
+
     steps:
       - name: Checkout repository
+        if: env.RUN_BUILD_CHECKS == 'true' || matrix.platform == 'linux'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && 2 || 1 }}
 
       - name: Install Python
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
 
       - name: Install uv
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: '3.12'
@@ -60,7 +92,7 @@ jobs:
 
       # Theme updates bump the version the way `just bump` does, at the level that the theme changes call for.
       - name: Check the theme update version against its base
-        if: matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && github.event.pull_request.head.repo.full_name == github.repository
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           # GitHub checks out the test merge commit. Its first parent is the PR base.
           base_version=$(git show HEAD^1:Cargo.toml | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["package"]["version"])')
@@ -83,8 +115,10 @@ jobs:
           PY
 
       - uses: ./.github/actions/setup-unzip
+        if: env.RUN_BUILD_CHECKS == 'true'
 
       - name: Setup Rust cache
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
@@ -92,34 +126,35 @@ jobs:
             tools/tasks -> target
 
       - name: Setup taplo
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: uncenter/setup-taplo@b18c8c8302695fe63d6853bc004006215ac52b91 # v2
 
       - name: Setup tombi
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: tombi-toml/setup-tombi@8b065414db3c89093b6300c6910167ffe30cd621 # v1.12.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Just and Nextest
+        if: env.RUN_BUILD_CHECKS == 'true' || matrix.platform == 'linux'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: just,nextest
+          tool: ${{ env.RUN_BUILD_CHECKS == 'true' && 'just,nextest' || 'just' }}
 
       - name: Install cargo-deny
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-deny@0.22.3
 
       - name: Check dependency sources and bans
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: |
           cargo deny --workspace --locked --all-features check sources bans
           cargo deny --manifest-path tools/tasks/Cargo.toml --config deny.toml --workspace --locked --all-features check sources bans
 
       - name: Install cargo-machete
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         id: install-machete
         continue-on-error: true
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
@@ -127,39 +162,39 @@ jobs:
           tool: cargo-machete@0.10.1
 
       - name: Report potentially unused direct dependencies
-        if: steps.install-machete.outcome == 'success'
+        if: env.RUN_BUILD_CHECKS == 'true' && steps.install-machete.outcome == 'success'
         continue-on-error: true
         run: cargo machete
 
       - name: Read architecture linter version
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         id: architecture-version
         run: echo "version=$(just --evaluate arch-lint-version)" >> "$GITHUB_OUTPUT"
 
       - name: Install arch-lint
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: arch-lint-cli@${{ steps.architecture-version.outputs.version }}
 
       - name: Prepare ast-grep
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just setup ast-grep
 
       - name: Check generated configuration schemas
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-generated-schemas
 
       - name: Validate TOML configs and themes with taplo
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-taplo
 
       - name: Validate TOML configs and themes with tombi
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-tombi
 
       - name: Smoke test recipes without Bash on Windows
-        if: matrix.platform == 'windows'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'windows'
         shell: pwsh
         run: |
           $env:PATH = ($env:PATH -split ';' | Where-Object {
@@ -176,20 +211,22 @@ jobs:
           exit 0
 
       - name: Run Clippy
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: just lint
 
       - name: Lint task runner
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: cargo clippy --locked --manifest-path tools/tasks/Cargo.toml --all-targets
 
       - name: Install latest nightly
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: nightly
           components: rustfmt
 
       - name: Check formatting
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just fmt-check-rust
 
       - name: Cache npm downloads
@@ -201,54 +238,77 @@ jobs:
 
       - name: Lint Markdown
         if: matrix.platform == 'linux'
-        run: just lint-markdown
+        run: |
+          test -f .markdownlint.json
+          version=$(just --evaluate markdownlint-version)
+          status=0
+          output=$(npm exec --prefer-offline --yes --package="markdownlint-cli2@${version:?}" -- markdownlint-cli2 '*.{md,markdown}') || status=$?
+          printf '%s\n' "$output"
+          if (( status != 0 )); then
+            exit "$status"
+          fi
+          if ! grep -Eq '^Linting: [1-9][0-9]*([[:space:]]|$)' <<< "$output"; then
+            echo "markdownlint did not report scanning any files" >&2
+            exit 1
+          fi
 
       - name: Build
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: cargo build --locked --verbose --benches --workspace
 
       - name: Run tests
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: just test --locked
 
       - name: Run doctests
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: just test-docs
 
       - name: Run executable
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: cargo run --locked
 
 
       # The README shows these screenshots, so a change to the command-line options must regenerate them
       - name: Check the help screenshots
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-help
 
       # The build regenerates the theme aliases and the schema directives, so they must be committed as the build writes them
       - name: Check the generated assets
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-assets
 
       # In a required job, so that a failing script test blocks merging
       - name: Test the repository scripts
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just test-scripts
 
       - name: Test dependency repair
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: bash build/ci/test-security-update.sh
 
+
+      - name: Test PR path classification
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
+        run: python3 build/ci/test-classify-pr.py
+
       - name: Check Rust module dependencies
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-architecture
 
       - name: Check platform implementation boundaries
-        if: matrix.platform == 'linux'
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-platform-implementations
 
       - name: Install Cargo Binstall
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: cargo-bins/cargo-binstall@61bf47cba4e290bf1ba43faad383b29f44f7e5c6 # v1.30.0
         with:
           version: "1.30.0"
 
       - name: Install and run a GitHub release with Cargo Binstall
+        if: env.RUN_BUILD_CHECKS == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -287,6 +347,8 @@ jobs:
 
   # Builds the release targets that use cross, the way the release workflow does
   cross-build:
+    needs: classify
+    if: ${{ !cancelled() }}
     name: cross-build (${{ matrix.target }})
     runs-on: ubuntu-26.04
     strategy:
@@ -299,34 +361,41 @@ jobs:
           - aarch64-unknown-linux-musl
 
     env:
+      RUN_BUILD_CHECKS: *run-build-checks
       # renovate: datasource=crate depName=cross
       CROSS_VERSION: "0.2.5"
       CARGO_TERM_COLOR: never
 
     steps:
       - name: Checkout repository
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Rust cache
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
 
       - name: Install cross
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cross@${{ env.CROSS_VERSION }}
 
       - name: Point schema references to the current version
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: |
           VERSION=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "termframe") | .version')
           build/ci/update-schema-refs.sh "${{ github.repository }}" "${VERSION:?}"
 
       - name: Build
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: cross build --release --locked --target ${{ matrix.target }} 2>&1 | tee build.log
 
       # Build script warnings do not fail the build, but they show up in release builds
       - name: Check for warnings
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: |
           if grep -E '^warning' build.log; then
             echo "::error::build produced warnings"
@@ -335,7 +404,7 @@ jobs:
 
       # Release binaries for glibc targets must run on older distributions
       - name: Check required glibc version
-        if: endsWith(matrix.target, '-linux-gnu')
+        if: env.RUN_BUILD_CHECKS == 'true' && endsWith(matrix.target, '-linux-gnu')
         env:
           MAX_GLIBC: "2.23"
         run: |
@@ -389,6 +458,10 @@ jobs:
 
   # Rehearses the part of a release that publishes nothing
   release-dry-run:
+    needs: classify
+    if: >-
+      !cancelled() && (needs.classify.result != 'success' ||
+      needs.classify.outputs.kinds != '["documentation"]')
     runs-on: ubuntu-26.04
 
     steps:
@@ -411,6 +484,8 @@ jobs:
 
   # Release targets that the test and cross-build jobs do not compile
   target-build:
+    needs: classify
+    if: ${{ !cancelled() }}
     name: target-build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -422,24 +497,38 @@ jobs:
           - target: aarch64-pc-windows-msvc
             os: windows-2025
 
+    env:
+      RUN_BUILD_CHECKS: *run-build-checks
+
     steps:
       - name: Checkout repository
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-unzip
+        if: env.RUN_BUILD_CHECKS == 'true'
 
       - name: Setup Rust cache
+        if: env.RUN_BUILD_CHECKS == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
 
       - name: Add target
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: rustup target add ${{ matrix.target }}
 
       - name: Build
+        if: env.RUN_BUILD_CHECKS == 'true'
         run: cargo build --release --locked --target ${{ matrix.target }}
 
   test-nix:
+    needs: classify
+    if: >-
+      !cancelled() && (needs.classify.result != 'success' ||
+      (needs.classify.outputs.kinds != '["documentation"]' &&
+       needs.classify.outputs.kinds != '["release-and-security-tooling"]' &&
+       needs.classify.outputs.kinds != '["documentation","release-and-security-tooling"]'))
     runs-on: ubuntu-26.04
 
     steps:

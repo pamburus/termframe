@@ -3,29 +3,56 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 WITNESSES = {
-    "test": {"Run Clippy": "platform", "Lint Markdown": "markdown"},
+    "test": {"Run Clippy": "platform:${{ matrix.platform }}", "Lint Markdown": "markdown"},
     "cross-build": {"Build": "cross"},
     "target-build": {"Build": "target"},
     "test-nix": {"Run nix build": "nix"},
     "release-dry-run": {"Prepare release": "release"},
     "coverage": {"Generate code coverage": "coverage"},
 }
-FULL = {marker for job in WITNESSES.values() for marker in job.values()}
+PLATFORMS = ("linux", "macos", "windows")
+PLATFORM_MARKER = WITNESSES["test"]["Run Clippy"]
+PLATFORM_CHECKS = {f"platform:{platform}" for platform in PLATFORMS}
+FULL = {marker for job in WITNESSES.values() for marker in job.values()} - {PLATFORM_MARKER} | PLATFORM_CHECKS
 CASES = {
     "documentation": ("pull_request", ["documentation"], 0, 0, False, {"coverage", "markdown"}),
     "maintenance": ("pull_request", ["release-and-security-tooling"], 0, 0, False, FULL - {"nix"}),
     "mixed": ("pull_request", ["documentation", "rust"], 0, 0, False, FULL),
     "unknown": ("pull_request", ["documentation", "other"], 0, 0, False, FULL),
     "checkout-failure": ("pull_request", None, 1, 0, False, FULL),
+    "classifier-run-failure": ("pull_request", None, 0, 1, False, FULL),
     "output-then-failure": ("pull_request", ["documentation"], 0, 1, False, FULL),
+    "pin-output-then-failure": ("pull_request", ["action-pins"], 0, 1, False, FULL),
     "selected-check-failure": ("pull_request", ["rust"], 0, 0, True, FULL),
+    "classifier-pin-setup-failure": ("pull_request", ["action-pins"], 0, 0, False, FULL),
+    "classifier-pin-initialization-failure": ("pull_request", ["action-pins"], 0, 0, False, FULL),
+    "classifier-job-timeout": ("pull_request", None, 0, 0, False, FULL),
+    "pin-test": ("pull_request", ["action-pins"], 0, 0, False, PLATFORM_CHECKS | {"markdown", "coverage"}),
+    "pin-shared": ("pull_request", ["action-pins"], 0, 0, False, {"cross", "target", "release", "markdown", "coverage"}),
+    "pin-nix": ("pull_request", ["action-pins"], 0, 0, False, {"nix", "markdown", "coverage"}),
+    "pin-unrelated": ("pull_request", ["action-pins"], 0, 0, False, {"markdown", "coverage"}),
+    "pin-classifier": ("pull_request", ["action-pins"], 0, 0, False, FULL),
+    "pin-missing-output": ("pull_request", ["action-pins"], 0, 0, False, FULL),
     "push": ("push", None, 0, 0, False, FULL),
+}
+
+PREREQUISITE_FAILURES = {
+    "checkout-failure", "classifier-pin-setup-failure",
+    "classifier-pin-initialization-failure", "classifier-job-timeout",
+}
+PIN_JOBS = {
+    "pin-output-then-failure": ["test"],
+    "pin-shared": ["cross-build", "release-dry-run", "target-build"],
+    "pin-nix": ["test-nix"],
+    "pin-unrelated": [],
+    "pin-classifier": ["classify"],
 }
 
 
@@ -35,38 +62,114 @@ def instrument(workflow):
             label = WITNESSES.get(name, {}).get(step.get("name"))
             for key in ("env", "shell", "uses", "with"):
                 step.pop(key, None)
-            step["run"] = f"echo POLICY:{label}" if label else ":"
+            if step.get("name") == "Check classifier setup":
+                step["run"] = "echo PREREQUISITE-FAILURE:${{ matrix.platform }}\n" + step["run"]
+            else:
+                step["run"] = f"echo POLICY:{label}" if label else ":"
             if label == "nix":
                 step["run"] += '\nif [ "$FAIL_NIX" = true ]; then exit 1; fi'
-    checkout, classify = workflow["jobs"]["classify"]["steps"]
+    platform_test = workflow["jobs"]["test"]
+    platform_test["steps"].append({
+        "name": "Record matrix completion",
+        "if": "!cancelled()",
+        "env": {"REPLAY_FAIL_FAST": platform_test["strategy"].get("fail-fast", True)},
+        "run": 'echo "MATRIX:${{ matrix.platform }}:$REPLAY_FAIL_FAST"',
+    })
+    steps = workflow["jobs"]["classify"]["steps"]
+    checkout, setup, classify = steps
+    steps.insert(0, {
+        "name": "Simulate classifier initialization failure",
+        "if": "env.FAIL_INITIALIZATION == 'true'",
+        "run": "exit 1",
+    })
     checkout["run"] = 'exit "$CHECKOUT_STATUS"'
+    setup["run"] = 'exit "$SETUP_STATUS"'
     classify["run"] = (
         'if [ -n "$KINDS" ]; then printf "kinds=%s\\n" "$KINDS" >> "$GITHUB_OUTPUT"; fi\n'
+        'if [ -n "$PIN_JOBS" ]; then printf "pin_jobs=%s\\n" "$PIN_JOBS" >> "$GITHUB_OUTPUT"; fi\n'
         'exit "$CLASSIFIER_STATUS"'
     )
 
 
+def pin_event(root):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=CI fixture", "-c", "user.email=ci@example.invalid",
+             "-c", "commit.gpgsign=false", *args], cwd=root, text=True,
+        ).strip()
+
+    scripts = root / "build/ci"
+    scripts.mkdir(parents=True)
+    for name in ("classify-pr.py", "pins.py"):
+        shutil.copy2(Path(__file__).with_name(name), scripts / name)
+    workflow = root / ".github/workflows/ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(f"jobs: {{test: {{steps: [{{uses: actions/cache@{'a' * 40}}}]}}}}\n")
+    git("add", ".")
+    git("commit", "-qm", "Base")
+    base = git("rev-parse", "HEAD")
+    workflow.write_text(workflow.read_text().replace("a" * 40, "b" * 40))
+    git("commit", "-qam", "Update action pin")
+    head = git("rev-parse", "HEAD")
+    tree = git("rev-parse", "HEAD^{tree}")
+    merge = git("commit-tree", tree, "-p", base, "-p", head, "-m", "Synthetic PR merge")
+    git("checkout", "--detach", "-q", merge)
+    event = root / "event.json"
+    event.write_text(json.dumps({
+        "pull_request": {
+            "base": {"sha": base, "ref": "main"},
+            "head": {"sha": head, "ref": "pin-fixture"},
+            "merge_commit_sha": merge,
+        },
+    }))
+    return event
+
+
 def main():
     workflow = json.loads(subprocess.check_output(["yq", "-o=json", "explode(.)", WORKFLOW]))
+    real_classifier = dict(workflow["jobs"]["classify"]["steps"][-1])
     instrument(workflow)
+    steps = workflow["jobs"]["classify"]["steps"]
+    mock_classifier = steps[-1]
+    checkout_step = steps[1]
+    mock_checkout = checkout_step["run"]
+    real_checkout = (
+        'git init -q\n'
+        'git fetch -q --no-tags "$FIXTURE_ROOT" HEAD\n'
+        'git checkout -q --detach FETCH_HEAD'
+    )
     platforms = ("ubuntu-26.04", "macos-26", "windows-2025")
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["git", "init", "-q", directory], check=True)
         root = Path(directory)
         fixture = root / "witness.yml"
+        event_path = pin_event(root)
         for name, (event, kinds, checkout, classifier, fail_nix, expected) in CASES.items():
+            use_real_classifier = name == "pin-test"
+            steps[-1] = real_classifier if use_real_classifier else mock_classifier
+            checkout_step["run"] = real_checkout if use_real_classifier else mock_checkout
             workflow["env"].update(
+                FIXTURE_ROOT=str(root),
                 CHECKOUT_STATUS=str(checkout),
                 CLASSIFIER_STATUS=str(classifier),
+                SETUP_STATUS="1" if name == "classifier-pin-setup-failure" else "0",
+                FAIL_INITIALIZATION="true" if name == "classifier-pin-initialization-failure" else "false",
+                PIN_JOBS=json.dumps(PIN_JOBS[name]) if name in PIN_JOBS else "",
                 FAIL_NIX="true" if fail_nix else "false",
                 KINDS="" if kinds is None else json.dumps(kinds, separators=(",", ":")),
             )
-            fixture.write_text(json.dumps(workflow), encoding="utf-8")
+            replay = json.dumps(workflow)
+            if name == "classifier-job-timeout":
+                # Supply the job result GitHub exposes after a timeout while
+                # leaving the rest of the workflow running.
+                replay = replay.replace("needs.classify.result", "'cancelled'")
+            fixture.write_text(replay, encoding="utf-8")
             result = subprocess.run(
                 [
                     "act", event, "--workflows", str(fixture),
                     "--container-daemon-socket", "-", "--no-cache-server",
                     "--action-cache-path", str(root / "cache"),
+                    *(["--eventpath", str(event_path)] if use_real_classifier else []),
                     *[f"--platform={platform}=-self-hosted" for platform in platforms],
                 ],
                 cwd=root,
@@ -81,11 +184,35 @@ def main():
                 for line in output.splitlines()
                 if "| POLICY:" in line
             }
-            if observed != expected or (result.returncode != 0) != fail_nix:
+            failed_prerequisites = {
+                line.split("| PREREQUISITE-FAILURE:", 1)[1].strip()
+                for line in output.splitlines()
+                if "| PREREQUISITE-FAILURE:" in line
+            }
+            expected_prerequisites = {"linux"} if name in PREREQUISITE_FAILURES else set()
+            fail_fast = "false" if expected_prerequisites else "true"
+            completed = {
+                line.split("| MATRIX:", 1)[1].strip()
+                for line in output.splitlines()
+                if "| MATRIX:" in line
+            }
+            expected_completion = {f"{platform}:{fail_fast}" for platform in PLATFORMS}
+            expected_failure = fail_nix or bool(expected_prerequisites)
+            if (
+                observed != expected
+                or failed_prerequisites != expected_prerequisites
+                or completed != expected_completion
+                or (result.returncode != 0) != expected_failure
+            ):
                 raise SystemExit(
-                    f"{name}: expected {sorted(expected)}, observed {sorted(observed)}\n{output}"
+                    f"{name}: expected {sorted(expected)}, observed {sorted(observed)}\n"
+                    f"Expected prerequisite failures on {sorted(expected_prerequisites)}, "
+                    f"observed {sorted(failed_prerequisites)}\n"
+                    f"Expected matrix results {sorted(expected_completion)}, "
+                    f"observed {sorted(completed)}\n{output}"
                 )
-            print(f"{name}: {', '.join(sorted(observed))}")
+            verdict = 'failure' if expected_failure else 'success'
+            print(f"{name}: {', '.join(sorted(observed))} ({verdict})")
 
 
 if __name__ == "__main__":

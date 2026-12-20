@@ -25,28 +25,38 @@ jobs:
   classify:
     if: github.event_name == 'pull_request' && github.head_ref != 'update-themes'
     runs-on: ubuntu-26.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     outputs:
       kinds: ${{ steps.paths.outcome == 'success' && steps.paths.outputs.kinds || '' }}
+      pin-jobs: ${{ steps.paths.outputs.pin_jobs || '[]' }}
+      scoped-pins: >-
+        ${{ steps.paths.outcome == 'success' && steps.paths.outputs.kinds == '["action-pins"]' &&
+            !contains(fromJSON(steps.paths.outputs.pin_jobs || '["classify"]'), 'classify') }}
     steps:
       - name: Checkout PR merge commit and its history
-        id: checkout
         timeout-minutes: 2
-        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install uv
+        timeout-minutes: 1
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
       - name: Classify changed paths
         id: paths
         timeout-minutes: 1
-        if: steps.checkout.outcome == 'success'
         continue-on-error: true
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 build/ci/classify-pr.py "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+          MERGE: ${{ github.sha }}
+        run: >-
+          uv run --script build/ci/classify-pr.py
+          "$BASE" "$HEAD" "$MERGE" >> "$GITHUB_OUTPUT"
 
   test:
     needs: classify
@@ -55,6 +65,7 @@ jobs:
     name: test (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: ${{ !contains(fromJSON('["failure","cancelled"]'), needs.classify.result) }}
       matrix:
         include:
           - platform: linux
@@ -65,7 +76,11 @@ jobs:
             os: windows-2025
 
     env:
-      RUN_BUILD_CHECKS: &run-build-checks ${{ needs.classify.result != 'success' || needs.classify.outputs.kinds != '["documentation"]' }}
+      RUN_BUILD_CHECKS: >-
+        ${{ needs.classify.result != 'success' ||
+          (needs.classify.outputs.kinds != '["documentation"]' &&
+           (needs.classify.outputs.scoped-pins != 'true' ||
+            contains(fromJSON(needs.classify.outputs.pin-jobs), 'test'))) }}
 
     steps:
       - name: Checkout repository
@@ -345,6 +360,14 @@ jobs:
             [[ "$actual" == "termframe $version" ]]
           done
 
+      # Report a failed or cancelled classifier job on required Linux while
+      # the other platform checks finish their full validation.
+      - name: Check classifier setup
+        if: >-
+          !cancelled() && matrix.platform == 'linux' &&
+          contains(fromJSON('["failure","cancelled"]'), needs.classify.result)
+        run: exit 1
+
   # Builds the release targets that use cross, the way the release workflow does
   cross-build:
     needs: classify
@@ -361,7 +384,11 @@ jobs:
           - aarch64-unknown-linux-musl
 
     env:
-      RUN_BUILD_CHECKS: *run-build-checks
+      RUN_BUILD_CHECKS: >-
+        ${{ needs.classify.result != 'success' ||
+          (needs.classify.outputs.kinds != '["documentation"]' &&
+           (needs.classify.outputs.scoped-pins != 'true' ||
+            contains(fromJSON(needs.classify.outputs.pin-jobs), 'cross-build'))) }}
       # renovate: datasource=crate depName=cross
       CROSS_VERSION: "0.2.5"
       CARGO_TERM_COLOR: never
@@ -461,7 +488,9 @@ jobs:
     needs: classify
     if: >-
       !cancelled() && (needs.classify.result != 'success' ||
-      needs.classify.outputs.kinds != '["documentation"]')
+      (needs.classify.outputs.kinds != '["documentation"]' &&
+       (needs.classify.outputs.scoped-pins != 'true' ||
+        contains(fromJSON(needs.classify.outputs.pin-jobs), 'release-dry-run'))))
     runs-on: ubuntu-26.04
 
     steps:
@@ -498,7 +527,11 @@ jobs:
             os: windows-2025
 
     env:
-      RUN_BUILD_CHECKS: *run-build-checks
+      RUN_BUILD_CHECKS: >-
+        ${{ needs.classify.result != 'success' ||
+          (needs.classify.outputs.kinds != '["documentation"]' &&
+           (needs.classify.outputs.scoped-pins != 'true' ||
+            contains(fromJSON(needs.classify.outputs.pin-jobs), 'target-build'))) }}
 
     steps:
       - name: Checkout repository
@@ -528,7 +561,9 @@ jobs:
       !cancelled() && (needs.classify.result != 'success' ||
       (needs.classify.outputs.kinds != '["documentation"]' &&
        needs.classify.outputs.kinds != '["release-and-security-tooling"]' &&
-       needs.classify.outputs.kinds != '["documentation","release-and-security-tooling"]'))
+       needs.classify.outputs.kinds != '["documentation","release-and-security-tooling"]' &&
+       (needs.classify.outputs.scoped-pins != 'true' ||
+        contains(fromJSON(needs.classify.outputs.pin-jobs), 'test-nix'))))
     runs-on: ubuntu-26.04
 
     steps:

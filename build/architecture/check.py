@@ -1,5 +1,6 @@
 """Check architecture rules and their diagnostic fixtures from the repository root."""
 
+from os import environ
 from pathlib import Path
 import signal
 import subprocess
@@ -54,7 +55,7 @@ CASES = [
 
 def check(path):
     return subprocess.run(
-        ["arch-lint", "check", "--config", str(CONFIG), "--format", "compact", str(path)],
+        [environ.get("ARCH_LINT", "arch-lint"), "check", "--config", str(CONFIG), "--format", "compact", str(path)],
         cwd=ROOT,
         text=True,
         capture_output=True,

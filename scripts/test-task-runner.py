@@ -1,0 +1,310 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
+"""Exercise recipe subprocess boundaries with tools provided by a fixture."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def main(runner):
+    # CI runs this fixture on Linux. Windows uses the native recipe smoke check.
+    if os.name == "nt":
+        return
+
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        tools = {
+            "rustup": """case "$*" in
+  show) echo 'Default host: fixture-host' ;;
+  'toolchain list') printf '%s\n' "$TOOLCHAINS" ;;
+  'toolchain install nightly --component rustfmt') echo install >> "$LOG" ;;
+  'which --toolchain '*)
+    [ "${MISSING_RUSTFMT:-}" != "$3" ] ;;
+  'component add --toolchain '*) echo "component:$4" >> "$LOG" ;;
+  *) exit 99 ;;
+esac
+""",
+            "cargo": """printf '%s\n' "$1" >> "$LOG"
+printf '%s\\0' "$@" > "$ARGV"
+""",
+            "arch-lint": """[ "${ARCH_LINT_ON_PATH:-}" = yes ] || exit 1
+if [ "${1:-}" = --version ]; then
+  echo 'arch-lint 0.13.1'
+else
+  echo 'arch-lint on PATH' >> "$LOG"
+fi
+""",
+            "uv": """if [ -n "${ARCH_LINT:-}" ]; then exec "$ARCH_LINT"; fi
+echo 'provisioning interpreter' >&2
+printf '%s' "$PYTHON"
+echo uv >> "$LOG"
+""",
+        }
+        toml_tool = """if [ "${0##*/}" = taplo ]; then test "$RUST_LOG" = warn; fi
+printf '%s\\0' "$@" >> "$ARGV"
+printf '\\0' >> "$ARGV"
+"""
+        tools.update(tombi=toml_tool, taplo=toml_tool)
+        for name, body in tools.items():
+            tool = root / name
+            tool.write_text("#!/bin/sh\nset -eu\n" + body)
+            tool.chmod(0o755)
+
+        log = root / "calls"
+        argv = root / "argv"
+        python = str(root / "Pythön With Spaces")
+        env = os.environ | {
+            "PATH": os.pathsep.join([str(root), os.environ["PATH"]]),
+            "LOG": str(log),
+            "ARGV": str(argv),
+            "PYTHON": python,
+        }
+
+        for toolchains, expected in (
+            (
+                "nightly-2026-12-01-fixture-host\nnightly-2026-12-12-fixture-host\n"
+                "nightly-2026-12-19-foreign-host",
+                ["+nightly-2026-12-12-fixture-host"] * 2,
+            ),
+            (
+                "nightly-fixture-host\nnightly-2026-12-12-fixture-host",
+                ["+nightly-fixture-host"] * 2,
+            ),
+            ("nightly-foreign-host", ["install", "+nightly-fixture-host", "+nightly-fixture-host"]),
+        ):
+            log.write_text("")
+            subprocess.run(
+                [runner, "fmt-check-rust", "fmt-check-rust"],
+                env=env | {"TOOLCHAINS": toolchains},
+                check=True,
+            )
+            assert log.read_text().splitlines() == expected
+
+        log.write_text("")
+        subprocess.run(
+            [runner, "fmt-check-rust", "fmt-check-rust"],
+            env=env | {
+                "TOOLCHAINS": "nightly-2026-12-12-fixture-host",
+                "MISSING_RUSTFMT": "nightly-2026-12-12-fixture-host",
+            },
+            check=True,
+        )
+        assert log.read_text().splitlines() == [
+            "component:nightly-2026-12-12-fixture-host",
+            "+nightly-2026-12-12-fixture-host",
+            "+nightly-2026-12-12-fixture-host",
+        ]
+
+        log.write_text("")
+        subprocess.run(
+            [runner, "fmt-check-rust", "fmt-check-rust"],
+            env=env | {
+                "TOOLCHAINS": "nightly-2026-12-01-fixture-host\nnightly-2026-12-12-fixture-host",
+                "MISSING_RUSTFMT": "nightly-2026-12-12-fixture-host",
+            },
+            check=True,
+        )
+        assert log.read_text().splitlines() == ["+nightly-2026-12-01-fixture-host"] * 2
+
+        cached = root / "target/task-tools/arch-lint-0.13.1/bin/arch-lint"
+        cached.parent.mkdir(parents=True)
+        cached.write_text('#!/bin/sh\necho "cached arch-lint" >> "$LOG"\n')
+        cached.chmod(0o755)
+        log.write_text("")
+        subprocess.run(
+            [runner, "check-architecture", "check-architecture"],
+            cwd=root,
+            env=env | {"ARCH_LINT_VERSION": "0.13.1"},
+            check=True,
+        )
+        assert log.read_text().splitlines() == ["cached arch-lint"]
+
+        log.write_text("")
+        subprocess.run(
+            [runner, "check-architecture", "check-architecture"],
+            cwd=root,
+            env=env | {
+                "ARCH_LINT_VERSION": "0.13.1",
+                "ARCH_LINT_ON_PATH": "yes",
+                "ARCH_LINT": str(root / "stale-arch-lint"),
+            },
+            check=True,
+        )
+        assert log.read_text().splitlines() == ["arch-lint on PATH"]
+
+        for task, args, script_args in (
+            ("sample-for", ["dark"], ["scripts/sample", "dark"]),
+            ("color-table", ["One Double", "Dark"], ["scripts/color-table.py"]),
+        ):
+            log.write_text("")
+            result = subprocess.run(
+                [runner, task, task, *args], env=env, check=True, capture_output=True
+            )
+            assert log.read_text().splitlines() == ["uv", "run"]
+            assert b"provisioning interpreter" in result.stderr
+            forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
+            assert forwarded[-len(script_args) - 2 :] == ["--", python, *script_args]
+            if task == "color-table":
+                for option, expected in (
+                    ("--mode", "dark"),
+                    ("--theme", "one-double"),
+                    ("--title", "One Double (Dark)"),
+                    ("--output", "doc/color-table-one-double-dark.svg"),
+                ):
+                    assert forwarded[forwarded.index(option) + 1] == expected
+
+        theme_checkout = root / "theme-checkout"
+        themes = theme_checkout / "assets/themes"
+        themes.mkdir(parents=True)
+        (themes / "One Double.toml").write_text("original")
+        (themes / "upstream.toml").write_text("old upstream")
+        theme_bin = theme_checkout / "bin"
+        theme_bin.mkdir()
+        for name, body in {
+            "git": "exit 0",
+            "rsync": """if [ "$2" = --delete ]; then
+    printf %s 'new upstream' > "$4/upstream.toml"
+    printf %s 'new theme' > "$4/added.toml"
+else
+    cp -R "$2." "$3"
+fi
+""",
+            "cargo": """test "$1" = tidy-themes
+if [ "${EDIT_THEMES:-}" = yes ]; then
+    printf %s 'local edit' > 'assets/themes/One Double.toml'
+    printf %s 'new local file' > assets/themes/local.toml
+fi
+""",
+        }.items():
+            tool = theme_bin / name
+            tool.write_text("#!/bin/sh\nset -eu\n" + body)
+            tool.chmod(0o755)
+        theme_env = env | {"PATH": os.pathsep.join([str(theme_bin), env["PATH"]])}
+        update = [runner, "update-themes", "update-themes"]
+        result = subprocess.run(
+            update, cwd=theme_checkout, env=theme_env | {"EDIT_THEMES": "yes"},
+            capture_output=True,
+        )
+        assert result.returncode != 0 and b"theme files changed during staging" in result.stderr
+        assert (themes / "One Double.toml").read_text() == "local edit"
+        assert (themes / "local.toml").read_text() == "new local file"
+        assert (themes / "upstream.toml").read_text() == "old upstream"
+        assert not (themes / "added.toml").exists()
+        subprocess.run(update, cwd=theme_checkout, env=theme_env, check=True)
+        assert (themes / "upstream.toml").read_text() == "new upstream"
+        assert (themes / "added.toml").read_text() == "new theme"
+        assert (themes / "One Double.toml").read_text() == "local edit"
+
+        nix = root / "nix"
+        log.write_text("")
+        nix_env = env | {"PATH": str(root)}
+        nix_check = [runner, "fmt-check-nix", "fmt-check-nix"]
+        nix.mkdir()
+        nix.chmod(0o755)
+        subprocess.run(nix_check, env=nix_env, check=True)
+        assert log.read_text() == ""
+        nix.rmdir()
+        nix.write_text('#!/bin/sh\nprintf "%s" "$*" > "$LOG"\n')
+        # A privileged process can execute a file with any execute bit set.
+        for mode in (0o644, 0o601) if os.geteuid() != 0 else (0o644,):
+            nix.chmod(mode)
+            subprocess.run(nix_check, env=nix_env, check=True)
+            assert log.read_text() == ""
+        nix.chmod(0o755)
+        subprocess.run(nix_check, env=nix_env, check=True)
+        assert log.read_text() == "fmt --check"
+
+        asset_checkout = root / "asset-checkout"
+        asset_checkout.mkdir()
+        subprocess.run(["git", "init", "-q", asset_checkout], check=True)
+        assets = asset_checkout / "assets"
+        assets.mkdir()
+        asset = assets / "fixture"
+        asset.write_text("committed")
+        subprocess.run(["git", "add", "assets"], cwd=asset_checkout, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
+             "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture"],
+            cwd=asset_checkout,
+            check=True,
+        )
+        check_assets = [runner, "check-assets", "check-assets"]
+        subprocess.run(check_assets, cwd=asset_checkout, env=env, check=True)
+        asset.write_text("changed")
+        for staged in (False, True):
+            if staged:
+                subprocess.run(["git", "add", "assets"], cwd=asset_checkout, check=True)
+            result = subprocess.run(check_assets, cwd=asset_checkout, env=env, capture_output=True)
+            assert result.returncode != 0 and b"assets/fixture" in result.stdout
+            assert b"the build changed the assets" in result.stderr
+
+        asset.write_text("committed")
+        result = subprocess.run(check_assets, cwd=asset_checkout, env=env, capture_output=True)
+        assert result.returncode != 0 and b"assets/fixture" in result.stdout
+        subprocess.run(["git", "add", "assets"], cwd=asset_checkout, check=True)
+        (assets / "new file").write_text("generated")
+        result = subprocess.run(check_assets, cwd=asset_checkout, env=env, capture_output=True)
+        assert result.returncode != 0 and b"Untracked generated path: assets/new file" in result.stderr
+
+        checkout = root / "checkout"
+        checkout.mkdir()
+        subprocess.run(["git", "init", "-q", checkout], check=True)
+        global_ignore = root / "global-ignore"
+        global_ignore.write_text(".codex/\n")
+        subprocess.run(
+            ["git", "config", "core.excludesFile", global_ignore], cwd=checkout, check=True
+        )
+        (checkout / ".gitignore").write_text("local.toml\nforced.toml\n")
+        (checkout / ".codex").mkdir()
+        for name in (
+            ".codex/config.toml", "local.toml", "forced.toml", "file [one].toml", "deleted.toml",
+        ):
+            (checkout / name).write_text("key = true\n")
+        subprocess.run(["git", "add", "-f", "--", "forced.toml", "deleted.toml"], cwd=checkout, check=True)
+        (checkout / "deleted.toml").unlink()
+        for task, operation in (("check-tombi", "lint"), ("check-taplo", "check"), ("fmt-toml", "format")):
+            argv.write_bytes(b"")
+            subprocess.run([runner, task, task], cwd=checkout, env=env, check=True)
+            forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
+            assert forwarded[:2] == [operation, "--"]
+            assert {Path(path).name for path in forwarded[2:]} == {
+                "file [[]one[]].toml", "forced.toml",
+            }
+
+        for executable, task in (("tombi", "check-tombi"), ("taplo", "check-taplo")):
+            if shutil.which(executable):
+                (checkout / "local.toml").write_text("broken = [\n")
+                (checkout / ".codex/config.toml").write_text("broken = [\n")
+                subprocess.run([runner, task, task], cwd=checkout, check=True, capture_output=True)
+                visible = checkout / "file [one].toml"
+                visible.write_text("broken = [\n")
+                result = subprocess.run([runner, task, task], cwd=checkout, capture_output=True)
+                assert result.returncode != 0 and b"file [one].toml" in result.stderr
+                visible.write_text("key = true\n")
+
+        extra = [f"{index:03d}-{'x' * 150}.toml" for index in range(400)]
+        for name in extra:
+            (checkout / name).write_text("key = true\n")
+        argv.write_bytes(b"")
+        subprocess.run(
+            [runner, "check-tombi", "check-tombi"], cwd=checkout, env=env, check=True
+        )
+        batches = [
+            record.decode().split("\0")
+            for record in argv.read_bytes().rstrip(b"\0").split(b"\0\0")
+        ]
+        assert len(batches) > 1
+        for batch in batches:
+            assert batch[:2] == ["lint", "--"]
+            assert sum(len(path.encode("utf-16-le")) // 2 + 3 for path in batch[2:]) <= 64_000
+        received = [Path(path).name for batch in batches for path in batch[2:]]
+        assert sorted(received) == sorted([*extra, "file [[]one[]].toml", "forced.toml"])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

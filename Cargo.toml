@@ -48,6 +48,7 @@ pkg-fmt = "zip"
 resolver = "2"
 members = [".", "tools/generate-schemas", "tools/tidy-themes"]
 default-members = ["."]
+exclude = ["tools/tasks"]
 
 [lib]
 name = "termframe"

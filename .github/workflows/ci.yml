@@ -42,11 +42,21 @@ jobs:
         with:
           fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && 2 || 1 }}
 
+      - name: Install Python
+        if: matrix.platform == 'linux'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
       - name: Install uv
         if: matrix.platform == 'linux'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: false
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: |
+            scripts/*.py
+            justfile
 
       # Theme updates bump the version the way `just bump` does, at the level that the theme changes call for.
       - name: Check the theme update version against its base
@@ -76,6 +86,10 @@ jobs:
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            tools/tasks -> target
 
       - name: Setup taplo
         uses: uncenter/setup-taplo@b18c8c8302695fe63d6853bc004006215ac52b91 # v2
@@ -85,18 +99,58 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Install Just and Nextest
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: just,nextest
+
+      - name: Read architecture linter version
+        if: matrix.platform == 'linux'
+        id: architecture-version
+        run: echo "version=$(just --evaluate arch-lint-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install arch-lint
+        if: matrix.platform == 'linux'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: arch-lint-cli@${{ steps.architecture-version.outputs.version }}
+
+      - name: Prepare ast-grep
+        if: matrix.platform == 'linux'
+        run: just setup ast-grep
+
       - name: Check generated configuration schemas
         if: matrix.platform == 'linux'
-        run: cargo run --locked -p generate-schemas -- --check
+        run: just check-generated-schemas
 
       - name: Validate TOML configs and themes with taplo
-        run: taplo check
+        run: just check-taplo
 
       - name: Validate TOML configs and themes with tombi
-        run: tombi lint
+        run: just check-tombi
+
+      - name: Smoke test recipes without Bash on Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object {
+            $_ -and !(Test-Path (Join-Path $_ bash.exe))
+          }) -join ';'
+          if (Get-Command bash -ErrorAction SilentlyContinue) { throw 'Bash is still on PATH' }
+          just version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $flag = '--invalid argument with spaces'
+          $output = just build $flag 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0 -or !$output.Contains($flag)) {
+            throw "Expected Cargo to reject the full argument. Output: $output"
+          }
+          exit 0
 
       - name: Run Clippy
-        run: cargo clippy --locked --workspace --all-targets --all-features
+        run: just lint --locked
+
+      - name: Lint task runner
+        run: cargo clippy --locked --manifest-path tools/tasks/Cargo.toml --all-targets
 
       - name: Install latest nightly
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
@@ -105,7 +159,7 @@ jobs:
           components: rustfmt
 
       - name: Check formatting
-        run: cargo +nightly fmt --verbose --all --check
+        run: just fmt-check-rust
 
       - name: markdownlint-cli2-action
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
@@ -114,16 +168,14 @@ jobs:
         run: cargo build --locked --verbose --benches --workspace
 
       - name: Run tests
-        run: cargo test --locked --verbose --workspace
+        run: just test --locked
+
+      - name: Run doctests
+        run: just test-docs
 
       - name: Run executable
         run: cargo run --locked
 
-      - name: Install just
-        if: matrix.platform == 'linux'
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
-        with:
-          tool: just
 
       # The README shows these screenshots, so a change to the command-line options must regenerate them
       - name: Check the help screenshots
@@ -138,16 +190,15 @@ jobs:
       # In a required job, so that a failing script test blocks merging
       - name: Test the repository scripts
         if: matrix.platform == 'linux'
-        run: |
-          scripts/test-bump-version.py
-          scripts/test-coverage-diff-analysis.py
-          scripts/test-theme-changes.py
+        run: just test-scripts
+
+      - name: Test dependency repair
+        if: matrix.platform == 'linux'
+        run: bash build/ci/test-security-update.sh
 
       - name: Check Rust module dependencies
         if: matrix.platform == 'linux'
-        run: |
-          cargo install arch-lint-cli --version 0.13.1 --locked
-          just check-architecture
+        run: just check-architecture
 
       - name: Check platform implementation boundaries
         if: matrix.platform == 'linux'
@@ -263,32 +314,34 @@ jobs:
       actions: read
       id-token: write # Codecov OIDC upload
 
-    env:
-      # renovate: datasource=crate depName=rustfilt
-      RUSTFILT_VERSION: "0.2.1"
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install latest toolchain
+      - name: Read pinned Rust toolchain
+        id: coverage-toolchain
+        run: |
+          version=$(sed -n 's/^channel = "\([^"]*\)"$/\1/p' rust-toolchain.toml)
+          echo "version=${version:?Missing Rust toolchain version}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust and coverage tools
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          toolchain: stable
+          toolchain: ${{ steps.coverage-toolchain.outputs.version }}
+          components: llvm-tools-preview
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Install coverage tools
+      - name: Install Just and Nextest
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
-          tool: rustfilt@${{ env.RUSTFILT_VERSION }}
+          tool: just,nextest
 
       - name: Generate code coverage
         run: |
-          bash -x contrib/bin/setup.sh coverage
           build/ci/test-coverage.sh
-          bash -x build/ci/coverage.sh
+          just coverage
 
       - name: Upload coverage to codecov.io
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

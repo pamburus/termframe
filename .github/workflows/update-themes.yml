@@ -63,15 +63,25 @@ jobs:
             echo "updated=true" >> $GITHUB_OUTPUT
           fi
 
+      - name: Install Python
+        if: steps.update-themes.outputs.updated == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
       - name: Install uv
         if: steps.update-themes.outputs.updated == 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: false
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: scripts/*.py
 
       - name: Install cargo-edit
         if: steps.update-themes.outputs.updated == 'true'
-        run: cargo install --locked "cargo-edit@${CARGO_EDIT_VERSION:?}"
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-edit@${{ env.CARGO_EDIT_VERSION }}
 
       # Deleted themes lead to a new minor version; themes have no stronger guarantees, see CONTRIBUTING.md.
       - name: Update version in Cargo.toml

@@ -62,3 +62,41 @@ fn main() {
 
 The root `dbg!` probe also fails with CI's `RUSTFLAGS=-Dwarnings` and
 `CARGO_BUILD_WARNINGS=deny`, matching the local result.
+
+## Process exit experiment (#997)
+
+On macOS with Rust and Clippy 1.100, a fixture-local configuration for
+`clippy::disallowed_methods` resolved all three tested spellings of
+`std::process::exit` to the same function.
+
+| Fixture case | Diagnostic |
+| --- | --- |
+| Qualified call | Error at `probes.rs:12:9` |
+| Imported alias | Error at `probes.rs:16:9` |
+| Call through a re-export | Error at `probes.rs:20:9` |
+| Local function named `exit` | None |
+| Binary entry point with a reasoned `expect` | None |
+
+From the repository root, run this control in a scratch output directory:
+
+```sh
+(
+  set -e
+  out_dir=$(mktemp -d)
+  trap 'rm -rf -- "$out_dir"' EXIT
+  CLIPPY_CONF_DIR="$PWD/build/process-exit-lint" clippy-driver \
+    --edition=2024 --emit=metadata -D warnings --out-dir "$out_dir" \
+    build/process-exit-lint/probes.rs
+)
+```
+
+Repeat with `--cfg probe` to get the three errors in the table. The control
+also checks that the entry point's expectation is fulfilled. The current
+product entry point calls `process::exit(1)` after reporting a CLI error.
+
+The tested process-exit cases are covered by stock Clippy, so this
+experiment stops before the conditional Dylint write-result probe. The
+workspace lint policy stays advisory for this experiment. For final document
+output, the injected writer in `src/app/tests.rs` exercises write and flush
+errors independently, including a write failure that prevents flushing.
+Those tests cover behavior that resolving a write method alone cannot prove.

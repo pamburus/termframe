@@ -72,7 +72,7 @@ previous-tag:
     @{{ previous-tag }}
 
 [doc('Run all CI checks locally')]
-ci: check-schema check-help check-assets test test-scripts lint coverage
+ci: check-schema check-help check-assets test test-scripts check-architecture lint coverage
 
 [doc('Run tests for all packages in the workspace')]
 test *ARGS: (setup "cargo")
@@ -83,6 +83,10 @@ test-scripts: (setup "uv")
     scripts/test-bump-version.py
     scripts/test-coverage-diff-analysis.py
     scripts/test-theme-changes.py
+
+[doc('Check Rust module dependencies (requires arch-lint)')]
+check-architecture:
+    python3 build/architecture/check.py
 
 [doc('Run the Rust linter (clippy)')]
 lint *ARGS: (clippy ARGS)

@@ -1,0 +1,36 @@
+id: playback-must-not-depend-on-svg
+language: Rust
+severity: error
+message: Keep SVG and CSS in the renderer. Pass timed screens from animation to rendering.
+rule:
+  any:
+    - kind: scoped_identifier
+      regex: '^(::)?(crate|termframe)\s*::\s*render$'
+    - kind: scoped_type_identifier
+      regex: '^(::)?(crate|termframe)\s*::\s*render$'
+    - kind: scoped_identifier
+      regex: '^render\s*::'
+      matches: crate-import-list
+    - kind: identifier
+      regex: '^render$'
+      any:
+        - matches: crate-import-list
+        - inside:
+            kind: use_as_clause
+            field: path
+            matches: crate-import-list
+        - inside:
+            kind: scoped_use_list
+            field: path
+            matches: crate-import-list
+        - inside:
+            kind: scoped_identifier
+            field: path
+            matches: crate-import-list
+utils:
+  crate-import-list:
+    inside:
+      kind: use_list
+      inside:
+        kind: scoped_use_list
+        regex: '^(::)?(crate|termframe)\s*::\s*\{'

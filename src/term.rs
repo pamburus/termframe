@@ -44,6 +44,22 @@ pub struct ScreenRef<'a> {
     pub background: SrgbaTuple,
 }
 
+pub(crate) enum CellBackground {
+    Foreground,
+    Explicit(ColorAttribute),
+}
+
+impl CellBackground {
+    pub(crate) fn from_attrs(attrs: &CellAttributes) -> Option<Self> {
+        if attrs.reverse() {
+            Some(Self::Foreground)
+        } else {
+            let background = attrs.background();
+            (background != ColorAttribute::Default).then_some(Self::Explicit(background))
+        }
+    }
+}
+
 /// Represents a terminal with a surface, parser, state, and size.
 pub struct Terminal {
     env: HashMap<String, String>,
@@ -501,22 +517,17 @@ impl Terminal {
         reflowed
     }
 
-    /// Returns true if a cell is visually blank — a space with no non-default background color.
+    /// Returns true for whitespace without a visible background.
     fn is_blank_cell(cell: &termwiz::surface::line::CellRef) -> bool {
-        cell.str().trim().is_empty() && cell.attrs().background() == ColorAttribute::Default
+        cell.str().trim().is_empty() && CellBackground::from_attrs(cell.attrs()).is_none()
     }
 
-    /// Wrap a logical line to the given width, preserving cells with non-default background
-    /// colors even when they contain only whitespace.
-    ///
-    /// termwiz's built-in `Line::wrap()` strips trailing space cells unconditionally,
-    /// which discards background-colored spaces (e.g. colored bar decorations). This
-    /// replacement uses the same splitting logic but keeps any trailing cell that has a
-    /// non-default background color.
+    /// Wrap a logical line to the given width, preserving trailing spaces with
+    /// visible backgrounds. The built-in `Line::wrap()` strips those spaces.
     fn wrap_line(line: Line, width: usize, seq: SequenceNo) -> Vec<Line> {
         let cells: Vec<_> = line.visible_cells().collect();
 
-        // Find the rightmost cell that should be kept: non-whitespace text OR colored background.
+        // Keep cells through the rightmost visible cell.
         let last_visible = cells.iter().rposition(|c| !Self::is_blank_cell(c));
 
         let Some(end_idx) = last_visible else {
@@ -582,11 +593,11 @@ impl Terminal {
         // Resize surface to the requested dimensions
         self.surface.resize(new_width, window_height);
 
-        // Render the bottom window rows into the surface
+        // Resizing preserves old cells, so blank rows left vacant by reflow.
+        let blank = Line::new(self.surface.current_seqno());
         for row in 0..window_height {
-            if let Some(ln) = reflowed.get(window_start + row) {
-                self.replace_row_with_line(row, ln);
-            }
+            let line = reflowed.get(window_start + row).unwrap_or(&blank);
+            self.replace_row_with_line(row, line);
         }
 
         // Row diffs can leave the pen set to the last reconstructed cell.

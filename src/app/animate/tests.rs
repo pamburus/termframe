@@ -12,11 +12,10 @@ use crate::{
 #[test]
 fn default_title_uses_file_name() {
     assert_eq!(
-        default_title(&Input::File("/tmp/demo.cast".into())),
+        default_title(Path::new("/tmp/demo.cast")),
         Some("demo.cast".to_owned())
     );
-    assert_eq!(default_title(&Input::File("/".into())), None);
-    assert_eq!(default_title(&Input::Stdin), None);
+    assert_eq!(default_title(Path::new("/")), None);
 }
 
 #[test]
@@ -26,7 +25,7 @@ fn default_title_drops_xml_invalid_characters_in_the_svg() {
         font: test_font(),
         theme: Rc::new(test_theme()),
         window: WindowStyleConfig::default().window,
-        title: default_title(&Input::File("界\u{1}é\u{ffff}.cast".into())),
+        title: default_title(Path::new("界\u{1}é\u{ffff}.cast")),
         mode: Mode::Dark,
         background: None,
         foreground: None,

@@ -65,8 +65,13 @@ impl Termframe {
     }
 
     /// Reads the standard input from the file at `path`, relative to the root of the repository.
-    pub fn stdin_file(mut self, path: impl AsRef<Path>) -> Self {
-        self.command.stdin(File::open(repo_file(path)).unwrap());
+    pub fn stdin_file(self, path: impl AsRef<Path>) -> Self {
+        self.stdin(File::open(repo_file(path)).unwrap())
+    }
+
+    /// Supplies an input stream to the command.
+    pub fn stdin(mut self, stdin: impl Into<Stdio>) -> Self {
+        self.command.stdin(stdin);
         self
     }
 

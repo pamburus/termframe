@@ -159,6 +159,33 @@ fn cast_reads_from_stdin() {
 }
 
 #[test]
+fn cast_reads_from_a_pipe_without_adding_a_title() {
+    use std::io::{Write, pipe};
+
+    let (read, mut write) = pipe().unwrap();
+    write
+        .write_all(b"{\"version\":2,\"width\":80,\"height\":5}\n[0,\"o\",\"piped cast\"]\n")
+        .unwrap();
+    drop(write);
+
+    let svg = command(&["--cast", "-", "--window=true", "-o", "-"])
+        .stdin(read)
+        .stdout();
+    assert!(svg.contains(">piped </tspan>"), "{svg}");
+    assert!(svg.contains(">cast </tspan>"), "{svg}");
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    assert!(
+        !document.descendants().any(|node| {
+            node.has_tag_name("text")
+                && node.children().any(|child| {
+                    child.is_text() && child.text().is_some_and(|text| !text.trim().is_empty())
+                })
+        }),
+        "{svg}"
+    );
+}
+
+#[test]
 fn cast_validates_input_mode_and_idle_limit() {
     for flag in ["--fps", "--max-idle", "--start-at"] {
         assert!(command(&[flag, "100"]).error().contains("--cast"));
@@ -561,4 +588,41 @@ fn cast_renders_at_recorded_width_without_screenshot_sizing() {
             .unwrap()
     };
     assert_eq!(render(40), 2.0 * render(20));
+}
+
+#[test]
+fn same_file_preflight_does_not_acquire_redirected_reader() {
+    use termframe::{
+        app::animate::{self, Appearance, Options, Request},
+        config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
+        output::Output,
+        theme::AdaptiveTheme,
+    };
+
+    let path = repo_file(FIXTURE);
+    let identity = same_file::Handle::from_path(&path).unwrap();
+    let settings = Settings::default();
+    let mode = Mode::Dark;
+    let error = animate::run_redirected_cast::<&[u8]>(
+        Request {
+            output: Output::File(path),
+            title: None,
+            start_at: 0.0,
+        },
+        Options {
+            appearance: Appearance {
+                drawing: (&settings).into(),
+                theme: AdaptiveTheme::default().resolve(mode),
+                window: WindowStyleConfig::default().window,
+                mode,
+            },
+            env: &settings.env,
+            timing: settings.animation,
+        },
+        |_| panic!("fonts prepared before preflight"),
+        || panic!("reader acquired before preflight"),
+        Some(identity),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("is the cast being rendered"));
 }

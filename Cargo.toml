@@ -136,7 +136,7 @@ ureq-proto = "0.7"
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.32", features = ["fs", "poll", "signal", "term"] }
 scopeguard = "1"
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 [target.'cfg(not(windows))'.dependencies]
 ureq = "3.5.2"

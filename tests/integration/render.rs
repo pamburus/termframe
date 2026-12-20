@@ -312,7 +312,7 @@ fn widened_constrained_render_matches_fixed_width() {
     };
     let narrow = render("5");
     let wide = render("10");
-    let fitted = render("9..10@9");
+    let fitted = render("5..10@5");
     let dimension = |svg: &str, attribute: &str| {
         let root = svg.lines().next().unwrap();
         root.split_once(attribute)
@@ -329,4 +329,34 @@ fn widened_constrained_render_matches_fixed_width() {
     assert_eq!(width(&fitted), width(&wide));
     assert!(height(&narrow) > height(&wide));
     assert_eq!(fitted, wide);
+}
+
+#[test]
+fn reverse_video_spaces_keep_their_background_during_reflow() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("reverse-video.txt");
+    let render = |width| {
+        Termframe::new([
+            "--mode",
+            "dark",
+            "--window=false",
+            "-W",
+            width,
+            "-H",
+            "auto",
+        ])
+        .stdin_file(&input)
+        .stdout()
+    };
+
+    for (text, width, background) in [
+        ("\x1b[7m       \x1b[0m", "7", "M0,0 H4.2 V1.2 H0 Z"),
+        ("ab\x1b[7m       \x1b[0m", "9", "M1.2,0 H5.4 V1.2 H1.2 Z"),
+    ] {
+        std::fs::write(&input, text).unwrap();
+        let fixed = render(width);
+        assert!(fixed.contains(r##"<svg fill="#dcdfe4""##), "{fixed}");
+        assert!(fixed.contains(&format!(r#"d="{background}""#)), "{fixed}");
+        assert_eq!(render("5..10@5"), fixed);
+    }
 }

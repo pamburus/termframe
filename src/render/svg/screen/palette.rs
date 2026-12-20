@@ -8,7 +8,7 @@ use termwiz::{
 };
 
 use super::Result;
-use crate::render::Theme;
+use crate::{render::Theme, term::CellBackground};
 
 pub(super) struct PaletteBuilder<'a> {
     bg: Color,
@@ -65,15 +65,9 @@ impl<'a> PaletteBuilder<'a> {
         attrs: &CellAttributes,
         bold_is_bright: bool,
     ) -> Option<ColorStyle> {
-        if attrs.reverse() {
-            Some(self.cell_foreground(attrs, bold_is_bright))
-        } else {
-            let bg = attrs.background();
-            if bg == ColorAttribute::Default {
-                None
-            } else {
-                Some(self.bg(bg))
-            }
+        match CellBackground::from_attrs(attrs)? {
+            CellBackground::Foreground => Some(self.cell_foreground(attrs, bold_is_bright)),
+            CellBackground::Explicit(background) => Some(self.bg(background)),
         }
     }
 

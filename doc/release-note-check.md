@@ -8,6 +8,11 @@ to the classifier as text. The workflow uses scripts and
 in the metadata step. New events cancel older runs for
 the same PR. Mismatch annotations identify the evaluated subject, head SHA, and PR update time.
 
+The metadata step reads squash settings through GitHub GraphQL with the
+workflow token. Because the workflow runs on `pull_request_target`, a PR
+changing this lookup still runs the repository's default-branch workflow.
+The new lookup runs on subsequent PR events after it reaches the default branch.
+
 For `COMMIT_OR_PR_TITLE`, GitHub defaults to the sole commit subject for a
 one-commit PR and the PR title otherwise. `PR_TITLE` always uses the PR title.
 The check appends GitHub's PR number suffix and runs git-cliff 2.14.2 on a

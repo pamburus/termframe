@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -20,6 +21,44 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReleaseNoteCheckTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "requires bash and jq")
+    def test_workflow_requires_usable_squash_settings(self):
+        workflow = (ROOT / ".github/workflows/release-note-check.yml").read_text()
+        step = workflow.split("- name: Read pull request metadata\n", 1)[1]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - ", 1)[0])
+        for settings, valid in [
+            ({}, False),
+            ({"allow_squash_merge": True, "squash_merge_commit_title": "UNKNOWN"}, False),
+            ({"allow_squash_merge": False}, True),
+            ({"allow_squash_merge": True, "squash_merge_commit_title": "PR_TITLE"}, True),
+        ]:
+            with self.subTest(settings=settings), tempfile.TemporaryDirectory() as directory:
+                gh = Path(directory) / "gh"
+                gh.write_text(
+                    '#!/bin/sh\n'
+                    'case "$2" in\n'
+                    '  graphql) printf "%s\\n" "$SETTINGS";;\n'
+                    '  repos/example/repo/pulls/42) touch pr-requested; echo \'{"commits":1}\';;\n'
+                    '  *) exit 2;;\n'
+                    'esac\n'
+                )
+                gh.chmod(0o755)
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script],
+                    env={**os.environ, "PATH": directory + os.pathsep + os.environ["PATH"],
+                         "RUNNER_TEMP": directory, "REPOSITORY": "example/repo",
+                         "PR_NUMBER": "42", "SETTINGS": json.dumps(settings)},
+                    capture_output=True, text=True,
+                )
+                self.assertEqual((Path(directory) / "pr-requested").exists(), valid)
+                if valid:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    metadata = json.loads((Path(directory) / "release-note-pr.json").read_text())
+                    self.assertEqual(metadata, {"settings": settings, "pr": {"commits": 1}, "commits": []})
+                else:
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("did not return usable repository squash settings", result.stdout)
+
     def test_squash_subject_follows_repository_settings(self):
         pr = {"number": 878, "title": "feat(cast): export animated SVG", "commits": 1}
         commits = [{"commit": {"message": "feat(cast): add animated SVG export\n\nSome details"}}]

@@ -33,7 +33,21 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           cd "$RUNNER_TEMP"
-          gh api "repos/$REPOSITORY" > release-note-settings.json
+          # The REST repository response can omit squash settings for read-only tokens.
+          gh api graphql -f owner="${REPOSITORY%/*}" -f name="${REPOSITORY#*/}" -f query='
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                allow_squash_merge: squashMergeAllowed
+                squash_merge_commit_title: squashMergeCommitTitle
+              }
+            }' --jq '.data.repository' > release-note-settings.json
+          if ! jq -e '(.allow_squash_merge | type == "boolean") and
+            (.allow_squash_merge == false or
+              .squash_merge_commit_title == "COMMIT_OR_PR_TITLE" or
+              .squash_merge_commit_title == "PR_TITLE")' release-note-settings.json >/dev/null; then
+            echo "::error::GitHub GraphQL did not return usable repository squash settings."
+            exit 1
+          fi
           gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > release-note-pull.json
           echo '[]' > release-note-commits.json
           if jq -e '.commits == 1' release-note-pull.json >/dev/null &&

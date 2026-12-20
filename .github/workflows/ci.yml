@@ -381,6 +381,9 @@ jobs:
       - name: Test release note generation
         run: build/ci/test-release-notes.sh
 
+      - name: Test release note classification
+        run: python3 build/ci/test-release-note-check.py
+
   # Release targets that the test and cross-build jobs do not compile
   target-build:
     name: target-build (${{ matrix.target }})

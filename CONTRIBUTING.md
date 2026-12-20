@@ -110,6 +110,12 @@ call `imp` directly.
 
 See [the terminal session module](src/term/session.rs) for an example.
 
+Run `just check-platform-implementations` to lint platform conditionals and
+direct references to `unix` and `windows` in the shared modules listed in that
+recipe. Add new shared modules that use `imp` to the list. Builds for each
+supported target check that the selected implementation satisfies the shared
+call sites. Tests and review check the behavioral contract.
+
 ## Configuration schemas
 
 The JSON schemas in `schema/json` are generated from the Rust deserialization types.

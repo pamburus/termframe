@@ -1,0 +1,93 @@
+id: platform-cfg-in-shared-module
+language: Rust
+severity: error
+message: Select the platform through a module declaration and an import named imp.
+utils:
+  platform-name:
+    kind: identifier
+    regex: '^(unix|windows|target_[a-z_]+)$'
+  platform-tokens:
+    kind: token_tree
+    has:
+      matches: platform-name
+      stopBy: end
+  cfg-name:
+    kind: identifier
+    regex: '^cfg(?:_attr)?$'
+  platform-condition:
+    kind: token_tree
+    has:
+      any:
+        - matches: platform-name
+        - matches: platform-tokens
+      # The condition ends at the first top-level comma in cfg_attr.
+      not:
+        follows:
+          regex: '^,$'
+          stopBy: end
+  platform-attribute:
+    kind: attribute
+    all:
+      - has:
+          matches: cfg-name
+      - has:
+          field: arguments
+          any:
+            - matches: platform-condition
+            - kind: token_tree
+              has:
+                # A cfg_attr payload can itself apply a platform gate.
+                matches: platform-condition
+                follows:
+                  matches: cfg-name
+                  stopBy:
+                    not:
+                      any:
+                        - kind: line_comment
+                        - kind: block_comment
+                stopBy: end
+rule:
+  any:
+    - all:
+        - any:
+            - kind: attribute_item
+            - kind: inner_attribute_item
+        - has:
+            matches: platform-attribute
+        - not:
+            all:
+              - kind: attribute_item
+              - inside:
+                  kind: source_file
+              - precedes:
+                  any:
+                    - kind: mod_item
+                      all:
+                        - has:
+                            field: name
+                            regex: '^(?:r#)?(?:unix|windows)$'
+                        - not:
+                            has:
+                              field: body
+                              kind: declaration_list
+                    - matches: platform-implementation-import
+                  # Skip stacked attributes and intervening comments on the same item.
+                  stopBy:
+                    not:
+                      any:
+                        - kind: attribute_item
+                        - kind: line_comment
+                        - kind: block_comment
+    - kind: macro_invocation
+      all:
+        - has:
+            field: macro
+            any:
+              - kind: identifier
+                regex: '^cfg$'
+              - kind: scoped_identifier
+                has:
+                  field: name
+                  regex: '^cfg$'
+        - has:
+            matches: platform-tokens

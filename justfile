@@ -5,6 +5,9 @@ set lazy
 fonts := "JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace"
 tmp-themes-dir := ".tmp/themes"
 
+# renovate: datasource=pypi depName=ast-grep-cli
+ast-grep-version := "0.51.4"
+
 # Previous version tag
 previous-tag := shell("git tag -l \"v*.*.*\" --merged HEAD --sort=-version:refname | head -1")
 
@@ -72,7 +75,7 @@ previous-tag:
     @{{ previous-tag }}
 
 [doc('Run all CI checks locally')]
-ci: check-schema check-help check-assets test test-scripts check-architecture lint coverage
+ci: check-schema check-help check-assets test test-scripts check-architecture check-platform-implementations lint coverage
 
 [doc('Run tests for all packages in the workspace')]
 test *ARGS: (setup "cargo")
@@ -87,6 +90,11 @@ test-scripts: (setup "uv")
 [doc('Check Rust module dependencies (requires arch-lint)')]
 check-architecture:
     python3 build/architecture/check.py
+
+[doc('Check platform implementation boundaries with ast-grep')]
+check-platform-implementations: (setup "uv")
+    uvx --isolated --from "ast-grep-cli=={{ ast-grep-version }}" ast-grep test --config build/platform-lint/sgconfig.yml --skip-snapshot-tests
+    uvx --isolated --from "ast-grep-cli=={{ ast-grep-version }}" ast-grep scan --config build/platform-lint/sgconfig.yml src/appdirs.rs src/cast/recorder.rs src/term/session.rs
 
 [doc('Run the Rust linter (clippy)')]
 lint *ARGS: (clippy ARGS)

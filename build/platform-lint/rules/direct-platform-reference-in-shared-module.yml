@@ -1,0 +1,36 @@
+id: direct-platform-reference-in-shared-module
+language: Rust
+severity: error
+message: Refer to the platform implementation through imp.
+utils:
+  platform-name:
+    kind: identifier
+    regex: '^(?:r#)?(?:unix|windows)$'
+rule:
+  any:
+    - kind: use_declaration
+      has:
+        matches: platform-name
+        not:
+          inside:
+            kind: use_as_clause
+            field: alias
+        stopBy: end
+      not:
+        matches: platform-implementation-import
+    - all:
+        - any:
+            - kind: scoped_identifier
+            - kind: scoped_type_identifier
+        - has:
+            field: path
+            any:
+              - matches: platform-name
+              - kind: scoped_identifier
+                has:
+                  field: name
+                  matches: platform-name
+        - not:
+            inside:
+              kind: use_declaration
+              stopBy: end

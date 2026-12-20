@@ -1,0 +1,51 @@
+id: platform-cfg-in-shared-module
+valid:
+  - |
+    #[cfg(unix)]
+    #[path = "unix.rs"]
+    mod unix;
+    #[cfg(unix)]
+    // Import the selected implementation.
+    use self::unix as imp;
+    fn run() { imp::run(); }
+  - |
+    #[cfg(feature = "windows")]
+    fn run() { if cfg!(feature = "target_os") {} }
+  - |
+    #[cfg(test)]
+    mod tests;
+  - '#[cfg_attr(test, allow(unix))] fn run() {}'
+  - '#[cfg(unix)] use self::{unix as imp};'
+  - '#[cfg_attr(test, allow(unix), allow(target_os))] fn run() {}'
+  - '#[cfg_attr(test, cfg_attr(feature = "x", allow(unix)))] fn run() {}'
+  - |
+    #[cfg(unix)]
+    mod r#unix;
+    #[cfg(unix)]
+    use self::r#unix as imp;
+invalid:
+  - |
+    #[cfg(unix)]
+    fn run() {}
+    mod unix;
+  - |
+    #[cfg(windows)]
+    mod windows { fn run() {} }
+  - |
+    #[cfg_attr(
+        any(unix, target_os = "windows"),
+        allow(dead_code)
+    )]
+    fn run() {}
+  - '#![cfg(target_family = "unix")]'
+  - 'fn run() { if cfg!(not(windows)) {} }'
+  - 'mod inner { #[cfg(unix)] mod unix; }'
+  - 'fn run() { if core :: cfg!(windows) {} }'
+  - 'fn run() { if cfg /* comment */ !(windows) {} }'
+  - '#[cfg /* comment */ (unix)] fn run() {}'
+  - '#[cfg(unix)] mod logging;'
+  - '#[cfg(unix)] use std::os::unix as imp;'
+  - '#[cfg(unix)] use self::{unix as imp, windows};'
+  - '#[cfg_attr(test, cfg(unix))] fn run() {}'
+  - '#[cfg_attr(test, cfg_attr(feature = "x", cfg /* comment */ (windows)))] fn run() {}'
+  - '#[cfg_attr(test, cfg_attr(windows, allow(dead_code)))] fn run() {}'

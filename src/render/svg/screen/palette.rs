@@ -277,7 +277,7 @@ impl std::fmt::Display for ColorStyle {
     }
 }
 
-impl From<ColorStyle> for svg::node::Value {
+impl From<ColorStyle> for svgkit::node::Value {
     fn from(style: ColorStyle) -> Self {
         style.render().as_ref().into()
     }

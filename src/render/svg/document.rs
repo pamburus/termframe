@@ -1,4 +1,4 @@
-use svg::{Document, node::element};
+use svgkit::{Document, node::element};
 use termwiz::surface::Surface;
 
 use super::{

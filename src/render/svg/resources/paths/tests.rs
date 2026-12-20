@@ -1,5 +1,5 @@
 use super::*;
-use svg::Document;
+use svgkit::Document;
 
 /// Returns the markup of a reference to the shared path `name`.
 fn reference(name: &str) -> String {

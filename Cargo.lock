@@ -3765,9 +3765,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
-name = "svg"
-version = "0.18.0"
-source = "git+https://github.com/pamburus/svg.git?rev=f9ac3f53d6747d8af57f16d447a7336779ddb722#f9ac3f53d6747d8af57f16d447a7336779ddb722"
+name = "svgkit"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00f6e5b08466bdd87f7874065b0835067ea97b5be6cb53d18439d184e51eb7da"
 
 [[package]]
 name = "syn"
@@ -3844,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.36"
+version = "0.12.0-alpha.37"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3895,7 +3896,7 @@ dependencies = [
  "signal-hook",
  "strsim",
  "strum",
- "svg",
+ "svgkit",
  "tempfile",
  "term_size",
  "termwiz",

@@ -25,10 +25,10 @@ fn assemble(frames: &[RenderedSvg], durations: &[f64]) -> Result<String> {
 
 fn frame(width: f32, height: f32, body: &str) -> RenderedSvg {
     RenderedSvg {
-        document: svg::Document::new()
+        document: svgkit::Document::new()
             .set("width", width)
             .set("height", height)
-            .add(svg::node::Text::new(body)),
+            .add(svgkit::node::Text::new(body)),
         size: (width, height),
     }
 }

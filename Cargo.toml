@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.36"
+version = "0.12.0-alpha.37"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -103,7 +103,7 @@ serde_plain = "1"
 shell-escape = "0.1"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }
-svg = "0.18"
+svgkit = "0.1"
 tempfile = "3"
 term_size = "0.3"
 termwiz = "0.23"
@@ -146,6 +146,3 @@ windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
 
 [target.'cfg(windows)'.build-dependencies]
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
-
-[patch.crates-io]
-svg = { git = "https://github.com/pamburus/svg.git", rev = "f9ac3f53d6747d8af57f16d447a7336779ddb722" }

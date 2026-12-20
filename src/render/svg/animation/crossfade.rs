@@ -1,6 +1,7 @@
 //! Timing for overlapping terminal frames in SVG paint order.
 
 use itertools::Itertools;
+use svgkit::node::element::Rectangle;
 
 /// Style of a frame while it is shown.
 pub(super) const VISIBLE: &str = "opacity: 1; visibility: visible; pointer-events: auto";
@@ -95,18 +96,18 @@ impl Background {
         Self { colors, opacity }
     }
 
-    pub(super) fn shared(&self, top: f32) -> Option<svg::node::element::Rectangle> {
+    pub(super) fn shared(&self, top: f32) -> Option<Rectangle> {
         (self.colors.len() == 1).then(|| self.rectangle(&self.colors[0], top))
     }
 
-    pub(super) fn frame(&self, index: usize, top: f32) -> Option<svg::node::element::Rectangle> {
+    pub(super) fn frame(&self, index: usize, top: f32) -> Option<Rectangle> {
         // Composite a changing background with its own text before blending
         // the two frames, so a pixel common to both frames retains its color.
         (self.colors.len() > 1).then(|| self.rectangle(&self.colors[index], top))
     }
 
-    fn rectangle(&self, color: &csscolorparser::Color, top: f32) -> svg::node::element::Rectangle {
-        let mut background = svg::node::element::Rectangle::new()
+    fn rectangle(&self, color: &csscolorparser::Color, top: f32) -> Rectangle {
+        let mut background = Rectangle::new()
             .set("class", "anim-background")
             .set("y", top)
             .set("width", "100%")

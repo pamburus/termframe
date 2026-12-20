@@ -1,5 +1,5 @@
 use indexmap::IndexMap;
-use svg::{Node, node::element};
+use svgkit::{Node, node::element};
 
 use super::{id as svg_id, resolved_len};
 

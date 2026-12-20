@@ -2,7 +2,7 @@ use std::{borrow::Cow, collections::HashSet};
 
 use csscolorparser::Color;
 use indexmap::IndexSet;
-use svg::{Node, node::element};
+use svgkit::{Node, node::element};
 use termwiz::{
     cell::{CellAttributes, Intensity, Underline},
     color::ColorAttribute,

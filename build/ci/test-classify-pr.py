@@ -3,12 +3,42 @@
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unittest
 
 CLASSIFIER = Path(__file__).resolve().with_name("classify-pr.py")
 DOCS = ["documentation"]
+OLD = "a" * 40
+NEW = "b" * 40
+CI = ".github/workflows/ci.yml"
+SHARED = ".github/actions/shared/action.yaml"
+NESTED = ".github/actions/nested/action.yml"
+REUSE = ".github/workflows/reusable.yml"
+WORKFLOW = f"""jobs:
+  test:
+    steps:
+      - uses: 'actions/cache@{OLD}' # v1
+  release-dry-run:
+    steps:
+      - uses: ./.github/actions/shared
+  cross-build:
+    uses: ./.github/workflows/reusable.yml
+"""
+COMPOSITE = """runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/nested
+"""
+NESTED_COMPOSITE = f"""runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@{OLD} # v1
+"""
+REUSABLE = """jobs:
+  build:
+    steps:
+      - uses: ./.github/actions/shared
+"""
 
 
 class Classification(unittest.TestCase):
@@ -36,16 +66,20 @@ class Classification(unittest.TestCase):
         self.git("-c", "commit.gpgsign=false", "commit", "-qm", "fixture")
         return self.git("rev-parse", "HEAD")
 
-    def classify(self, head, base=None):
+    def classify(self, head, base=None, pin_jobs=None, merge=None):
+        args = [base or self.base, head, *([merge] if merge else [])]
         output = subprocess.check_output(
-            [sys.executable, CLASSIFIER, base or self.base, head],
+            ["uv", "run", "--script", CLASSIFIER, *args],
             cwd=self.repo, text=True, stderr=subprocess.PIPE,
         )
         if not output:
             return None
-        key, value = output.strip().split("=", 1)
-        self.assertEqual(key, "kinds")
-        return json.loads(value)
+        outputs = dict(line.split("=", 1) for line in output.splitlines())
+        self.assertEqual(
+            json.loads(outputs.get("pin_jobs", "null")),
+            pin_jobs,
+        )
+        return json.loads(outputs["kinds"])
 
     def test_docs_and_deletion(self):
         self.write("README.md")
@@ -112,6 +146,105 @@ class Classification(unittest.TestCase):
         merge = self.git("rev-parse", "HEAD")
         self.assertEqual(self.classify(head, base), DOCS)
         self.assertEqual(self.classify(merge, self.base), ["documentation", "rust"])
+
+    def setup_workflows(self):
+        for path, source in ((CI, WORKFLOW), (SHARED, COMPOSITE),
+                             (NESTED, NESTED_COMPOSITE), (REUSE, REUSABLE)):
+            self.write(path, source)
+        self.base = self.commit()
+
+    def test_external_pin_in_ci_job(self):
+        self.setup_workflows()
+        self.write(CI, WORKFLOW.replace(OLD, NEW).replace("# v1", "# v2.1"))
+        self.assertEqual(self.classify(self.commit(), pin_jobs=["test"]), ["action-pins"])
+
+    def test_nested_action_reports_direct_and_reusable_workflow_callers(self):
+        self.setup_workflows()
+        self.write(NESTED, NESTED_COMPOSITE.replace(OLD, NEW))
+        self.assertEqual(
+            self.classify(self.commit(), pin_jobs=["cross-build", "release-dry-run"]),
+            ["action-pins"],
+        )
+
+    def test_reports_callers_of_all_changed_pins(self):
+        self.setup_workflows()
+        self.write(CI, WORKFLOW.replace(OLD, NEW))
+        self.write(NESTED, NESTED_COMPOSITE.replace(OLD, NEW))
+        self.assertEqual(
+            self.classify(self.commit(), pin_jobs=["cross-build", "release-dry-run", "test"]),
+            ["action-pins"],
+        )
+
+    def test_branch_pin_uses_callers_from_the_synthetic_merge(self):
+        self.setup_workflows()
+        self.write(NESTED, NESTED_COMPOSITE.replace(OLD, NEW))
+        head = self.commit()
+        self.git("checkout", "--detach", self.base)
+        self.write(CI, WORKFLOW + "  test-nix:\n    uses: ./.github/workflows/reusable.yml\n")
+        base = self.commit()
+        self.git("-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-edit", head)
+        merge = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.classify(head, base), ["actions"])
+        self.assertEqual(self.classify(head, base, merge=head), ["actions"])
+        self.assertEqual(
+            self.classify(head, base, merge=merge,
+                          pin_jobs=["cross-build", "release-dry-run", "test-nix"]),
+            ["action-pins"],
+        )
+
+    def test_unrelated_workflow_pin_has_no_ci_callers(self):
+        self.setup_workflows()
+        path = ".github/workflows/unrelated.yml"
+        source = f"jobs: {{build: {{steps: [{{uses: actions/cache@{OLD}}}]}}}}\n"
+        self.write(path, source)
+        self.base = self.commit()
+        self.write(path, source.replace(OLD, NEW))
+        self.assertEqual(self.classify(self.commit(), pin_jobs=[]), ["action-pins"])
+
+    def test_other_yaml_edits_keep_workflow_kind(self):
+        self.setup_workflows()
+        for source in (
+            WORKFLOW.replace("actions/cache", "actions/checkout").replace(OLD, NEW),
+            WORKFLOW.replace(OLD, NEW) + "env: {VERSION: 2}\n",
+            WORKFLOW.replace("# v1", "# v2"),
+            WORKFLOW.replace(OLD, "v2"),
+            WORKFLOW.replace(OLD, NEW) + "jobs: {}\n",
+            WORKFLOW.replace(OLD, NEW) + "malformed: [\n",
+            WORKFLOW.replace(OLD, NEW).replace("# v1", "# arbitrary comment"),
+        ):
+            with self.subTest(source=source):
+                self.git("reset", "--hard", self.base)
+                self.write(CI, source)
+                self.assertEqual(self.classify(self.commit()), ["workflows"])
+
+    def test_malformed_ref_cannot_match_the_normalization_slot(self):
+        invalid = "@" * 40
+        prefix = "jobs:\n  test:\n    steps:\n"
+        steps = "      - uses: actions/cache@{}\n      - uses: actions/cache@{}\n"
+        self.write(CI, prefix + steps.format(OLD, invalid))
+        self.base = self.commit()
+        self.write(CI, prefix + steps.format(invalid, NEW))
+        self.assertEqual(self.classify(self.commit()), ["workflows"])
+
+    def test_aliased_pin_in_another_field_keeps_workflow_kind(self):
+        source = f"env: {{PIN: &pin actions/cache@{OLD}}}\njobs: {{test: {{steps: [{{uses: *pin}}]}}}}\n"
+        self.write(CI, source)
+        self.base = self.commit()
+        self.write(CI, source.replace(OLD, NEW))
+        self.assertEqual(self.classify(self.commit()), ["workflows"])
+
+    def test_unresolved_local_call_keeps_action_kind(self):
+        self.setup_workflows()
+        self.write(SHARED, COMPOSITE.replace("actions/nested", "actions/missing"))
+        self.base = self.commit()
+        self.write(NESTED, NESTED_COMPOSITE.replace(OLD, NEW))
+        self.assertEqual(self.classify(self.commit()), ["actions"])
+
+    def test_mixed_rust_and_pin_keeps_full_kinds(self):
+        self.setup_workflows()
+        self.write(CI, WORKFLOW.replace(OLD, NEW))
+        self.write("Cargo.toml")
+        self.assertEqual(self.classify(self.commit()), ["cargo", "workflows"])
 
     def test_fallback(self):
         self.assertEqual(self.classify(self.base), [])

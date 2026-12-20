@@ -1888,3 +1888,48 @@ fn configured_bold_colors_select_the_bright_palette_entry() {
         assert!(svg.contains(&format!("fill=\"{expected}\"")), "{svg}");
     }
 }
+
+#[test]
+fn renders_each_borrowed_screen_without_changing_surface_defaults() {
+    let mut surface = Surface::new(8, 1);
+    surface.add_change(Change::Text("sample".into()));
+    let mut options = PaintOptions::sample();
+    options.drawing.window.enabled = true;
+    options.drawing.window.shadow = true;
+    options.window.shadow.enabled = true;
+    let renderer = SvgRenderer::from(options.clone());
+    let screen = |background, foreground| ScreenRef {
+        surface: &surface,
+        background,
+        foreground,
+    };
+    let a = screen(
+        SrgbaTuple(0.2, 0.3, 0.4, 1.0),
+        SrgbaTuple(0.8, 0.7, 0.6, 1.0),
+    );
+    let b = screen(
+        SrgbaTuple(0.4, 0.3, 0.2, 1.0),
+        SrgbaTuple(0.6, 0.7, 0.8, 1.0),
+    );
+    let defaults = renderer.render_document(&surface).unwrap();
+    let render_surface_layers = |renderer: &SvgRenderer| {
+        let layers = renderer.render_layers(&surface, None, None).unwrap();
+        (layers.style, layers.screen.into_svg(true, None).to_string())
+    };
+    let default_layers = render_surface_layers(&renderer);
+    let mut rendered = Vec::new();
+    for screen in [a, b, a] {
+        let still = SvgRenderer {
+            background: Some(screen.background.convert()),
+            foreground: Some(screen.foreground.convert()),
+            ..SvgRenderer::from(options.clone())
+        };
+        let actual = renderer.render_screen(screen).unwrap();
+        assert_eq!(actual, still.render_document(&surface).unwrap());
+        rendered.push(actual);
+    }
+    assert_eq!(rendered[0], rendered[2]);
+    assert_ne!(rendered[0], rendered[1]);
+    assert_eq!(render_surface_layers(&renderer), default_layers);
+    assert_eq!(renderer.render_document(&surface).unwrap(), defaults);
+}

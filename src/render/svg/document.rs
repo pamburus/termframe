@@ -2,7 +2,8 @@ use svg::{Document, node::element};
 use termwiz::surface::Surface;
 
 use super::{
-    Layers, Result, SvgRenderer, WindowLayers, font::collect_font_faces, resources::resolve_ids,
+    Layers, Result, ScreenPainter, SvgRenderer, WindowLayers, font::collect_font_faces,
+    resources::resolve_ids,
 };
 use crate::render::FontOptions;
 
@@ -45,10 +46,16 @@ impl SvgRenderer {
 
     /// Builds a complete SVG document with its final IDs.
     pub fn render_document(&self, surface: &Surface) -> Result<String> {
-        let layers = self.render_layers(surface, None, None)?;
+        self.bind_surface(surface).render_document()
+    }
+}
+
+impl ScreenPainter<'_> {
+    pub(super) fn render_document(&self) -> Result<String> {
+        let layers = self.render_layers(None, None)?;
         let window = self.render_window(layers.screen.size(), "");
         let doc = layers
-            .into_document(window, &self.options.font)?
+            .into_document(window, &self.renderer.options.font)?
             .to_string();
         Ok(resolve_ids(&doc))
     }

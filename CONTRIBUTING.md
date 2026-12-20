@@ -95,6 +95,21 @@ For example, right after the `0.11.1` release, `just bump` for a fix sets the ve
 
 Each pull request that changes the product bumps the version exactly once, at the level of its most significant change. After rebasing onto a newer `main`, check the bump against the version on `main` again: if `main` has moved on, re-apply the rule to its version instead of keeping your old one.
 
+## Platform-specific implementations
+
+When shared Rust code needs different implementations by platform, put them in
+platform-specific submodules such as `unix` and `windows`. Gate the module
+declarations and imports with `#[cfg(...)]`, and import the selected submodule
+as `imp`.
+
+Give each implementation the same interface for the operations the parent
+uses. Match names and signatures, and uphold the same caller-facing contract
+for behavior, errors, and resource ownership. Keep platform checks and
+platform-specific types inside the implementation modules so shared code can
+call `imp` directly.
+
+See [the terminal session module](src/term/session.rs) for an example.
+
 ## Configuration schemas
 
 The JSON schemas in `schema/json` are generated from the Rust deserialization types.

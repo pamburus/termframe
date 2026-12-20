@@ -1,14 +1,48 @@
 use crate::command::CommandExt;
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use std::ffi::OsString;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::{env, path::Path};
 
 pub(crate) fn clippy(args: &[OsString]) -> Result<()> {
     Command::new("cargo")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env("RUSTFLAGS", "-Dwarnings")
         .env("CARGO_BUILD_WARNINGS", "deny")
-        .args(["clippy", "--workspace", "--all-targets", "--all-features"])
+        .args([
+            "clippy",
+            "--locked",
+            "--workspace",
+            "--all-targets",
+            "--all-features",
+        ])
         .args(args)
         .run()
+}
+
+pub(crate) fn markdown() -> Result<()> {
+    ensure!(
+        Path::new(".markdownlint.json").is_file(),
+        "missing .markdownlint.json"
+    );
+    let version = env::var("MARKDOWNLINT_VERSION").context("missing Markdown linter version")?;
+    let output = Command::new(if cfg!(windows) { "npm.cmd" } else { "npm" })
+        .args(["exec", "--prefer-offline", "--yes"])
+        .arg(format!("--package=markdownlint-cli2@{version}"))
+        .args(["--", "markdownlint-cli2", "*.{md,markdown}"])
+        .stderr(Stdio::inherit())
+        .output()
+        .context("start npm")?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    print!("{stdout}");
+    ensure!(output.status.success(), "npm exited with {}", output.status);
+    ensure!(
+        stdout.lines().any(|line| line
+            .strip_prefix("Linting: ")
+            .and_then(|summary| summary.split_whitespace().next())
+            .and_then(|count| count.parse::<usize>().ok())
+            .is_some_and(|count| count > 0)),
+        "markdownlint did not report scanning any files"
+    );
+    Ok(())
 }

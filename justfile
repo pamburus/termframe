@@ -9,6 +9,10 @@ export AST_GREP_VERSION := ast-grep-version
 arch-lint-version := "0.13.1"
 export ARCH_LINT_VERSION := arch-lint-version
 
+# renovate: datasource=npm depName=markdownlint-cli2
+markdownlint-version := "0.24.2"
+export MARKDOWNLINT_VERSION := markdownlint-version
+
 [private]
 default:
     @list
@@ -50,7 +54,7 @@ previous-tag:
     @previous-tag
 
 [doc('Run the portable CI checks locally')]
-ci: check-schema check-help check-assets test-docs test-scripts check-architecture check-platform-implementations lint coverage
+ci: check-schema check-help check-assets test-docs test-scripts check-architecture check-platform-implementations lint-all coverage
 
 [doc('Run workspace tests with Nextest')]
 test *ARGS:
@@ -80,6 +84,19 @@ lint *ARGS:
 clippy *ARGS:
     @clippy
 
+[doc('Run Clippy and platform-neutral lint checks')]
+lint-all: lint lint-portable
+
+[doc('Run platform-neutral lint checks')]
+lint-portable: fmt-check-rust lint-toml lint-markdown
+
+[doc('Validate TOML')]
+lint-toml: check-tombi check-taplo
+
+[doc('Lint Markdown')]
+lint-markdown:
+    @lint-markdown
+
 [doc('Check schema validation')]
 check-schema: check-generated-schemas check-tombi check-taplo
 
@@ -87,11 +104,11 @@ check-schema: check-generated-schemas check-tombi check-taplo
 check-generated-schemas:
     @check-generated-schemas
 
-[private]
+[doc('Lint TOML with Tombi')]
 check-tombi:
     @check-tombi
 
-[private]
+[doc('Validate TOML with Taplo')]
 check-taplo:
     @check-taplo
 

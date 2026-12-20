@@ -92,9 +92,11 @@ jobs:
             tools/tasks -> target
 
       - name: Setup taplo
+        if: matrix.platform == 'linux'
         uses: uncenter/setup-taplo@b18c8c8302695fe63d6853bc004006215ac52b91 # v2
 
       - name: Setup tombi
+        if: matrix.platform == 'linux'
         uses: tombi-toml/setup-tombi@8db5783a902890d78c51007afcc16036e02c9f76 # v1.11.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -124,9 +126,11 @@ jobs:
         run: just check-generated-schemas
 
       - name: Validate TOML configs and themes with taplo
+        if: matrix.platform == 'linux'
         run: just check-taplo
 
       - name: Validate TOML configs and themes with tombi
+        if: matrix.platform == 'linux'
         run: just check-tombi
 
       - name: Smoke test recipes without Bash on Windows
@@ -147,22 +151,32 @@ jobs:
           exit 0
 
       - name: Run Clippy
-        run: just lint --locked
+        run: just lint
 
       - name: Lint task runner
         run: cargo clippy --locked --manifest-path tools/tasks/Cargo.toml --all-targets
 
       - name: Install latest nightly
+        if: matrix.platform == 'linux'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: nightly
           components: rustfmt
 
       - name: Check formatting
+        if: matrix.platform == 'linux'
         run: just fmt-check-rust
 
-      - name: markdownlint-cli2-action
-        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+      - name: Cache npm downloads
+        if: matrix.platform == 'linux'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.npm/_cacache
+          key: markdownlint-${{ runner.os }}-${{ hashFiles('justfile', '.markdownlint.json') }}
+
+      - name: Lint Markdown
+        if: matrix.platform == 'linux'
+        run: just lint-markdown
 
       - name: Build
         run: cargo build --locked --verbose --benches --workspace

@@ -1,19 +1,16 @@
 use indexmap::IndexMap;
 use svg::{Node, node::element};
 
-use super::{
-    super::{id as svg_id, resolved_len},
-    RenderedSvg,
-};
+use super::{id as svg_id, resolved_len};
 
 /// Shares repeated paths when their definition and references save space.
-pub(super) fn share_paths(
-    frames: &mut [RenderedSvg],
+pub(in crate::render::svg) fn share_paths(
+    documents: &mut [&mut element::SVG],
     definitions: &mut Option<element::Definitions>,
 ) {
     let mut paths = IndexMap::<String, (usize, Box<dyn Node>)>::new();
-    for frame in frames.iter_mut() {
-        visit_paths(&mut frame.document, &mut |path| {
+    for document in documents.iter_mut() {
+        visit_paths(*document, &mut |path| {
             paths
                 .entry(path.to_string())
                 .or_insert_with(|| (0, path.clone()))
@@ -51,8 +48,8 @@ pub(super) fn share_paths(
     }
 
     if !references.is_empty() {
-        for frame in frames {
-            visit_paths(&mut frame.document, &mut |path| {
+        for document in documents {
+            visit_paths(*document, &mut |path| {
                 if let Some(reference) = references.get(&path.to_string()) {
                     *path = reference.clone().into();
                 }

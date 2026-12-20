@@ -21,23 +21,22 @@ fn shares_only_paths_that_save_space() {
         .set("fill", "var(--background)");
     let short = element::Path::new().set("d", "M0,0");
     let identified = repeated.clone().set("id", "keep");
-    let frame = || RenderedSvg {
-        document: Document::new().add(
+    let frame = || {
+        Document::new().add(
             element::Group::new()
                 .add(repeated.clone())
                 .add(short.clone())
                 .add(identified.clone()),
-        ),
-        size: (100.0, 100.0),
+        )
     };
     let mut frames = [frame(), frame()];
     let mut definitions = None;
 
     let inline_size: usize = frames
         .iter()
-        .map(|frame| resolved_len(&frame.document.to_string()))
+        .map(|frame| resolved_len(&frame.to_string()))
         .sum();
-    share_paths(&mut frames, &mut definitions);
+    share_paths(&mut frames.each_mut(), &mut definitions);
 
     let definitions = definitions.unwrap();
     assert_eq!(Node::get_children(&definitions).unwrap().len(), 1);
@@ -50,7 +49,7 @@ fn shares_only_paths_that_save_space() {
     );
     let mut shared_size = resolved_len(&definition) + 1;
     for frame in frames {
-        let markup = frame.document.to_string();
+        let markup = frame.to_string();
         assert_eq!(markup.matches(&reference("p0")).count(), 1);
         assert!(!markup.contains(&repeated.to_string()));
         assert!(markup.find(&reference("p0")).unwrap() < markup.find(&short.to_string()).unwrap());
@@ -67,26 +66,21 @@ fn counts_the_cost_of_a_new_definitions_container() {
         "d",
         "M0,0 H10 V20 H30 V40 H50 V60 H70 V80 H90 V100 H110 V120 H130 V140 H150",
     );
-    let make_frames = || {
-        std::array::from_fn::<_, 2, _>(|_| RenderedSvg {
-            document: Document::new().add(path.clone()),
-            size: (100.0, 100.0),
-        })
-    };
+    let make_frames = || std::array::from_fn::<_, 2, _>(|_| Document::new().add(path.clone()));
     let mut frames = make_frames();
     let mut definitions = None;
-    share_paths(&mut frames, &mut definitions);
+    share_paths(&mut frames.each_mut(), &mut definitions);
     assert!(definitions.is_none());
     assert!(
         frames
             .iter()
-            .all(|frame| frame.document.to_string().contains(&path.to_string()))
+            .all(|frame| frame.to_string().contains(&path.to_string()))
     );
 
     let mut frames = make_frames();
     let mut definitions =
         Some(element::Definitions::new().add(element::Group::new().set("id", "existing")));
-    share_paths(&mut frames, &mut definitions);
+    share_paths(&mut frames.each_mut(), &mut definitions);
     assert!(
         definitions
             .unwrap()
@@ -96,6 +90,6 @@ fn counts_the_cost_of_a_new_definitions_container() {
     assert!(
         frames
             .iter()
-            .all(|frame| frame.document.to_string().contains(&reference("p0")))
+            .all(|frame| frame.to_string().contains(&reference("p0")))
     );
 }

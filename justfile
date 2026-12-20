@@ -93,7 +93,7 @@ lint *ARGS: (clippy ARGS)
 
 [doc('Run the Rust linter (clippy)')]
 clippy *ARGS: (setup "clippy")
-    cargo clippy --workspace --all-targets --all-features {{ ARGS }}
+    RUSTFLAGS=-Dwarnings CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features {{ ARGS }}
 
 [doc('Check schema validation')]
 check-schema: (setup "schema" "cargo")

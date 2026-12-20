@@ -46,7 +46,7 @@ pkg-fmt = "zip"
 
 [workspace]
 resolver = "2"
-members = [".", "tools/generate-schemas", "tools/tidy-themes", "tools/settings-bindings"]
+members = [".", "tools/generate-schemas", "tools/tidy-themes"]
 default-members = ["."]
 
 [lib]
@@ -65,6 +65,7 @@ base64 = "0.23"
 bitvec = "1.0.1"
 cacache = "13"
 clap = { version = "4", features = ["derive", "env", "string", "wrap_help"] }
+clap-settings-derive = "0.1.0"
 clap_complete = "4"
 clap_mangen = "0.3"
 config = { version = "0.15", features = ["json", "toml", "yaml"] }
@@ -99,7 +100,6 @@ schemars = "1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
-settings-bindings = { path = "tools/settings-bindings" }
 shell-escape = "0.1"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }

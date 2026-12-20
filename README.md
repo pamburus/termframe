@@ -1,8 +1,8 @@
 # 📸 termframe [![Build Status][ci-img]][ci] [![Coverage Status][cov-img]][cov] [![Release][release-img]][release]
 
-Terminal output SVG screenshot tool.
+SVG screenshots and animations for your terminal.
 
-This tool is a non-interactive terminal emulator that executes a single command, renders its output in an internal virtual session, and exports a screenshot as an SVG file.
+termframe renders command output as SVG screenshots and replays asciicast v2 or v3 recordings as animated SVGs. On Unix, it can also capture a live terminal session using asciinema 3 and export it as an animated SVG.
 
 ## Key features
 
@@ -26,8 +26,6 @@ This tool is a non-interactive terminal emulator that executes a single command,
     <img alt="screenshot" src="doc/sample-dark.svg" />
     </picture>
 </p>
-
-PNG images: [sample-dark.png](https://github.com/user-attachments/assets/5fe3fcf6-446a-49cf-a447-0120a04bd8f3) and [sample-light.png](https://github.com/user-attachments/assets/85b080b0-59b4-45ae-9ba2-7eebe0d4d09c)
 
 ## Installation
 

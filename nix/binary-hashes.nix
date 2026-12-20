@@ -1,8 +1,8 @@
 {
-  "0.11.2" = {
-    "termframe-linux-arm64-musl.tar.gz" = "sha256-gdpEURhW56i4iFdNybF5Ok4II87jKk1y9guI1IWX4Eo=";
-    "termframe-linux-x86_64-musl.tar.gz" = "sha256-p6dcpCiNMY/Qc7gHGGMktua2xCwJCeNRNFHFwY0Pn8c=";
-    "termframe-macos-arm64.tar.gz" = "sha256-Y/VyGDhwZt/sELGcM7JFdw+mfllTXr0nPvTN9gqNy7A=";
-    "termframe-macos-x86_64.tar.gz" = "sha256-Dg6py6h22ahNS61ywMa3tj8OpE+tbqTHB65fnA+1teI=";
+  "0.12.0" = {
+    "termframe-linux-arm64-musl.tar.gz" = "sha256-G3/drPOaSW1ddnIdx31LEPRsyp3RvWFOzZry60Jt2lg=";
+    "termframe-linux-x86_64-musl.tar.gz" = "sha256-T+OP5GR3rsgrCwnqIa69pI/s5/iwRGLcNykwh33jBYI=";
+    "termframe-macos-arm64.tar.gz" = "sha256-RjoPe9Kdq0iW3Qw2hE8qufmiBwy2ubA4MGQUjWrPQTw=";
+    "termframe-macos-x86_64.tar.gz" = "sha256-gKzWWo9fkHS9ICrC8OTFaga3FmITlVs2jAHe9igpDhg=";
   };
 }

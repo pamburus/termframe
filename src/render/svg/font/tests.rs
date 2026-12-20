@@ -1,5 +1,6 @@
 use super::super::tests::Sample;
 use super::*;
+use crate::render::PaintOptions;
 use std::rc::Rc;
 
 #[test]

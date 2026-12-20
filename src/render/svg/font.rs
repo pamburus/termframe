@@ -8,7 +8,7 @@ use askama::Template;
 use termwiz::cell::{CellAttributes, Intensity};
 
 use super::{Result, resources::xml_text};
-use crate::render::{FontFace, FontOptions, FontStyle, FontWeight, PaintOptions};
+use crate::render::{FontFace, FontOptions, FontStyle, FontWeight};
 
 /// Collects the font faces used in the SVG representation.
 ///
@@ -63,16 +63,19 @@ pub(crate) fn collect_font_faces(
 /// # Arguments
 ///
 /// * `attrs` - A reference to the `CellAttributes` struct containing cell attributes.
-/// * `opt` - A reference to the `Options` struct containing configuration settings.
+/// * `font_options` - The prepared fonts and configured weights.
 ///
 /// # Returns
 ///
 /// A tuple containing the font weight and style.
-pub(super) fn font_params(attrs: &CellAttributes, opt: &PaintOptions) -> (FontWeight, FontStyle) {
+pub(super) fn font_params(
+    attrs: &CellAttributes,
+    font_options: &FontOptions,
+) -> (FontWeight, FontStyle) {
     let weight = match attrs.intensity() {
-        Intensity::Normal => opt.font.weights.normal,
-        Intensity::Bold => opt.font.weights.bold,
-        Intensity::Half => opt.font.weights.faint,
+        Intensity::Normal => font_options.weights.normal,
+        Intensity::Bold => font_options.weights.bold,
+        Intensity::Half => font_options.weights.faint,
     };
 
     let style = if attrs.italic() {
@@ -91,7 +94,7 @@ pub(super) fn font_params(attrs: &CellAttributes, opt: &PaintOptions) -> (FontWe
 /// * `ch` - The character to find a matching font for.
 /// * `weight` - The font weight.
 /// * `style` - The font style.
-/// * `opt` - A reference to the `Options` struct containing configuration settings.
+/// * `font_options` - The prepared fonts and configured weights.
 ///
 /// # Returns
 ///
@@ -100,21 +103,21 @@ pub(super) fn find_matching_font(
     ch: char,
     weight: FontWeight,
     style: FontStyle,
-    opt: &PaintOptions,
+    font_options: &FontOptions,
 ) -> Option<usize> {
-    for (i, font) in opt.font.faces.iter().enumerate().rev() {
+    for (i, font) in font_options.faces.iter().enumerate().rev() {
         if match_font_face(font, Some(weight), Some(style), ch) {
             return Some(i);
         }
     }
 
-    for (i, font) in opt.font.faces.iter().enumerate().rev() {
+    for (i, font) in font_options.faces.iter().enumerate().rev() {
         if match_font_face(font, None, Some(style), ch) {
             return Some(i);
         }
     }
 
-    for (i, font) in opt.font.faces.iter().enumerate().rev() {
+    for (i, font) in font_options.faces.iter().enumerate().rev() {
         if match_font_face(font, None, None, ch) {
             return Some(i);
         }
@@ -125,17 +128,6 @@ pub(super) fn find_matching_font(
 
 // ---
 
-/// Subdivides a cell cluster into subclusters based on font parameters.
-///
-/// # Arguments
-///
-/// * `line` - A reference to the `Line` struct containing the line of cells.
-/// * `cluster` - A reference to the `CellCluster` struct containing the cell cluster.
-/// * `opt` - A reference to the `Options` struct containing configuration settings.
-///
-/// # Returns
-///
-/// A `Subclusters` iterator for iterating over the subclusters.
 /// Matches a font face based on weight, style, and character.
 ///
 /// # Arguments

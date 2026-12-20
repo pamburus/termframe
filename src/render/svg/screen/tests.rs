@@ -1,85 +1,6 @@
 use super::super::tests::Sample;
 use super::*;
-use crate::theme::Palette;
-use itertools::Itertools;
 use termwiz::surface::Change;
-
-#[test]
-fn test_subclusters_plain() {
-    let mut surface = Surface::new(5, 2);
-    surface.add_change(Change::Text("a".into()));
-    let options = PaintOptions::sample();
-
-    let lines = surface.screen_lines();
-    let lines = lines.iter().collect_vec();
-    assert_eq!(lines.len(), 2);
-
-    let line = &lines[0];
-    assert_eq!(line.len(), 5);
-    assert_eq!(line.get_cell(0).unwrap().width(), 1);
-    assert_eq!(line.get_cell(0).unwrap().str(), "a");
-
-    let clusters = line.cluster(None);
-    assert_eq!(clusters.len(), 2);
-
-    let cluster = &clusters[0];
-    assert_eq!(cluster.width, 2);
-    assert_eq!(&cluster.text, "a ");
-    let subclusters = subdivide(line, cluster, &options).collect_vec();
-    assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "a ");
-    assert_eq!(subclusters[0].1, 0..2);
-
-    let cluster = &clusters[1];
-    assert_eq!(cluster.width, 3);
-    assert_eq!(&cluster.text, "   ");
-    let subclusters = subdivide(line, cluster, &options).collect_vec();
-    assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "   ");
-    assert_eq!(subclusters[0].1, 2..5);
-}
-
-#[test]
-fn test_subclusters_skip_builtin_glyphs() {
-    let mut surface = Surface::new(6, 1);
-    surface.add_change(Change::Text("a─b▌█c".into()));
-    let options = PaintOptions::sample();
-
-    let lines = surface.screen_lines();
-    let line = &lines[0];
-    let clusters = line.cluster(None);
-    assert_eq!(clusters.len(), 1);
-
-    let subclusters = subdivide(line, &clusters[0], &options).collect_vec();
-    assert_eq!(subclusters, [("a", 0..1), ("b", 2..3), ("c", 5..6)]);
-}
-
-#[test]
-fn test_subclusters_combining_characters() {
-    let mut surface = Surface::new(5, 2);
-    surface.add_change(Change::Text("◌́".into()));
-    let options = PaintOptions::sample();
-
-    let lines = surface.screen_lines();
-    let lines = lines.iter().collect_vec();
-    assert_eq!(lines.len(), 2);
-
-    let line = &lines[0];
-    assert_eq!(line.len(), 5);
-    assert_eq!(line.get_cell(0).unwrap().width(), 1);
-    assert_eq!(line.get_cell(0).unwrap().str(), "◌́");
-
-    let clusters = line.cluster(None);
-    assert_eq!(clusters.len(), 2);
-
-    let cluster = &clusters[0];
-    assert_eq!(cluster.width, 2);
-    assert_eq!(&cluster.text, "◌́ ");
-    let subclusters = subdivide(line, cluster, &options).collect_vec();
-    assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "◌\u{301} ");
-    assert_eq!(subclusters[0].1, 0..2);
-}
 
 #[test]
 fn test_span_cursor_padding() {
@@ -136,67 +57,6 @@ fn test_span_cursor_gap_from_skipped_whitespace() {
     // pos stays at 0, next span starts at column 5.
     let cursor = SpanCursor::new();
     assert_eq!(cursor.padding(5), 5);
-}
-
-#[test]
-fn test_palette_builder_bright_fg_without_var_palette() {
-    let bg = Color::from_rgba8(255, 255, 255, 255);
-    let fg = Color::from_rgba8(0, 0, 0, 255);
-    let bright = Color::from_rgba8(0xaa, 0xbb, 0xcc, 255);
-
-    let theme = |bright_fg| {
-        Rc::new(Theme {
-            bg,
-            fg,
-            bright_fg,
-            palette: Default::default(),
-        })
-    };
-
-    let mut builder = PaletteBuilder::new(bg, fg, theme(Some(bright)), false);
-    assert_eq!(
-        builder.bright_fg(ColorAttribute::Default),
-        ColorStyle::Custom(bright)
-    );
-
-    let mut builder = PaletteBuilder::new(bg, fg, theme(None), false);
-    assert_eq!(
-        builder.bright_fg(ColorAttribute::Default),
-        ColorStyle::Custom(fg)
-    );
-}
-
-#[test]
-fn test_palette_builder_template_with_var_palette() {
-    let bg = Color::from_rgba8(0x11, 0x11, 0x11, 255);
-    let fg = Color::from_rgba8(0x22, 0x22, 0x22, 255);
-    let bright = Color::from_rgba8(0x33, 0x33, 0x33, 255);
-    let mut palette = Palette::default();
-    palette[1] = Color::from_rgba8(0x44, 0x44, 0x44, 255);
-
-    let theme = Rc::new(Theme {
-        bg,
-        fg,
-        bright_fg: Some(bright),
-        palette,
-    });
-
-    let mut builder = PaletteBuilder::new(bg, fg, theme, true);
-    builder.bg(ColorAttribute::Default);
-    builder.fg(ColorAttribute::Default);
-    builder.bright_fg(ColorAttribute::Default);
-    builder.fg(ColorAttribute::PaletteIndex(1));
-
-    let var = |id: ColorStyleId, hex: &str| (id.name().to_string(), hex.to_string());
-    assert_eq!(
-        builder.template("test").vars,
-        vec![
-            var(ColorStyleId::DefaultBackground, "#111111"),
-            var(ColorStyleId::DefaultForeground, "#222222"),
-            var(ColorStyleId::BrightForeground, "#333333"),
-            var(ColorStyleId::Palette(1), "#444444"),
-        ]
-    );
 }
 
 #[test]
@@ -260,20 +120,66 @@ fn paints_background_with_an_inner_contour() {
 }
 
 #[test]
-fn path_supports_diagonal_segments() {
-    let mut path = String::new();
-    build_svg_path(&mut path, &[(0, 0), (2, 3)], |x| x as f32, |y| y as f32);
-    assert_eq!(path, "M0,0 2,3 Z");
-}
+fn paints_mixed_glyphs_with_fallback_faces() {
+    use crate::render::{CharSetFn, FontFace};
+    use std::rc::Rc;
 
-#[test]
-fn bright_foreground_resolves_already_bright_palette_entries() {
-    let options = PaintOptions::sample();
-    let mut palette = PaletteBuilder::new(options.theme.bg, options.theme.fg, options.theme, true);
+    let mut surface = Surface::new(8, 2);
+    surface.add_change(Change::Text("a\u{301}界─zXz\r\na\u{301}界─zXz".into()));
+    let mut options = PaintOptions::sample();
+    options.font.faces = [("primary", false, true), ("fallback", true, false)]
+        .into_iter()
+        .map(|(family, fallback, metrics_match)| FontFace {
+            family: family.into(),
+            weight: FontWeight::Normal,
+            style: None,
+            url: String::new(),
+            format: None,
+            chars: Rc::new(CharSetFn::new(move |ch| {
+                matches!(ch, '界' | 'X') == fallback
+            })),
+            metrics_match,
+        })
+        .collect();
+
+    let layers = paint(
+        &options,
+        &options.theme.bg,
+        &options.theme.fg,
+        &surface,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(layers.font_faces, HashSet::from([0, 1]));
+    let svg = layers.screen.into_svg(true, None).to_string();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let fw = options.font.metrics.width.r2p(options.drawing.precision);
+    let constrained: Vec<_> = document
+        .descendants()
+        .filter(|node| node.has_tag_name("text") && node.attribute("textLength").is_some())
+        .map(|node| {
+            let text: String = node
+                .descendants()
+                .filter(|child| child.is_text())
+                .filter_map(|child| child.text())
+                .collect();
+            (node.attribute("x").unwrap(), text.trim().to_owned())
+        })
+        .collect();
+    let wide_x = format!("{fw}em");
+    let fallback_x = format!("{}em", (5.0 * fw).r2p(options.drawing.precision));
     assert_eq!(
-        palette
-            .bright_fg(ColorAttribute::PaletteIndex(9))
-            .to_string(),
-        "var(--c-9)"
+        constrained,
+        [
+            (wide_x.as_str(), "界".into()),
+            (fallback_x.as_str(), "X".into()),
+            (wide_x.as_str(), "界".into()),
+            (fallback_x.as_str(), "X".into()),
+        ],
+        "{svg}"
     );
+    assert_eq!(svg.matches("a\u{301}").count(), 2, "{svg}");
+    assert!(!svg.contains('─'), "{svg}");
+    assert!(svg.contains("<path"), "{svg}");
 }

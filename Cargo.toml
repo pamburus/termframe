@@ -116,7 +116,7 @@ wild = "2"
 yaml-peg = "1"
 
 [dev-dependencies]
-jsonschema = { version = "0.63", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 roxmltree = "0.21"
 
 [build-dependencies]

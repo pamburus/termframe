@@ -1,0 +1,18 @@
+[package]
+name = "termframe-tasks"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+tempfile = "3"
+heck = "0.5"
+glob = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[workspace]

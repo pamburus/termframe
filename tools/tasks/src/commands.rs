@@ -1,0 +1,10 @@
+pub(crate) mod build;
+pub(crate) mod check;
+pub(crate) mod docs;
+pub(crate) mod fmt;
+pub(crate) mod lint;
+pub(crate) mod nix;
+pub(crate) mod release;
+pub(crate) mod setup;
+pub(crate) mod test;
+pub(crate) mod themes;

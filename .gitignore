@@ -6,3 +6,5 @@
 /*.ansi
 /*.svg
 *.profraw
+
+/tools/tasks/target

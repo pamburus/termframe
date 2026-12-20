@@ -1,11 +1,5 @@
 preset = "minimal"
 
-[rules.no-unwrap-expect]
-enabled = false
-
-[rules.no-sync-io]
-enabled = false
-
 [[scopes]]
 name = "playback"
 paths = ["src/animation.rs", "src/animation/**/*.rs"]
@@ -42,6 +36,20 @@ paths = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs"]
 name = "animation-workflow"
 paths = ["src/app/animate.rs", "src/app/animate/**/*.rs"]
 
+[[scopes]]
+name = "reader-consumers"
+paths = [
+    "src/animation.rs",
+    "src/animation/**/*.rs",
+    "src/cast.rs",
+    "src/cast/**/*.rs",
+    "src/app/screenshot.rs",
+    "src/app/screenshot/**/*.rs",
+    "src/app/animate.rs",
+    "src/app/animate/**/*.rs",
+]
+exclude = ["src/cast/recorder.rs", "src/cast/recorder/**/*.rs", "src/app/animate/live.rs"]
+
 [[deny-scope-dep]]
 from = "screen-painter"
 to = ["playback", "animated-compositor", "cast", "application", "configuration"]
@@ -68,16 +76,6 @@ files = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs", "src/render/svg/
 deny = ["crate::animate", "crate::animate::**", "termframe::animate", "termframe::animate::**"]
 message = "Use neutral appearance and screen data instead of the animation workflow."
 
-[[scopes]]
-name = "reader-consumers"
-paths = [
-    "src/animation.rs", "src/animation/**/*.rs",
-    "src/cast.rs", "src/cast/**/*.rs",
-    "src/app/screenshot.rs", "src/app/screenshot/**/*.rs",
-    "src/app/animate.rs", "src/app/animate/**/*.rs",
-]
-exclude = ["src/cast/recorder.rs", "src/cast/recorder/**/*.rs", "src/app/animate/live.rs"]
-
 [[restrict-use]]
 name = "process-stdin"
 scope = "reader-consumers"
@@ -89,3 +87,9 @@ name = "playback-library-path"
 scope = "playback"
 deny = ["termframe::render", "termframe::render::**"]
 message = "Keep SVG and CSS in the renderer. Pass timed screens from animation to rendering."
+
+[rules.no-unwrap-expect]
+enabled = false
+
+[rules.no-sync-io]
+enabled = false

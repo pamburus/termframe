@@ -106,6 +106,31 @@ jobs:
         with:
           tool: just,nextest
 
+      - name: Install cargo-deny
+        if: matrix.platform == 'linux'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check dependency sources and bans
+        if: matrix.platform == 'linux'
+        run: |
+          cargo deny --workspace --locked --all-features check sources bans
+          cargo deny --manifest-path tools/tasks/Cargo.toml --config deny.toml --workspace --locked --all-features check sources bans
+
+      - name: Install cargo-machete
+        if: matrix.platform == 'linux'
+        id: install-machete
+        continue-on-error: true
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-machete@0.10.1
+
+      - name: Report potentially unused direct dependencies
+        if: steps.install-machete.outcome == 'success'
+        continue-on-error: true
+        run: cargo machete
+
       - name: Read architecture linter version
         if: matrix.platform == 'linux'
         id: architecture-version

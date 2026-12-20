@@ -45,11 +45,29 @@ printf '%s' "$PYTHON"
 echo uv >> "$LOG"
 """,
         }
-        toml_tool = """if [ "${0##*/}" = taplo ]; then test "$RUST_LOG" = warn; fi
+        toml_tool = """if [ "${0##*/}" = taplo ]; then test "$RUST_LOG" = info; fi
 printf '%s\\0' "$@" >> "$ARGV"
 printf '\\0' >> "$ARGV"
 """
+        toml_tool += """if [ "${SCAN_MODE:-}" = empty ]; then exit 0; fi
+if [ "${0##*/}" = taplo ]; then
+  if [ "${SCAN_MODE:-}" = fallback ]; then
+    echo ' WARN taplo:load_config: invalid configuration file' >&2
+  fi
+  echo ' INFO taplo:lint_files:collect_files: found files total=1 excluded=0 files=["sample.toml"]' >&2
+else
+  echo '1 file linted successfully' >&2
+fi
+if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
+"""
         tools.update(tombi=toml_tool, taplo=toml_tool)
+        tools["npm"] = """if [ "${SCAN_MODE:-}" = empty ]; then
+  echo 'Linting: 0 files'
+else
+  echo 'Linting: 1 file'
+fi
+if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
+"""
         for name, body in tools.items():
             tool = root / name
             tool.write_text("#!/bin/sh\nset -eu\n" + body)
@@ -253,6 +271,9 @@ fi
 
         checkout = root / "checkout"
         checkout.mkdir()
+        (checkout / "tombi.toml").write_text('toml-version = "v1.0.0"\n')
+        (checkout / ".taplo.toml").touch()
+        (checkout / ".markdownlint.json").write_text("{}\n")
         subprocess.run(["git", "init", "-q", checkout], check=True)
         global_ignore = root / "global-ignore"
         global_ignore.write_text(".codex/\n")
@@ -271,10 +292,32 @@ fi
             argv.write_bytes(b"")
             subprocess.run([runner, task, task], cwd=checkout, env=env, check=True)
             forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
-            assert forwarded[:2] == [operation, "--"]
-            assert {Path(path).name for path in forwarded[2:]} == {
-                "file [[]one[]].toml", "forced.toml",
+            prefix = [operation, "--"]
+            if task == "check-taplo":
+                prefix = [operation, "--config", ".taplo.toml", "--colors", "never", "--"]
+            assert forwarded[:len(prefix)] == prefix
+            assert {Path(path).name for path in forwarded[len(prefix):]} == {
+                "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml",
             }
+
+        markdown = [runner, "lint-markdown", "lint-markdown"]
+        scan_env = env | {"MARKDOWNLINT_VERSION": "0.24.2"}
+        subprocess.run(markdown, cwd=checkout, env=scan_env, check=True)
+        for task in ("check-tombi", "check-taplo", "lint-markdown"):
+            for mode, diagnostic in (
+                ("empty", b"did not report scanning any files"),
+                ("failed", b"exited with exit status: 2"),
+            ):
+                result = subprocess.run(
+                    [runner, task, task], cwd=checkout,
+                    env=scan_env | {"SCAN_MODE": mode}, capture_output=True,
+                )
+                assert result.returncode != 0 and diagnostic in result.stderr, result
+        result = subprocess.run(
+            [runner, "check-taplo", "check-taplo"], cwd=checkout,
+            env=env | {"SCAN_MODE": "fallback"}, capture_output=True,
+        )
+        assert result.returncode != 0 and b"taplo rejected its configuration" in result.stderr
 
         for executable, task in (("tombi", "check-tombi"), ("taplo", "check-taplo")):
             if shutil.which(executable):
@@ -303,7 +346,7 @@ fi
             assert batch[:2] == ["lint", "--"]
             assert sum(len(path.encode("utf-16-le")) // 2 + 3 for path in batch[2:]) <= 64_000
         received = [Path(path).name for batch in batches for path in batch[2:]]
-        assert sorted(received) == sorted([*extra, "file [[]one[]].toml", "forced.toml"])
+        assert sorted(received) == sorted([*extra, "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml"])
 
 
 if __name__ == "__main__":

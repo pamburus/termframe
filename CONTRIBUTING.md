@@ -10,12 +10,34 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 | Run | `just run -- <args>` |
 | Run tests | `just test` (requires Nextest) |
 | Run doctests | `just test-docs` |
-| Run the linter | `just lint` |
+| Run Clippy | `just lint` |
+| Run shared lint checks | `just lint-all` |
 | Format code | `just fmt` |
 | Show changed lines not covered by tests | `just uncovered` |
 | Regenerate the help screenshots | `just help` |
 | Bump the version | `just bump`, `just bump minor` or `just bump major` |
 | Run the portable CI checks locally | `just ci` |
+
+## Lint checks
+
+`just lint-all` runs Clippy on your host and `just lint-portable` runs the platform-neutral checks. Each recipe below can run independently. `just lint -- -W clippy::pedantic` still forwards arguments to Cargo. To experiment with advisory Rust lints, run Cargo directly with your chosen warning flags outside the blocking recipes.
+
+| Recipe | Tool and version source | Scope | Typical runtime | CI status and owner |
+| --- | --- | --- | --- | --- |
+| `just lint` | Clippy from `rust-toolchain.toml` | Locked workspace, all targets and features, host-specific cfg | Rebuild on a cold cache, incremental thereafter | Blocking on Linux, macOS and Windows. Rust maintainers |
+| `just fmt-check-rust` | Latest installed nightly rustfmt, latest nightly in CI | Workspace Rust sources | Subsecond | Blocking on Linux. Rust maintainers |
+| `just check-tombi` | Tombi from the pinned setup action in CI | Repository TOML files configured by `tombi.toml`, including asset schemas | Subsecond with cached schemas | Errors block on Linux, lint warnings are advisory. Config maintainers |
+| `just check-taplo` | Taplo from the pinned setup action in CI | TOML syntax and schemas configured in `.taplo.toml` | A few seconds | Blocking on Linux. Config maintainers |
+| `just lint-markdown` | npm version pinned in `justfile` | Root Markdown, matching the previous CI scan, with `.markdownlint.json` | Seconds after npm setup | Blocking on Linux. Docs maintainers |
+| `just check-schema` | Workspace generator and `Cargo.lock` | Published schemas | Rust build on a cold cache | Blocking on Linux. Config maintainers |
+| `just check-assets` | Workspace build and `Cargo.lock` | Tracked generated assets | Rust build on a cold cache | Blocking on Linux. Asset maintainers |
+| `nix flake check --print-build-logs --all-systems --no-update-lock-file` | Nix installer action and `flake.lock` | Flake outputs, in the separate `test-nix` job | Store and substituter dependent | Blocking in CI. Nix maintainers |
+
+Install Rust via rustup, just, and Node.js 22 or newer with npm. Install Tombi and Taplo on your PATH. You can install Tombi with Homebrew or `uv tool install tombi`. If you use uv, run `uv tool update-shell` and open a new shell so the recipe can find the installed executable. For exact TOML parity, compare `tombi --version` and `taplo --version` with the installers in `.github/workflows/ci.yml`; replace an already installed binary if necessary. Update stale nightly rustfmt with `rustup update nightly`. Run scans from the checkout and keep the lint configuration and input files present. A scanner exit failure or a scan with zero inputs fails the recipe. Tombi schema-fetch warnings can be checked separately with `tombi lint --error-on-warnings` when diagnosing network or schema problems.
+
+The test matrix still builds and tests each host. Rust artifacts use the existing Rust cache keyed by toolchain and Cargo inputs. The Tombi action manages its schema cache. CI caches npm downloads by platform and lint recipe/configuration. Nix uses its separate store cache. `just ci` runs the local checks on the current host. Run the Nix command separately for flake parity.
+
+Keep experimental rules advisory until clean and failing fixtures demonstrate the expected exit status and actionable diagnostics. Review the baseline before changing a rule to blocking and record accepted debt by rule and path in a removal issue. Record cold and warm timings with the same toolchain and fixture. For tool upgrades, run the same fixtures on both versions and restore the previous pin to verify rollback. Keep TOML formatting rollout under #946 and expanded asset checks under #927.
 
 ## Workflow
 

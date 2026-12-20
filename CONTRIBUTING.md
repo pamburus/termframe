@@ -39,6 +39,38 @@ The test matrix still builds and tests each host. Rust artifacts use the existin
 
 Keep experimental rules advisory until clean and failing fixtures demonstrate the expected exit status and actionable diagnostics. Review the baseline before changing a rule to blocking and record accepted debt by rule and path in a removal issue. Record cold and warm timings with the same toolchain and fixture. For tool upgrades, run the same fixtures on both versions and restore the previous pin to verify rollback. Keep TOML formatting rollout under #946 and expanded asset checks under #927.
 
+### Pull request CI inputs
+
+[The PR classifier](build/ci/classify-pr.py) reports the kinds of changed
+paths as a sorted JSON array. A rename contributes both paths. Exact file
+mappings take precedence over directories, so generated screenshots under
+`doc/` are assets and nested manifests are Cargo inputs. Unrecognized paths
+are reported as `other`. An empty diff emits an empty array. Missing Git
+history or an ambiguous merge base leaves the output unset.
+
+[The CI workflow](.github/workflows/ci.yml) selects checks from that array.
+It compares against complete sets of known kinds so a new kind or a mix
+with an unknown path uses full validation. Pushes, scheduled scans, and
+theme update branches run full checks.
+
+| Jobs | Changes eligible for reduced checks | Other inputs |
+| --- | --- | --- |
+| Platform tests, cross builds, and extra target builds | Documentation. Linux still runs Markdown lint. | Rust sources, templates, embedded assets, generated schemas and screenshots, tests, Cargo manifests and lockfiles, toolchain and cross configuration, task runner, scripts, lint configuration, workflows, and local actions. |
+| Nix | Documentation and release or security maintenance tools. | Flake inputs and lockfile, Nix package expressions, Rust package and build inputs, embedded assets, and CI setup. |
+| Release rehearsal | Documentation. | Cargo version inputs, release tooling and fixtures, workflows, and local actions. |
+
+The platform matrices retain their existing check names. CodeQL continues
+to produce all categories required by merge protection. Coverage uploads to
+Codecov for its required statuses.
+
+When adding a path mapping, add a fixture to
+`python3 build/ci/test-classify-pr.py` that verifies the reported kinds.
+When changing check selection, review the job's commands, shared scripts,
+and actions in the workflow. Run `python3 build/ci/test-check-selection.py`
+with `act` and `yq` installed to replay the job conditions locally. The
+replay replaces the step implementations with markers and verifies docs,
+mixed changes, failure fallback, and selected-check failure.
+
 ### Rust type imports
 
 Prefer the shortest name that clearly identifies a type in the current scope.

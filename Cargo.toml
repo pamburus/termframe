@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.35"
+version = "0.12.0-alpha.36"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -148,5 +148,4 @@ windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
 
 [patch.crates-io]
-pathfinder_simd = { git = "https://github.com/servo/pathfinder.git", rev = "8ccf6f7c2dd91f8e143998f91e55d1d24a4709bd" }
 svg = { git = "https://github.com/pamburus/svg.git", rev = "f9ac3f53d6747d8af57f16d447a7336779ddb722" }

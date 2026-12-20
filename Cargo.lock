@@ -2722,8 +2722,9 @@ dependencies = [
 
 [[package]]
 name = "pathfinder_simd"
-version = "0.5.4"
-source = "git+https://github.com/servo/pathfinder.git?rev=8ccf6f7c2dd91f8e143998f91e55d1d24a4709bd#8ccf6f7c2dd91f8e143998f91e55d1d24a4709bd"
+version = "0.5.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "866282e66a5609f51217181eecb81cf4f2bf78c79d41b662f9cf711e0fcb60ff"
 dependencies = [
  "rustc_version",
 ]
@@ -3897,7 +3898,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.35"
+version = "0.12.0-alpha.36"
 dependencies = [
  "allsorts",
  "anyhow",

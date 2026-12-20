@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["semver==3.1.0"]
+# dependencies = ["semver==3.2.1"]
 # ///
 """Check the versions that scripts/bump-version.py bumps to, with Cargo replaced by a fake."""
 

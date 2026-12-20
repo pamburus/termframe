@@ -236,7 +236,7 @@ fn response_writer_retries_on_the_polling_descriptor() {
 
 #[test]
 fn unix_start_installs_a_writer_that_handles_backpressure_at_shutdown() {
-    use std::fs::{File, OpenOptions};
+    use std::fs::OpenOptions;
 
     use nix::sys::termios::{SetArg, cfmakeraw, tcgetattr, tcsetattr};
 
@@ -251,13 +251,6 @@ fn unix_start_installs_a_writer_that_handles_backpressure_at_shutdown() {
     let mut settings = tcgetattr(&slave).unwrap();
     cfmakeraw(&mut settings);
     tcsetattr(&slave, SetArg::TCSANOW, &settings).unwrap();
-    let mut filler = File::from(
-        master_fd(pair.master.as_ref())
-            .unwrap()
-            .try_clone_to_owned()
-            .unwrap(),
-    );
-
     let mut command = CommandBuilder::new("sleep");
     command.arg("8");
     let StartedPty {
@@ -269,18 +262,27 @@ fn unix_start_installs_a_writer_that_handles_backpressure_at_shutdown() {
         release,
     } = start(pair, command).unwrap();
 
-    let full = (0..128).any(|_| match filler.write(&[0; 1024]) {
-        Err(error) => error.kind() == io::ErrorKind::WouldBlock,
-        Ok(_) => false,
-    });
     release
         .0
         .set(Instant::now() - Duration::from_secs(10))
         .unwrap();
-    let response = writer.write(b"reply");
+    // Use the installed writer to fill the queue and observe backpressure in
+    // the same write. The kernel can still accept bytes after an earlier
+    // write reports WouldBlock.
+    let mut bytes_written = 0;
+    let error = (0..128).find_map(|_| match writer.write(&[0; 1024]) {
+        Ok(count) => {
+            bytes_written += count;
+            None
+        }
+        Err(error) => Some(error),
+    });
     let _ = child.kill();
     child.wait().unwrap();
 
-    assert!(full, "PTY input queue did not fill");
-    assert_eq!(response.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert!(bytes_written > 0, "PTY writer accepted no bytes");
+    assert_eq!(
+        error.expect("PTY input queue did not fill").kind(),
+        io::ErrorKind::TimedOut
+    );
 }

@@ -294,3 +294,15 @@ fn test_diagonals() {
     assert_eq!(polygons('╲'), std::slice::from_ref(&falling));
     assert_eq!(polygons('╳'), [rising, falling]);
 }
+
+#[test]
+fn geometric_square_codepoints_select_their_own_contours() {
+    for (ch, path) in [
+        ('◻', "M0 608V0H608V608ZM37 571H571V37H37Z"),
+        ('◼', "M0 608V0H608V608Z"),
+        ('⬒', "M0 598V0H598V598ZM37 561H561V299H37Z"),
+        ('⬓', "M0 598V0H598V598ZM37 299H561V37H37Z"),
+    ] {
+        assert_eq!(glyph(ch, CELL).unwrap().outline.unwrap().path, path, "{ch}");
+    }
+}

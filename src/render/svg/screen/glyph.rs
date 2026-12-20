@@ -44,7 +44,7 @@ pub(super) fn build_svg_path(
     d.push('Z');
 }
 
-/// Builds a group of shapes for the block elements and box-drawing characters on the surface.
+/// Builds a group of shapes for the built-in glyphs on the surface.
 ///
 /// The characters are drawn as shapes on a grid that subdivides every cell at all edges used by
 /// the shapes, so that shapes of the same style in adjacent cells merge into a single outline
@@ -74,11 +74,8 @@ pub(super) fn build_glyph_group(
     let mut items = Vec::new();
     for (row, line) in lines.iter().enumerate() {
         for cell_ref in line.visible_cells() {
-            let Some(glyph) = cell_ref
-                .str()
-                .chars()
-                .next()
-                .and_then(|ch| glyphs::glyph(ch, cell))
+            let Some(glyph) =
+                glyphs::builtin_char(cell_ref.str()).and_then(|ch| glyphs::glyph(ch, cell))
             else {
                 continue;
             };
@@ -93,7 +90,14 @@ pub(super) fn build_glyph_group(
                 }
             };
             colors[key].1.push(opacity);
-            items.push((cell_ref.cell_index(), row, glyph, key, opacity));
+            items.push((
+                cell_ref.cell_index(),
+                row,
+                glyph,
+                key,
+                opacity,
+                cell_ref.width(),
+            ));
         }
     }
 
@@ -107,9 +111,9 @@ pub(super) fn build_glyph_group(
     }
     let items: Vec<_> = items
         .into_iter()
-        .map(|(col, row, glyph, key, opacity)| {
+        .map(|(col, row, glyph, key, opacity, width)| {
             let level = colors[key].1.partition_point(|&o| o < opacity);
-            (col, row, glyph, key, level)
+            (col, row, glyph, key, level, width)
         })
         .collect();
     let depth = colors.iter().map(|c| c.1.len()).max().unwrap_or_default();
@@ -132,7 +136,7 @@ pub(super) fn build_glyph_group(
     let grid_cols = cols * nx;
     let grid_rows = lines.len() * ny;
     let mut grid = vec![None; grid_cols * grid_rows];
-    for (col, row, glyph, key, level) in &items {
+    for (col, row, glyph, key, level, _) in &items {
         for rect in &glyph.rects {
             let x_range = xs.partition_point(|&x| x < snap(rect.x0))
                 ..xs.partition_point(|&x| x < snap(rect.x1));
@@ -154,6 +158,7 @@ pub(super) fn build_glyph_group(
         let mut rects = vec![String::new(); colors.len()];
         let mut polygons = vec![String::new(); colors.len()];
         let mut curves = vec![String::new(); colors.len()];
+        let mut outlines = vec![Vec::new(); colors.len()];
 
         let shapes = tracing::trace(grid_cols, grid_rows, |x, y| {
             grid[y * grid_cols + x].and_then(|(key, level)| (level >= layer).then_some(key))
@@ -168,9 +173,32 @@ pub(super) fn build_glyph_group(
             }
         }
 
-        for (col, row, glyph, key, _) in items.iter().filter(|item| item.4 >= layer) {
+        for (col, row, glyph, key, _, width) in items.iter().filter(|item| item.4 >= layer) {
             let x = |v: f32| (*col as f32 * cell.width + v).r2p(fp);
             let y = |v: f32| (*row as f32 * cell.height + v).r2p(fp);
+
+            if let Some(outline) = glyph.outline {
+                let width = cell.width * *width as f32;
+                let outline_width = f32::from(outline.width);
+                let outline_height = f32::from(outline.height);
+                let scale = outline.scale_to_fit(width, cell.height);
+                let left = x((width - outline_width * scale) / 2.0);
+                let top = y((cell.height - outline_height * scale) / 2.0);
+                let color = &colors[*key].0;
+                let mut path = element::Path::new()
+                    .set("fill", color.clone())
+                    .set("d", outline.path)
+                    .set(
+                        "transform",
+                        format!("translate({left},{top}) scale({scale})"),
+                    );
+                if let Some(stroke) = drawing.stroke {
+                    path = path
+                        .set("stroke", color.clone())
+                        .set("stroke-width", (stroke.f32() / scale).r2p(fp));
+                }
+                outlines[*key].push(path);
+            }
 
             // Polygons of the same color are combined into a single path, so that polygons in
             // adjacent cells are rasterized together and join without seams.
@@ -216,7 +244,7 @@ pub(super) fn build_glyph_group(
             }
         }
 
-        layers.push((rects, polygons, curves));
+        layers.push((rects, polygons, curves, outlines));
     }
 
     let mut group = element::Group::new();
@@ -235,8 +263,8 @@ pub(super) fn build_glyph_group(
             // Filled shapes are widened by the extra stroke, so curves are widened by the same amount.
             let curve_width = (glyphs::LIGHT + stroke.map(|s| s.f32()).unwrap_or_default()).r2p(fp);
 
-            let (rects, polygons, curves) = &layers[layer];
-            let mut paths = Vec::new();
+            let (rects, polygons, curves, outlines) = &layers[layer];
+            let mut paths = outlines[key].clone();
             for d in [&rects[key], &polygons[key]] {
                 if d.is_empty() {
                     continue;
@@ -378,10 +406,8 @@ impl<'a> Iterator for Subclusters<'a> {
                 return self.split();
             };
 
-            let ch = next.str().chars().next();
-
             // Characters drawn as shapes are left out of the text.
-            if self.builtin_glyphs && ch.is_some_and(glyphs::is_builtin) {
+            if self.builtin_glyphs && glyphs::builtin_char(next.str()).is_some() {
                 if let Some(segment) = self.split() {
                     return Some(segment);
                 }
@@ -393,6 +419,7 @@ impl<'a> Iterator for Subclusters<'a> {
                 continue;
             }
 
+            let ch = next.str().chars().next();
             let font = ch
                 .and_then(|ch| find_matching_font(ch, self.weight, self.style, self.font_options));
             let old_font = std::mem::replace(&mut self.font, font);

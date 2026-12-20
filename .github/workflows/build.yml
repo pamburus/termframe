@@ -24,6 +24,7 @@ jobs:
 
     env:
       CARGO: cargo
+      BUNDLED_FONT_LICENSE: assets/fonts/noto-sans-symbols-2-geometric-fallback/OFL.txt
       # renovate: datasource=crate depName=cross
       CROSS_VERSION: "0.2.5"
 
@@ -166,11 +167,15 @@ jobs:
 
       - name: Package using `tar`
         if: steps.staged.outputs.exists != 'true' && matrix.archiver == 'tar.gz' && matrix.universal == false
-        run: tar -C ./target/${{ matrix.target }}/release -cz -f ${{ matrix.asset }} termframe
+        run: |
+          cp "$BUNDLED_FONT_LICENSE" ./target/${{ matrix.target }}/release/OFL.txt
+          tar -C ./target/${{ matrix.target }}/release -cz -f ${{ matrix.asset }} termframe OFL.txt
 
       - name: Package using `7z`
         if: steps.staged.outputs.exists != 'true' && matrix.archiver == '7z' && matrix.universal == false
-        run: 7z a ${{ matrix.asset }} ./target/${{ matrix.target }}/release/termframe.exe
+        run: |
+          cp "$BUNDLED_FONT_LICENSE" ./target/${{ matrix.target }}/release/OFL.txt
+          7z a ${{ matrix.asset }} ./target/${{ matrix.target }}/release/termframe.exe ./target/${{ matrix.target }}/release/OFL.txt
 
       - name: Make universal binary
         if: steps.staged.outputs.exists != 'true' && matrix.family == 'macos' && matrix.universal == true
@@ -178,7 +183,9 @@ jobs:
 
       - name: Package universal binary using `tar`
         if: steps.staged.outputs.exists != 'true' && matrix.archiver == 'tar.gz' && matrix.universal == true
-        run: tar -C ./target -cz -f ${{ matrix.asset }} termframe
+        run: |
+          cp "$BUNDLED_FONT_LICENSE" ./target/OFL.txt
+          tar -C ./target -cz -f ${{ matrix.asset }} termframe OFL.txt
 
       - name: Stage release binary
         if: steps.staged.outputs.exists != 'true'

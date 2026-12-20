@@ -1,8 +1,12 @@
-//! Shapes of block elements and box-drawing characters.
+//! Shapes of block elements, box-drawing characters, and geometric symbols.
 //!
 //! These characters are drawn as shapes aligned to the cell grid instead of font glyphs,
 //! so that adjacent characters join seamlessly regardless of the font and line height.
 //! All coordinates are in em units, relative to the top-left corner of the cell.
+
+mod geometric;
+
+pub use geometric::Outline;
 
 /// Thickness of light lines.
 pub const LIGHT: f32 = 1.0 / 12.0;
@@ -31,6 +35,8 @@ pub struct Glyph {
     pub polygons: Vec<Vec<Point>>,
     /// Curves stroked with light line thickness.
     pub curves: Vec<Curve>,
+    /// Filled geometric outline from the bundled source font.
+    pub outline: Option<Outline>,
     /// Opacity of the shape.
     pub opacity: f32,
 }
@@ -65,6 +71,17 @@ pub enum Segment {
 /// Returns true if the character is drawn as a shape.
 pub fn is_builtin(ch: char) -> bool {
     matches!(ch as u32, 0x2500..=0x259F | 0x1FB00..=0x1FB3B | 0x1CD00..=0x1CDE5)
+        || geometric::outline(ch).is_some()
+}
+
+/// Selects the built-in character for a terminal cell.
+pub fn builtin_char(text: &str) -> Option<char> {
+    let ch = text.chars().next()?;
+    // A geometric outline cannot represent added marks or presentation selectors.
+    if text.len() != ch.len_utf8() && geometric::outline(ch).is_some() {
+        return None;
+    }
+    is_builtin(ch).then_some(ch)
 }
 
 /// Returns the shape of the character, if it is drawn as a shape.
@@ -75,7 +92,11 @@ pub fn glyph(ch: char, cell: Cell) -> Option<Glyph> {
         0x2580..=0x259F => block(code, cell),
         0x1FB00..=0x1FB3B => blocks(sextant(code - 0x1FB00), 2, 3, cell),
         0x1CD00..=0x1CDE5 => blocks(OCTANTS[(code - 0x1CD00) as usize], 2, 4, cell),
-        _ => return None,
+        _ => Glyph {
+            outline: Some(geometric::outline(ch)?),
+            opacity: 1.0,
+            ..Default::default()
+        },
     };
 
     Some(glyph)
@@ -387,6 +408,7 @@ fn arc(code: u32, cell: Cell) -> Glyph {
                 Segment::Line((cx, vy + dy * overlap)),
             ],
         }],
+        outline: None,
         opacity: 1.0,
     }
 }
@@ -455,6 +477,7 @@ impl Glyph {
             rects,
             polygons: Vec::new(),
             curves: Vec::new(),
+            outline: None,
             opacity: 1.0,
         }
     }
@@ -464,6 +487,7 @@ impl Glyph {
             rects: Vec::new(),
             polygons,
             curves: Vec::new(),
+            outline: None,
             opacity: 1.0,
         }
     }

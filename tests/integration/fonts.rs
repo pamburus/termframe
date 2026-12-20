@@ -291,3 +291,44 @@ files = ["TestItalicAxis.ttf"]
     assert_eq!(options.metrics.ascender, 0.8);
     assert_eq!(options.metrics.descender, -0.2);
 }
+
+#[test]
+fn test_font_location_to_url() {
+    use termframe::font::Location;
+
+    let location = Location::from("https://example.com/fonts/font.ttf");
+    assert_eq!(
+        location.to_url().unwrap().as_str(),
+        "https://example.com/fonts/font.ttf"
+    );
+
+    let path = std::env::temp_dir().join("font.ttf");
+    let location = Location::File(path.clone());
+    assert_eq!(location.to_url().unwrap().to_file_path().unwrap(), path);
+
+    let location = Location::from("fonts/font.ttf");
+    let url = location.to_url().unwrap();
+    assert_eq!(url.scheme(), "file");
+    assert_eq!(
+        url.to_file_path().unwrap(),
+        std::env::current_dir().unwrap().join("fonts/font.ttf")
+    );
+}
+
+#[test]
+fn test_font_file_load_file_url() {
+    use termframe::font::FontFile;
+    use url::Url;
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("test font.woff2");
+    let url = Url::from_file_path(&path).unwrap();
+    assert!(url.as_str().contains("%20"));
+
+    let err = FontFile::load_url(url.clone()).err().unwrap();
+    let err = err.downcast_ref::<std::io::Error>().unwrap();
+    assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+
+    std::fs::copy(repo_file(LOCAL_FONT), path).unwrap();
+    assert!(FontFile::load_url(url).is_ok());
+}

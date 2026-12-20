@@ -13,8 +13,8 @@ use clap::{
     value_parser,
 };
 use clap_complete::Shell;
+use clap_settings_derive::SettingsBindings;
 use enumset_ext::convert::str::EnumSet;
-use settings_bindings::SettingsBindings;
 
 // local imports
 use crate::{

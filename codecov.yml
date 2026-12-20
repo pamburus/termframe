@@ -2,4 +2,6 @@ coverage:
   status:
     project:
       default:
+        target: auto
+        removed_code_behavior: adjust_base
         threshold: 0.05

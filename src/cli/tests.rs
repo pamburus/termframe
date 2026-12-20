@@ -256,3 +256,35 @@ fn bootstrap_process_args_include_the_program_name() {
         std::env::args().next().as_ref()
     );
 }
+
+#[test]
+fn invocation_overrides_configured_syntax_and_window_settings() {
+    use crate::cli::Opt;
+
+    let mut settings = Settings::default();
+    settings.syntax.theme = Some(ThemeSetting::Fixed("configured".into()));
+    settings.window.style = "configured".into();
+    settings.window.margin = Some(PaddingOption::Uniform(4.0.into()));
+
+    let opt = Opt::try_parse_with_settings(
+        &settings,
+        [
+            "termframe",
+            "--syntax-theme",
+            "cli-theme",
+            "--window-style",
+            "cli-window",
+            "--window-margin",
+            "8",
+        ],
+    )
+    .unwrap();
+
+    let patched = opt.patch(settings);
+    assert_eq!(patched.syntax.theme.unwrap().to_string(), "cli-theme");
+    assert_eq!(patched.window.style, "cli-window");
+    assert_eq!(
+        patched.window.margin,
+        Some(PaddingOption::Uniform(8.0.into()))
+    );
+}

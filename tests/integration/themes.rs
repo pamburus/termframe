@@ -10,6 +10,20 @@ fn themes_are_listed_and_filtered_by_tags() {
 }
 
 #[test]
+fn theme_filters_reject_unknown_tags() {
+    for option in [
+        "--list-themes=dark,missing",
+        "--list-syntax-themes=dark,missing",
+    ] {
+        let output = Termframe::new([option]).run();
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains("invalid value 'missing'"), "{error}");
+    }
+}
+
+#[test]
 fn syntax_themes_are_listed() {
     let output = Termframe::new(["--list-syntax-themes"]).stdout();
     assert!(has_line(&output, "adwaita-dark"), "{output}");

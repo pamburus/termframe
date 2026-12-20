@@ -52,7 +52,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Cache pinned model
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/release-note-hf/hub
           key: release-note-laya-${{ hashFiles('build/ci/release-note-check.py', '.github/workflows/release-note-check.yml') }}

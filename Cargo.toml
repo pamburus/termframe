@@ -94,7 +94,7 @@ exponential-backoff = "2"
 hex = "0.4"
 http = "1"
 indexmap = "2"
-itertools = "0.15"
+itertools = "0.16"
 log = "0.4"
 lumis = { version = "0.19", default-features = false, features = ["lang-bash"] }
 num-integer = "0.1"

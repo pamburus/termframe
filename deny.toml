@@ -1,0 +1,9 @@
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+required-git-spec = "rev"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"

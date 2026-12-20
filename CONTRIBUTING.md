@@ -38,6 +38,12 @@ While the major version is `0`, a breaking change bumps the minor version instea
 
 A breaking change affects a supported user-facing interface, such as the command line, configuration or output. Rust modules and items in the unpublished crate are internal implementation details, even when declared `pub`. Changing them alone does not require a breaking-change marker.
 
+Do not open issues or require adapters, migration guides, or compatibility
+checks solely to preserve Rust source compatibility across revisions of the
+unpublished crate. Test changes against the supported CLI, configuration,
+and output behavior they affect. A Rust test can exercise that behavior
+through internal APIs without freezing their signatures.
+
 The commit type determines the level: `feat` is a minor change, a commit marked as breaking (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) is a major change, and everything else is a patch change. A dependency update can also need a higher level because of its update type, as described in [Dependency updates](#dependency-updates).
 
 ### Changes that bump no version

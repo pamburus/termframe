@@ -1,10 +1,7 @@
 //! Turns an asciicast or a live terminal session into an animated SVG.
 
 // std imports
-use std::{
-    collections::HashMap,
-    io::{self, BufRead},
-};
+use std::{collections::HashMap, io::BufRead, path::Path};
 
 use anyhow::Context;
 use same_file::Handle;
@@ -20,7 +17,6 @@ use crate::{
     render::{FontOptions, svg},
 };
 
-pub use super::input::Input;
 use super::input::{ensure_distinct, regular_file_handle, with_file};
 
 mod live;
@@ -29,22 +25,8 @@ pub use live::{LiveRecorder, Notices};
 /// Resolved appearance for animation.
 pub use crate::appearance::Appearance;
 
-/// The recording to animate.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Source {
-    /// An asciicast read from the input.
-    Cast(Input),
-    /// A live session of `command`, or of the user's shell, recorded until it ends.
-    Record {
-        /// An already encoded recorder command line, or `None` for the default shell.
-        command: Option<String>,
-    },
-}
-
-/// What to animate and how.
+/// Output and playback parameters for animation.
 pub struct Request {
-    /// The recording to animate.
-    pub source: Source,
     /// Where the SVG is written.
     pub output: Output,
     /// Window title, instead of the one the source suggests.
@@ -60,17 +42,24 @@ pub struct Options<'a> {
     pub timing: Animation,
 }
 
-/// Animates the requested recording and writes the SVG to the output.
+/// Records a live session and writes its animated SVG.
 ///
 /// The fonts are prepared by `fonts` from the characters that the animation shows.
 /// A live session cannot be repeated, so one that cannot be rendered is saved as an asciicast.
 /// The built-in live recorder requires exclusive use of the terminal. On Unix, the
 /// host process group must stay in the foreground when using a controlling terminal.
-pub fn run<'a, F>(request: Request, options: Options<'a>, fonts: F, notices: Notices) -> Result<()>
+pub fn record<'a, F>(
+    command: Option<&str>,
+    request: Request,
+    options: Options<'a>,
+    fonts: F,
+    notices: Notices,
+) -> Result<()>
 where
     F: FnOnce(&str) -> Result<FontOptions>,
 {
-    run_with_recorder(
+    record_with(
+        command,
         request,
         options,
         fonts,
@@ -78,10 +67,11 @@ where
     )
 }
 
-/// Animates a recording using a caller-provided live recorder.
+/// Records and animates a live session using a caller-provided recorder.
 ///
 /// The recorder callback receives the supplied command line unchanged.
-pub fn run_with_recorder<'a, F, R>(
+pub fn record_with<'a, F, R>(
+    command: Option<&str>,
     request: Request,
     options: Options<'a>,
     fonts: F,
@@ -91,27 +81,23 @@ where
     F: FnOnce(&str) -> Result<FontOptions>,
     R: FnOnce(Option<&str>, Box<dyn FnOnce() + Send>) -> anyhow::Result<cast::Recorded>,
 {
-    match &request.source {
-        Source::Cast(Input::Stdin) => run_redirected_cast(
-            request,
-            options,
-            fonts,
-            || io::stdin().lock(),
-            Handle::stdin().ok(),
-        ),
-        Source::Cast(input @ Input::File(path)) => {
-            ensure_distinct(&request.output, || regular_file_handle(path))?;
-            let recording = with_file(path, cast::parse)?;
-            let title = request.title.clone().or_else(|| default_title(input));
-            render(&recording, &request, options, title, fonts)
-        }
-        Source::Record { command } => {
-            let title = request.title.clone().or_else(|| command.clone());
-            recorder.run(command.as_deref(), &request.output, |recording| {
-                render(recording, &request, options, title, fonts)
-            })
-        }
-    }
+    let title = request.title.clone().or_else(|| command.map(str::to_owned));
+    recorder.run(command, &request.output, |recording| {
+        render(recording, &request, options, title, fonts)
+    })
+}
+
+/// Animates a cast read from a file.
+pub fn run_file_cast(
+    path: &Path,
+    request: Request,
+    options: Options<'_>,
+    fonts: impl FnOnce(&str) -> Result<FontOptions>,
+) -> Result<()> {
+    ensure_distinct(&request.output, || regular_file_handle(path))?;
+    let recording = with_file(path, cast::parse)?;
+    let title = request.title.clone().or_else(|| default_title(path));
+    render(&recording, &request, options, title, fonts)
 }
 
 /// Animates a cast from a caller-provided stdin reader.
@@ -119,7 +105,7 @@ where
 /// The reader is acquired only after the output passes preflight.
 ///
 /// Supply the reader's file identity when available so the output cannot
-/// overwrite the recording. The request must select `Source::Cast(Input::Stdin)`.
+/// overwrite the recording.
 pub fn run_redirected_cast<B: BufRead>(
     request: Request,
     options: Options<'_>,
@@ -127,9 +113,6 @@ pub fn run_redirected_cast<B: BufRead>(
     reader: impl FnOnce() -> B,
     identity: Option<Handle>,
 ) -> Result<()> {
-    if !matches!(request.source, Source::Cast(Input::Stdin)) {
-        return Err(anyhow::anyhow!("expected a redirected cast request").into());
-    }
     ensure_distinct(&request.output, || identity)?;
     let recording = cast::parse(reader()).context("error reading cast from stdin")?;
     let title = request.title.clone();
@@ -174,10 +157,7 @@ where
 }
 
 /// Returns the file name to use as the default window title.
-fn default_title(input: &Input) -> Option<String> {
-    let Input::File(path) = input else {
-        return None;
-    };
+fn default_title(path: &Path) -> Option<String> {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.is_empty())

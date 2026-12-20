@@ -2,6 +2,7 @@
 use std::{
     ffi::{OsStr, OsString},
     fmt,
+    path::Path,
     str::FromStr,
     time::Duration,
 };
@@ -18,8 +19,7 @@ use enumset_ext::convert::str::EnumSet;
 
 // local imports
 use crate::{
-    animate::{self, Input, Source},
-    cast, command,
+    animate, cast, command,
     config::{
         self, DimensionWithInitial, FontFamilyOption, PaddingOption, Settings, ThemeSetting,
         animation::{Crossfade, Fps, MaxIdle},
@@ -29,6 +29,16 @@ use crate::{
 };
 
 mod id;
+
+/// Animation source selected by command-line arguments.
+pub enum AnimationSource<'a> {
+    /// Cast data from standard input.
+    CastStdin,
+    /// Cast data from a named file.
+    CastFile(&'a Path),
+    /// Live recording of an encoded command, or of the default shell.
+    Record(Option<String>),
+}
 
 const ANIMATION_OPTIONS: &str = "Animation Options";
 const ANIMATION_INPUT: &str = "animation_input";
@@ -465,31 +475,32 @@ impl Opt {
     }
 
     /// Returns the animation request, if a recording is to be animated.
-    pub fn animation(&self) -> Option<animate::Request> {
+    pub fn animation(&self) -> Option<(AnimationSource<'_>, animate::Request)> {
         let mut title = self.title.clone();
         let source = if let Some(cast) = &self.cast {
-            Source::Cast(if cast == STDIO {
-                Input::Stdin
+            if cast == STDIO {
+                AnimationSource::CastStdin
             } else {
-                Input::File(cast.into())
-            })
+                AnimationSource::CastFile(Path::new(cast))
+            }
         } else if self.record {
             title = title.or_else(|| command::to_title(self.command.as_deref(), &self.args));
-            Source::Record {
-                command: self
-                    .command
+            AnimationSource::Record(
+                self.command
                     .as_deref()
                     .map(|program| cast::encode_command(program, &self.args)),
-            }
+            )
         } else {
             return None;
         };
-        Some(animate::Request {
+        Some((
             source,
-            output: self.output(),
-            title,
-            start_at: self.start_at,
-        })
+            animate::Request {
+                output: self.output(),
+                title,
+                start_at: self.start_at,
+            },
+        ))
     }
 }
 

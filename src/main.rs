@@ -123,35 +123,39 @@ impl App {
             mode,
         };
         let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
-        if let Some(request) = opt.animation() {
+        if let Some((source, request)) = opt.animation() {
             let options = animate::Options {
                 appearance,
                 env: &settings.env,
                 timing: settings.animation,
             };
-            if matches!(request.source, animate::Source::Cast(animate::Input::Stdin)) {
-                return animate::run_redirected_cast(
+            return match source {
+                cli::AnimationSource::CastStdin => animate::run_redirected_cast(
                     request,
                     options,
                     fonts,
                     || io::stdin().lock(),
                     same_file::Handle::stdin().ok(),
-                );
-            }
-            return animate::run_with_recorder(
-                request,
-                options,
-                fonts,
-                animate::LiveRecorder::new(
-                    |command, started| {
-                        termination::with_sigterm_cleanup(|cancelled| {
-                            cast::record_with_cancellation(command, started, cancelled)
-                        })
-                    },
-                    animate::Notices::write(write_notice),
-                )
-                .with_backend("asciinema"),
-            );
+                ),
+                cli::AnimationSource::CastFile(path) => {
+                    animate::run_file_cast(path, request, options, fonts)
+                }
+                cli::AnimationSource::Record(command) => animate::record_with(
+                    command.as_deref(),
+                    request,
+                    options,
+                    fonts,
+                    animate::LiveRecorder::new(
+                        |command, started| {
+                            termination::with_sigterm_cleanup(|cancelled| {
+                                cast::record_with_cancellation(command, started, cancelled)
+                            })
+                        },
+                        animate::Notices::write(write_notice),
+                    )
+                    .with_backend("asciinema"),
+                ),
+            };
         }
 
         let mut reader;
@@ -163,10 +167,11 @@ impl App {
                 timeout: std::time::Duration::from_secs(opt.timeout),
             }
         } else {
-            if io::stdin().is_terminal() {
+            let stdin = io::stdin();
+            if stdin.is_terminal() {
                 return Ok(cli::Opt::command_with_settings(&defaults).print_help()?);
             }
-            reader = io::stdin().lock();
+            reader = stdin.lock();
             screenshot::Source::Redirected(&mut reader)
         };
 

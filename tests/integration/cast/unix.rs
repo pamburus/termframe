@@ -229,7 +229,7 @@ fn library_recording_preserves_host_sigterm_handling() {
         raise(Signal::SIGTERM).unwrap();
         assert!(RECEIVED.load(Ordering::SeqCst));
         use termframe::{
-            animate::{self, Appearance, LiveRecorder, Notices, Request, Source},
+            animate::{self, Appearance, LiveRecorder, Notices, Request},
             config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
             output::Output,
             render::{FontMetrics, FontOptions},
@@ -240,9 +240,6 @@ fn library_recording_preserves_host_sigterm_handling() {
         let svg = Path::new(&ack).with_extension("svg");
         let mode = Mode::Dark;
         let request = || Request {
-            source: Source::Record {
-                command: Some("printf 'two words'".into()),
-            },
             output: Output::File(svg.clone()),
             title: None,
             start_at: 0.0,
@@ -276,31 +273,14 @@ fn library_recording_preserves_host_sigterm_handling() {
         let notices = Notices::write(move |message| {
             let _ = send_notice.send(message.to_owned());
         });
-        let invalid = animate::run_redirected_cast(request(), options(), fonts, || &[][..], None)
-            .unwrap_err();
-        assert_eq!(invalid.to_string(), "expected a redirected cast request");
-
-        let mut collision = request();
-        collision.source = Source::Cast(animate::Input::Stdin);
-        let fixture = repo_file(FIXTURE);
-        collision.output = Output::File(fixture.clone());
-        let error = animate::run_redirected_cast::<&[u8]>(
-            collision,
+        animate::record(
+            Some("printf 'two words'"),
+            request(),
             options(),
             fonts,
-            || panic!("reader acquired before output preflight"),
-            Some(same_file::Handle::from_path(fixture).unwrap()),
+            notices.clone(),
         )
-        .unwrap_err();
-        assert!(error.to_string().contains("is the cast being rendered"));
-
-        let mut stdin_request = request();
-        stdin_request.source = Source::Cast(animate::Input::Stdin);
-        let empty = animate::run(stdin_request, options(), fonts, Notices::Ignore).unwrap_err();
-        assert!(format!("{empty:#?}").contains("empty cast file"));
-        assert!(!svg.exists());
-
-        animate::run(request(), options(), fonts, notices.clone()).unwrap();
+        .unwrap();
         assert_host_handler();
         assert!(RECEIVED.load(Ordering::SeqCst));
         assert!(fs::read_to_string(&svg).unwrap().contains("<svg"));
@@ -335,7 +315,14 @@ fn library_recording_preserves_host_sigterm_handling() {
                 Some(name) => recorder.with_backend(name),
                 None => recorder,
             };
-            animate::run_with_recorder(request, options(), fonts, recorder).unwrap();
+            animate::record_with(
+                Some("printf 'two words'"),
+                request,
+                options(),
+                fonts,
+                recorder,
+            )
+            .unwrap();
             let rendered = fs::read_to_string(rendered_path).unwrap();
             let document = roxmltree::Document::parse(&rendered).unwrap();
             assert!(document.descendants().any(|node| {

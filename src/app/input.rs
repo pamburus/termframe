@@ -1,24 +1,11 @@
 //! Source identity, preflight and buffered input acquisition.
 
-use std::{
-    fs::File,
-    io::BufReader,
-    path::{Path, PathBuf},
-};
+use std::{fs::File, io::BufReader, path::Path};
 
 use anyhow::{Context, anyhow};
 use same_file::Handle;
 
 use crate::{error::Result, output::Output};
-
-/// Where buffered application input is read from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Input {
-    /// The standard input.
-    Stdin,
-    /// A file.
-    File(PathBuf),
-}
 
 pub(super) fn with_file<T>(
     path: &Path,
@@ -47,8 +34,9 @@ pub(super) fn ensure_distinct(
     let Output::File(output) = output else {
         return Ok(());
     };
-    if let Some(output_handle) = regular_file_handle(output)
-        && input().is_some_and(|input| output_handle == input)
+    if std::fs::metadata(output).is_ok_and(|metadata| metadata.is_file())
+        && let Some(input) = input()
+        && Handle::from_path(output).is_ok_and(|output| output == input)
     {
         return Err(anyhow!(
             "the output {} is the cast being rendered; choose another output file",

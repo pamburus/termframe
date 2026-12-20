@@ -276,6 +276,30 @@ fn library_recording_preserves_host_sigterm_handling() {
         let notices = Notices::write(move |message| {
             let _ = send_notice.send(message.to_owned());
         });
+        let invalid = animate::run_redirected_cast(request(), options(), fonts, || &[][..], None)
+            .unwrap_err();
+        assert_eq!(invalid.to_string(), "expected a redirected cast request");
+
+        let mut collision = request();
+        collision.source = Source::Cast(animate::Input::Stdin);
+        let fixture = repo_file(FIXTURE);
+        collision.output = Output::File(fixture.clone());
+        let error = animate::run_redirected_cast::<&[u8]>(
+            collision,
+            options(),
+            fonts,
+            || panic!("reader acquired before output preflight"),
+            Some(same_file::Handle::from_path(fixture).unwrap()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("is the cast being rendered"));
+
+        let mut stdin_request = request();
+        stdin_request.source = Source::Cast(animate::Input::Stdin);
+        let empty = animate::run(stdin_request, options(), fonts, Notices::Ignore).unwrap_err();
+        assert!(format!("{empty:#?}").contains("empty cast file"));
+        assert!(!svg.exists());
+
         animate::run(request(), options(), fonts, notices.clone()).unwrap();
         assert_host_handler();
         assert!(RECEIVED.load(Ordering::SeqCst));
@@ -1139,4 +1163,20 @@ fn record_preserves_argv_with_explicit_title() {
             (args.join("\0") + "\0").into_bytes()
         );
     }
+}
+
+#[test]
+fn malformed_cast_never_opens_fifo_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let fifo = dir.path().join("output.svg");
+    nix::unistd::mkfifo(&fifo, nix::sys::stat::Mode::S_IRWXU).unwrap();
+    let cast = dir.path().join("invalid.cast");
+    fs::write(&cast, "invalid header\n").unwrap();
+
+    let result = cast_command(&cast, &["-o", fifo.to_str().unwrap()])
+        .recording()
+        .run();
+    assert!(!result.status.success());
+    let stderr = String::from_utf8(result.stderr).unwrap();
+    assert!(stderr.contains("invalid cast header"), "{stderr}");
 }

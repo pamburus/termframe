@@ -3,13 +3,10 @@
 // std imports
 use std::{
     collections::HashMap,
-    fs::File,
-    io::{self, BufReader},
-    path::{Path, PathBuf},
+    io::{self, BufRead},
 };
 
-// third-party imports
-use anyhow::{Context, anyhow};
+use anyhow::Context;
 use same_file::Handle;
 
 // local imports
@@ -22,6 +19,9 @@ use crate::{
     output::Output,
     render::{FontOptions, svg},
 };
+
+pub use super::input::Input;
+use super::input::{ensure_distinct, regular_file_handle, with_file};
 
 mod live;
 pub use live::{LiveRecorder, Notices};
@@ -39,15 +39,6 @@ pub enum Source {
         /// An already encoded recorder command line, or `None` for the default shell.
         command: Option<String>,
     },
-}
-
-/// Where an asciicast is read from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Input {
-    /// The standard input.
-    Stdin,
-    /// A file.
-    File(PathBuf),
 }
 
 /// What to animate and how.
@@ -100,22 +91,49 @@ where
     F: FnOnce(&str) -> Result<FontOptions>,
     R: FnOnce(Option<&str>, Box<dyn FnOnce() + Send>) -> anyhow::Result<cast::Recorded>,
 {
-    let title = request.title.clone();
-    let render = |recording: &Recording, title| render(recording, &request, options, title, fonts);
     match &request.source {
-        Source::Cast(input) => {
-            ensure_distinct(input, &request.output)?;
-            let recording = read(input)?;
-            let title = title.or_else(|| default_title(input));
-            render(&recording, title)
+        Source::Cast(Input::Stdin) => run_redirected_cast(
+            request,
+            options,
+            fonts,
+            || io::stdin().lock(),
+            Handle::stdin().ok(),
+        ),
+        Source::Cast(input @ Input::File(path)) => {
+            ensure_distinct(&request.output, || regular_file_handle(path))?;
+            let recording = with_file(path, cast::parse)?;
+            let title = request.title.clone().or_else(|| default_title(input));
+            render(&recording, &request, options, title, fonts)
         }
         Source::Record { command } => {
-            let title = title.or_else(|| command.clone());
+            let title = request.title.clone().or_else(|| command.clone());
             recorder.run(command.as_deref(), &request.output, |recording| {
-                render(recording, title)
+                render(recording, &request, options, title, fonts)
             })
         }
     }
+}
+
+/// Animates a cast from a caller-provided stdin reader.
+///
+/// The reader is acquired only after the output passes preflight.
+///
+/// Supply the reader's file identity when available so the output cannot
+/// overwrite the recording. The request must select `Source::Cast(Input::Stdin)`.
+pub fn run_redirected_cast<B: BufRead>(
+    request: Request,
+    options: Options<'_>,
+    fonts: impl FnOnce(&str) -> Result<FontOptions>,
+    reader: impl FnOnce() -> B,
+    identity: Option<Handle>,
+) -> Result<()> {
+    if !matches!(request.source, Source::Cast(Input::Stdin)) {
+        return Err(anyhow::anyhow!("expected a redirected cast request").into());
+    }
+    ensure_distinct(&request.output, || identity)?;
+    let recording = cast::parse(reader()).context("error reading cast from stdin")?;
+    let title = request.title.clone();
+    render(&recording, &request, options, title, fonts)
 }
 
 /// Captures the recording, renders it and writes the SVG.
@@ -153,48 +171,6 @@ where
     super::render_to_output(&request.output, || {
         Ok(svg::animation::render_paint_playback(&playback, options)?)
     })
-}
-
-/// Reads an asciicast from the input.
-fn read(input: &Input) -> Result<Recording> {
-    Ok(match input {
-        Input::Stdin => cast::parse(io::stdin().lock()).context("error reading cast from stdin")?,
-        Input::File(path) => {
-            let file =
-                File::open(path).with_context(|| format!("error opening {}", path.display()))?;
-            cast::parse(BufReader::new(file))
-                .with_context(|| format!("error reading {}", path.display()))?
-        }
-    })
-}
-
-/// Refuses an output that is the asciicast being read.
-///
-/// Writing the SVG truncates the output first, so it must not be the recording being read,
-/// whether that is named by its path or given on stdin.
-/// Only regular files are opened for the comparison: opening a named pipe blocks.
-fn ensure_distinct(input: &Input, output: &Output) -> Result<()> {
-    let Output::File(output) = output else {
-        return Ok(());
-    };
-    let is_file = |path: &Path| std::fs::metadata(path).is_ok_and(|m| m.is_file());
-    let input = || match input {
-        Input::Stdin => Handle::stdin().ok(),
-        Input::File(path) => is_file(path)
-            .then(|| Handle::from_path(path).ok())
-            .flatten(),
-    };
-    if is_file(output)
-        && let Some(input) = input()
-        && Handle::from_path(output).is_ok_and(|output| output == input)
-    {
-        return Err(anyhow!(
-            "the output {} is the cast being rendered; choose another output file",
-            output.display()
-        )
-        .into());
-    }
-    Ok(())
 }
 
 /// Returns the file name to use as the default window title.

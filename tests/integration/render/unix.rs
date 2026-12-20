@@ -105,3 +105,13 @@ fn command_uses_initial_pty_size_before_fitting_svg() {
     assert!(fixed.contains("PTY=20x4"), "{fixed}");
     assert_eq!(fitted.lines().next(), fixed.lines().next());
 }
+
+#[test]
+fn command_uses_pty_output_with_redirected_stdin() {
+    let input = repo_file("assets/test/input/cast/basic.cast");
+    let output = Termframe::new(["--show-command=false", "--", "echo", "pty output"])
+        .stdin_file(input)
+        .stdout();
+    assert!(output.contains("pty output"), "{output}");
+    assert!(!output.contains("hello"), "{output}");
+}

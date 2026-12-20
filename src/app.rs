@@ -1,6 +1,7 @@
 //! Application workflows for rendering terminal sessions.
 
 pub mod animate;
+mod input;
 pub mod screenshot;
 
 use std::io::{self, Write};

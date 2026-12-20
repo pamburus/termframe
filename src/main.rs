@@ -124,13 +124,23 @@ impl App {
         };
         let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
         if let Some(request) = opt.animation() {
+            let options = animate::Options {
+                appearance,
+                env: &settings.env,
+                timing: settings.animation,
+            };
+            if matches!(request.source, animate::Source::Cast(animate::Input::Stdin)) {
+                return animate::run_redirected_cast(
+                    request,
+                    options,
+                    fonts,
+                    || io::stdin().lock(),
+                    same_file::Handle::stdin().ok(),
+                );
+            }
             return animate::run_with_recorder(
                 request,
-                animate::Options {
-                    appearance,
-                    env: &settings.env,
-                    timing: settings.animation,
-                },
+                options,
                 fonts,
                 animate::LiveRecorder::new(
                     |command, started| {
@@ -144,7 +154,6 @@ impl App {
             );
         }
 
-        let stdin = io::stdin();
         let mut reader;
         let source = if let Some(program) = opt.command.as_deref() {
             screenshot::Source::Command {
@@ -154,10 +163,10 @@ impl App {
                 timeout: std::time::Duration::from_secs(opt.timeout),
             }
         } else {
-            if stdin.is_terminal() {
+            if io::stdin().is_terminal() {
                 return Ok(cli::Opt::command_with_settings(&defaults).print_help()?);
             }
-            reader = stdin.lock();
+            reader = io::stdin().lock();
             screenshot::Source::Redirected(&mut reader)
         };
 

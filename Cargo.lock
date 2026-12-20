@@ -3897,7 +3897,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.34"
+version = "0.12.0-alpha.35"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -3960,6 +3960,7 @@ dependencies = [
  "ureq-proto",
  "url",
  "wild",
+ "windows-sys 0.61.2",
  "yaml-peg",
 ]
 

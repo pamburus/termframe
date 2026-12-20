@@ -1231,8 +1231,9 @@ dependencies = [
 
 [[package]]
 name = "enumset-ext"
-version = "0.2.1"
-source = "git+https://github.com/pamburus/hl.git?rev=4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62#4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf329ad607d856660adbf4cdb4c9dd30eb59345d0b7474ea56af708c05ee7464"
 dependencies = [
  "clap",
  "enumset",
@@ -1243,7 +1244,8 @@ dependencies = [
 [[package]]
 name = "enumset-serde"
 version = "0.1.0"
-source = "git+https://github.com/pamburus/hl.git?rev=4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62#4f3abc8edb1d3d4b1ae61788a4b0f7c18ae20c62"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c4c1e59c8c7fb4ee77c020935939154a1d2036cc109c429c6402088950608c1"
 dependencies = [
  "enumset",
  "serde",
@@ -3895,7 +3897,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.33"
+version = "0.12.0-alpha.34"
 dependencies = [
  "allsorts",
  "anyhow",

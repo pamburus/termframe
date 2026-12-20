@@ -1,0 +1,109 @@
+id: direct-termframe-command
+language: Rust
+severity: error
+message: Use the integration support Termframe::new(args) helper to launch termframe.
+files:
+  - tests/**/*.rs
+ignores:
+  - tests/integration/support/**/*.rs
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        any:
+          - matches: command-callee
+          - kind: parenthesized_expression
+            has:
+              matches: command-callee
+              stopBy:
+                not:
+                  kind: parenthesized_expression
+    - has:
+        kind: arguments
+        has:
+          matches: termframe-env
+          stopBy:
+            not:
+              any:
+                - kind: parenthesized_expression
+                - kind: reference_expression
+utils:
+  command-callee:
+    any:
+      - matches: command-constructor
+      - kind: generic_function
+        has:
+          field: function
+          matches: command-constructor
+  command-constructor:
+    kind: scoped_identifier
+    all:
+      - has:
+          field: name
+          regex: '^(r#)?new$'
+      - has:
+          field: path
+          any:
+            - regex: '\bCommand$'
+            - kind: bracketed_type
+              has:
+                matches: command-type
+                stopBy:
+                  not:
+                    matches: grouped-type
+  command-type:
+    any:
+      - kind: type_identifier
+        regex: '^(r#)?Command$'
+      - kind: scoped_type_identifier
+        has:
+          field: name
+          regex: '^(r#)?Command$'
+  grouped-type:
+    kind: tuple_type
+    not:
+      has:
+        regex: '^,$'
+  standard-namespace:
+    any:
+      - kind: identifier
+        regex: '^(r#)?(std|core)$'
+      - kind: scoped_identifier
+        all:
+          - not:
+              has:
+                field: path
+                regex: '.'
+          - has:
+              field: name
+              regex: '^(r#)?(std|core)$'
+  termframe-env:
+    kind: macro_invocation
+    all:
+      - has:
+          field: macro
+          any:
+            - regex: '^(r#)?env$'
+            - kind: scoped_identifier
+              all:
+                - has:
+                    field: path
+                    matches: standard-namespace
+                - has:
+                    field: name
+                    regex: '^(r#)?env$'
+      - has:
+          kind: token_tree
+          has:
+            any:
+              - kind: string_literal
+                regex: '^"CARGO_BIN_EXE_termframe"$'
+              - kind: raw_string_literal
+                regex: '^r#*"CARGO_BIN_EXE_termframe"#*$'
+            not:
+              follows:
+                stopBy: end
+                any:
+                  - kind: string_literal
+                  - kind: raw_string_literal

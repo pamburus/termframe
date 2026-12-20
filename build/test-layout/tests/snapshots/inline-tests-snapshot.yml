@@ -1,0 +1,53 @@
+id: inline-tests
+snapshots:
+  "#[cfg(test)]\npub(crate) mod /* separate this */ tests\n{\n    #[test]\n    fn example() {}\n}\n":
+    labels:
+    - source: |-
+        pub(crate) mod /* separate this */ tests
+        {
+            #[test]
+            fn example() {}
+        }
+      style: primary
+      start: 13
+      end: 89
+    - source: |-
+        {
+            #[test]
+            fn example() {}
+        }
+      style: secondary
+      start: 54
+      end: 89
+    - source: tests
+      style: secondary
+      start: 48
+      end: 53
+  "mod r#tests {}":
+    labels:
+    - source: mod r#tests {}
+      style: primary
+      start: 0
+      end: 14
+    - source: "{}"
+      style: secondary
+      start: 12
+      end: 14
+    - source: r#tests
+      style: secondary
+      start: 4
+      end: 11
+  "mod tests {}":
+    labels:
+    - source: mod tests {}
+      style: primary
+      start: 0
+      end: 12
+    - source: "{}"
+      style: secondary
+      start: 10
+      end: 12
+    - source: tests
+      style: secondary
+      start: 4
+      end: 9

@@ -1,0 +1,17 @@
+id: inline-tests
+language: Rust
+severity: error
+message: Move the test body to a separate tests.rs file and declare mod tests;.
+files:
+  - src/**/*.rs
+  - tools/**/*.rs
+rule:
+  kind: mod_item
+  has:
+    kind: identifier
+    field: name
+    regex: '^(r#)?tests$'
+  all:
+    - has:
+        kind: declaration_list
+        field: body

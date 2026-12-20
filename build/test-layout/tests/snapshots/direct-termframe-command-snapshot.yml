@@ -1,0 +1,950 @@
+id: direct-termframe-command
+snapshots:
+  "fn f() {\n    #[cfg(unix)]\n    let command = ::std::process::Command ::\n        new(env!( /* binary */ \"CARGO_BIN_EXE_termframe\" ));\n}\n":
+    labels:
+    - source: |-
+        ::std::process::Command ::
+                new(env!( /* binary */ "CARGO_BIN_EXE_termframe" ))
+      style: primary
+      start: 44
+      end: 130
+    - source: new
+      style: secondary
+      start: 79
+      end: 82
+    - source: "::std::process::Command"
+      style: secondary
+      start: 44
+      end: 67
+    - source: |-
+        ::std::process::Command ::
+                new
+      style: secondary
+      start: 44
+      end: 82
+    - source: env
+      style: secondary
+      start: 83
+      end: 86
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 102
+      end: 127
+    - source: ( /* binary */ "CARGO_BIN_EXE_termframe" )
+      style: secondary
+      start: 87
+      end: 129
+    - source: env!( /* binary */ "CARGO_BIN_EXE_termframe" )
+      style: secondary
+      start: 83
+      end: 129
+    - source: (env!( /* binary */ "CARGO_BIN_EXE_termframe" ))
+      style: secondary
+      start: 82
+      end: 130
+  "fn f() { ((Command::new))(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: ((Command::new))(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 58
+    - source: new
+      style: secondary
+      start: 20
+      end: 23
+    - source: Command
+      style: secondary
+      start: 11
+      end: 18
+    - source: Command::new
+      style: secondary
+      start: 11
+      end: 23
+    - source: ((Command::new))
+      style: secondary
+      start: 9
+      end: 25
+    - source: env
+      style: secondary
+      start: 26
+      end: 29
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 31
+      end: 56
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 30
+      end: 57
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 26
+      end: 57
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 25
+      end: 58
+  "fn f() { (Command::new::<&str>)(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: (Command::new::<&str>)(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 64
+    - source: new
+      style: secondary
+      start: 19
+      end: 22
+    - source: Command
+      style: secondary
+      start: 10
+      end: 17
+    - source: Command::new
+      style: secondary
+      start: 10
+      end: 22
+    - source: Command::new::<&str>
+      style: secondary
+      start: 10
+      end: 30
+    - source: (Command::new::<&str>)
+      style: secondary
+      start: 9
+      end: 31
+    - source: env
+      style: secondary
+      start: 32
+      end: 35
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 37
+      end: 62
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 36
+      end: 63
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 32
+      end: 63
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 31
+      end: 64
+  "fn f() { (std::process::Command::new)(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: (std::process::Command::new)(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 70
+    - source: new
+      style: secondary
+      start: 33
+      end: 36
+    - source: std::process::Command
+      style: secondary
+      start: 10
+      end: 31
+    - source: std::process::Command::new
+      style: secondary
+      start: 10
+      end: 36
+    - source: (std::process::Command::new)
+      style: secondary
+      start: 9
+      end: 37
+    - source: env
+      style: secondary
+      start: 38
+      end: 41
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 43
+      end: 68
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 42
+      end: 69
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 38
+      end: 69
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 37
+      end: 70
+  "fn f() { <( /* type */ Command )>::new(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: <( /* type */ Command )>::new(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 71
+    - source: new
+      style: secondary
+      start: 35
+      end: 38
+    - source: Command
+      style: secondary
+      start: 23
+      end: 30
+    - source: <( /* type */ Command )>
+      style: secondary
+      start: 9
+      end: 33
+    - source: <( /* type */ Command )>::new
+      style: secondary
+      start: 9
+      end: 38
+    - source: env
+      style: secondary
+      start: 39
+      end: 42
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 44
+      end: 69
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 43
+      end: 70
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 39
+      end: 70
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 38
+      end: 71
+  "fn f() { <((std::process::Command))>::new(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: <((std::process::Command))>::new(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 74
+    - source: new
+      style: secondary
+      start: 38
+      end: 41
+    - source: Command
+      style: secondary
+      start: 26
+      end: 33
+    - source: std::process::Command
+      style: secondary
+      start: 12
+      end: 33
+    - source: <((std::process::Command))>
+      style: secondary
+      start: 9
+      end: 36
+    - source: <((std::process::Command))>::new
+      style: secondary
+      start: 9
+      end: 41
+    - source: env
+      style: secondary
+      start: 42
+      end: 45
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 47
+      end: 72
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 46
+      end: 73
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 42
+      end: 73
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 41
+      end: 74
+  "fn f() { <std::process::Command>::new(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: <std::process::Command>::new(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 70
+    - source: new
+      style: secondary
+      start: 34
+      end: 37
+    - source: Command
+      style: secondary
+      start: 24
+      end: 31
+    - source: std::process::Command
+      style: secondary
+      start: 10
+      end: 31
+    - source: <std::process::Command>
+      style: secondary
+      start: 9
+      end: 32
+    - source: <std::process::Command>::new
+      style: secondary
+      start: 9
+      end: 37
+    - source: env
+      style: secondary
+      start: 38
+      end: 41
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 43
+      end: 68
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 42
+      end: 69
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 38
+      end: 69
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 37
+      end: 70
+  "fn f() { Command::new(&(&env!(\"CARGO_BIN_EXE_termframe\"))); }":
+    labels:
+    - source: Command::new(&(&env!("CARGO_BIN_EXE_termframe")))
+      style: primary
+      start: 9
+      end: 58
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 25
+      end: 28
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 30
+      end: 55
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 29
+      end: 56
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 25
+      end: 56
+    - source: (&(&env!("CARGO_BIN_EXE_termframe")))
+      style: secondary
+      start: 21
+      end: 58
+  "fn f() { Command::new(&env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(&env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 55
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 23
+      end: 26
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 28
+      end: 53
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 27
+      end: 54
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 23
+      end: 54
+    - source: (&env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 55
+  "fn f() { Command::new(((env!(\"CARGO_BIN_EXE_termframe\")))); }":
+    labels:
+    - source: Command::new(((env!("CARGO_BIN_EXE_termframe"))))
+      style: primary
+      start: 9
+      end: 58
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 24
+      end: 27
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 29
+      end: 54
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 28
+      end: 55
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 24
+      end: 55
+    - source: (((env!("CARGO_BIN_EXE_termframe"))))
+      style: secondary
+      start: 21
+      end: 58
+  "fn f() { Command::new(:: /* macro path */ std::env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: "Command::new(:: /* macro path */ std::env!(\"CARGO_BIN_EXE_termframe\"))"
+      style: primary
+      start: 9
+      end: 79
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: std
+      style: secondary
+      start: 42
+      end: 45
+    - source: ":: /* macro path */ std"
+      style: secondary
+      start: 22
+      end: 45
+    - source: env
+      style: secondary
+      start: 47
+      end: 50
+    - source: ":: /* macro path */ std::env"
+      style: secondary
+      start: 22
+      end: 50
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 52
+      end: 77
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 51
+      end: 78
+    - source: ":: /* macro path */ std::env!(\"CARGO_BIN_EXE_termframe\")"
+      style: secondary
+      start: 22
+      end: 78
+    - source: "(:: /* macro path */ std::env!(\"CARGO_BIN_EXE_termframe\"))"
+      style: secondary
+      start: 21
+      end: 79
+  "fn f() { Command::new(:: std::env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: "Command::new(:: std::env!(\"CARGO_BIN_EXE_termframe\"))"
+      style: primary
+      start: 9
+      end: 62
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: std
+      style: secondary
+      start: 25
+      end: 28
+    - source: ":: std"
+      style: secondary
+      start: 22
+      end: 28
+    - source: env
+      style: secondary
+      start: 30
+      end: 33
+    - source: ":: std::env"
+      style: secondary
+      start: 22
+      end: 33
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 35
+      end: 60
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 34
+      end: 61
+    - source: ":: std::env!(\"CARGO_BIN_EXE_termframe\")"
+      style: secondary
+      start: 22
+      end: 61
+    - source: "(:: std::env!(\"CARGO_BIN_EXE_termframe\"))"
+      style: secondary
+      start: 21
+      end: 62
+  "fn f() { Command::new(::core::env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(::core::env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 62
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: core
+      style: secondary
+      start: 24
+      end: 28
+    - source: "::core"
+      style: secondary
+      start: 22
+      end: 28
+    - source: env
+      style: secondary
+      start: 30
+      end: 33
+    - source: "::core::env"
+      style: secondary
+      start: 22
+      end: 33
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 35
+      end: 60
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 34
+      end: 61
+    - source: "::core::env!(\"CARGO_BIN_EXE_termframe\")"
+      style: secondary
+      start: 22
+      end: 61
+    - source: (::core::env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 62
+  "fn f() { Command::new(::std /* comment */ ::env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(::std /* comment */ ::env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 76
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: std
+      style: secondary
+      start: 24
+      end: 27
+    - source: "::std"
+      style: secondary
+      start: 22
+      end: 27
+    - source: env
+      style: secondary
+      start: 44
+      end: 47
+    - source: "::std /* comment */ ::env"
+      style: secondary
+      start: 22
+      end: 47
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 49
+      end: 74
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 48
+      end: 75
+    - source: "::std /* comment */ ::env!(\"CARGO_BIN_EXE_termframe\")"
+      style: secondary
+      start: 22
+      end: 75
+    - source: (::std /* comment */ ::env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 76
+  "fn f() { Command::new(::std::r#env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(::std::r#env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 63
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: std
+      style: secondary
+      start: 24
+      end: 27
+    - source: "::std"
+      style: secondary
+      start: 22
+      end: 27
+    - source: r#env
+      style: secondary
+      start: 29
+      end: 34
+    - source: "::std::r#env"
+      style: secondary
+      start: 22
+      end: 34
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 36
+      end: 61
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 35
+      end: 62
+    - source: "::std::r#env!(\"CARGO_BIN_EXE_termframe\")"
+      style: secondary
+      start: 22
+      end: 62
+    - source: (::std::r#env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 63
+  "fn f() { Command::new(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 54
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 22
+      end: 25
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 27
+      end: 52
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 26
+      end: 53
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 22
+      end: 53
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 54
+  "fn f() { Command::new(env!(\"CARGO_BIN_EXE_termframe\", \"binary missing\")); }":
+    labels:
+    - source: Command::new(env!("CARGO_BIN_EXE_termframe", "binary missing"))
+      style: primary
+      start: 9
+      end: 72
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 22
+      end: 25
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 27
+      end: 52
+    - source: ("CARGO_BIN_EXE_termframe", "binary missing")
+      style: secondary
+      start: 26
+      end: 71
+    - source: env!("CARGO_BIN_EXE_termframe", "binary missing")
+      style: secondary
+      start: 22
+      end: 71
+    - source: (env!("CARGO_BIN_EXE_termframe", "binary missing"))
+      style: secondary
+      start: 21
+      end: 72
+  "fn f() { Command::new(env!(r#\"CARGO_BIN_EXE_termframe\"#)); }":
+    labels:
+    - source: Command::new(env!(r#"CARGO_BIN_EXE_termframe"#))
+      style: primary
+      start: 9
+      end: 57
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: env
+      style: secondary
+      start: 22
+      end: 25
+    - source: r#"CARGO_BIN_EXE_termframe"#
+      style: secondary
+      start: 27
+      end: 55
+    - source: (r#"CARGO_BIN_EXE_termframe"#)
+      style: secondary
+      start: 26
+      end: 56
+    - source: env!(r#"CARGO_BIN_EXE_termframe"#)
+      style: secondary
+      start: 22
+      end: 56
+    - source: (env!(r#"CARGO_BIN_EXE_termframe"#))
+      style: secondary
+      start: 21
+      end: 57
+  "fn f() { Command::new(r#env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(r#env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 56
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: r#env
+      style: secondary
+      start: 22
+      end: 27
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 29
+      end: 54
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 28
+      end: 55
+    - source: r#env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 22
+      end: 55
+    - source: (r#env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 56
+  "fn f() { Command::new(std::env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new(std::env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 59
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: std
+      style: secondary
+      start: 22
+      end: 25
+    - source: env
+      style: secondary
+      start: 27
+      end: 30
+    - source: std::env
+      style: secondary
+      start: 22
+      end: 30
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 32
+      end: 57
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 31
+      end: 58
+    - source: std::env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 22
+      end: 58
+    - source: (std::env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 21
+      end: 59
+  "fn f() { Command::new::<&str>(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::new::<&str>(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 62
+    - source: new
+      style: secondary
+      start: 18
+      end: 21
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::new
+      style: secondary
+      start: 9
+      end: 21
+    - source: Command::new::<&str>
+      style: secondary
+      start: 9
+      end: 29
+    - source: env
+      style: secondary
+      start: 30
+      end: 33
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 35
+      end: 60
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 34
+      end: 61
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 30
+      end: 61
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 29
+      end: 62
+  "fn f() { Command::r#new(env!(\"CARGO_BIN_EXE_termframe\")); }":
+    labels:
+    - source: Command::r#new(env!("CARGO_BIN_EXE_termframe"))
+      style: primary
+      start: 9
+      end: 56
+    - source: r#new
+      style: secondary
+      start: 18
+      end: 23
+    - source: Command
+      style: secondary
+      start: 9
+      end: 16
+    - source: Command::r#new
+      style: secondary
+      start: 9
+      end: 23
+    - source: env
+      style: secondary
+      start: 24
+      end: 27
+    - source: "\"CARGO_BIN_EXE_termframe\""
+      style: secondary
+      start: 29
+      end: 54
+    - source: ("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 28
+      end: 55
+    - source: env!("CARGO_BIN_EXE_termframe")
+      style: secondary
+      start: 24
+      end: 55
+    - source: (env!("CARGO_BIN_EXE_termframe"))
+      style: secondary
+      start: 23
+      end: 56

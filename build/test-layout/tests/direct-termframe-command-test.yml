@@ -1,0 +1,47 @@
+id: direct-termframe-command
+valid:
+  - 'fn f() { Command::new(std::env::current_exe().unwrap()); }'
+  - 'fn f() { command.arg(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(env!("CARGO_BIN_EXE_helper")); }'
+  - 'fn f() { Termframe::new(["--help"]); }'
+  - '// Command::new(env!("CARGO_BIN_EXE_termframe"));'
+  - 'const EXAMPLE: &str = r#"Command::new(env!("CARGO_BIN_EXE_termframe"))"#;'
+  - 'fn f() { Command::new(convert(env!("CARGO_BIN_EXE_termframe"))); }'
+  - 'fn f() { Command::new((convert(env!("CARGO_BIN_EXE_termframe")))); }'
+  - 'fn f() { Command::new(env!("CARGO_BIN_EXE_helper", "CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(env!(r"CARGO_BIN_EXE_helper", "CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { (make(Command::new("x")))(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(custom::std::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { <(std::process::Command, Other)>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { <(std::process::Command,)>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { <(Wrapper<Command>)>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(&env!("CARGO_BIN_EXE_helper")); }'
+  - 'fn f() { Command::new(&convert(env!("CARGO_BIN_EXE_termframe"))); }'
+invalid:
+  - 'fn f() { Command::new(&env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(&(&env!("CARGO_BIN_EXE_termframe"))); }'
+  - 'fn f() { <( /* type */ Command )>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { <((std::process::Command))>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { <std::process::Command>::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new::<&str>(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { (Command::new::<&str>)(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { ((Command::new))(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { (std::process::Command::new)(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::r#new(env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(r#env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(::std::r#env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(:: std::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(:: /* macro path */ std::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(::core::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(env!("CARGO_BIN_EXE_termframe", "binary missing")); }'
+  - 'fn f() { Command::new(((env!("CARGO_BIN_EXE_termframe")))); }'
+  - 'fn f() { Command::new(std::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(::std /* comment */ ::env!("CARGO_BIN_EXE_termframe")); }'
+  - 'fn f() { Command::new(env!(r#"CARGO_BIN_EXE_termframe"#)); }'
+  - 'fn f() { Command::new(env!("CARGO_BIN_EXE_termframe")); }'
+  - |
+    fn f() {
+        #[cfg(unix)]
+        let command = ::std::process::Command ::
+            new(env!( /* binary */ "CARGO_BIN_EXE_termframe" ));
+    }

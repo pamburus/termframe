@@ -1,0 +1,16 @@
+id: inline-tests
+valid:
+  - '#[cfg(test)] mod tests;'
+  - 'mod fixtures { fn setup() {} }'
+  - 'const EXAMPLE: &str = "mod tests {}";'
+  - '// mod tests {}'
+invalid:
+  - 'mod r#tests {}'
+  - 'mod tests {}'
+  - |
+    #[cfg(test)]
+    pub(crate) mod /* separate this */ tests
+    {
+        #[test]
+        fn example() {}
+    }

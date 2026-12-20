@@ -1,0 +1,91 @@
+preset = "minimal"
+
+[rules.no-unwrap-expect]
+enabled = false
+
+[rules.no-sync-io]
+enabled = false
+
+[[scopes]]
+name = "playback"
+paths = ["src/animation.rs", "src/animation/**/*.rs"]
+
+[[scopes]]
+name = "render"
+paths = ["src/render.rs", "src/render/**/*.rs"]
+
+[[scopes]]
+name = "screen-painter"
+paths = ["src/render/svg/screen.rs", "src/render/svg/screen/**/*.rs"]
+
+[[scopes]]
+name = "animated-compositor"
+paths = ["src/render/svg/animation.rs", "src/render/svg/animation/**/*.rs"]
+
+[[scopes]]
+name = "configuration"
+paths = ["src/config.rs", "src/config/**/*.rs"]
+
+[[scopes]]
+name = "cast"
+paths = ["src/cast.rs", "src/cast/**/*.rs"]
+
+[[scopes]]
+name = "application"
+paths = ["src/app.rs", "src/app/**/*.rs"]
+
+[[scopes]]
+name = "screenshot"
+paths = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs"]
+
+[[scopes]]
+name = "animation-workflow"
+paths = ["src/app/animate.rs", "src/app/animate/**/*.rs"]
+
+[[deny-scope-dep]]
+from = "screen-painter"
+to = ["playback", "animated-compositor", "cast", "application", "configuration"]
+message = "Pass borrowed screen state, prepared fonts, paint options and shared SVG resources to the painter."
+
+[[deny-scope-dep]]
+from = "playback"
+to = ["render"]
+message = "Keep SVG and CSS in the renderer. Pass timed screens from animation to rendering."
+
+[[deny-scope-dep]]
+from = "screenshot"
+to = ["animation-workflow"]
+message = "Share inputs through neutral modules such as appearance."
+
+[[deny-scope-dep]]
+from = "animation-workflow"
+to = ["screenshot"]
+message = "Share inputs through neutral modules such as appearance."
+
+[[restrict-use]]
+name = "compatibility-paths"
+files = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs", "src/render/svg/screen.rs", "src/render/svg/screen/**/*.rs"]
+deny = ["crate::animate", "crate::animate::**", "termframe::animate", "termframe::animate::**"]
+message = "Use neutral appearance and screen data instead of the animation workflow."
+
+[[scopes]]
+name = "reader-consumers"
+paths = [
+    "src/animation.rs", "src/animation/**/*.rs",
+    "src/cast.rs", "src/cast/**/*.rs",
+    "src/app/screenshot.rs", "src/app/screenshot/**/*.rs",
+    "src/app/animate.rs", "src/app/animate/**/*.rs",
+]
+exclude = ["src/cast/recorder.rs", "src/cast/recorder/**/*.rs", "src/app/animate/live.rs"]
+
+[[restrict-use]]
+name = "process-stdin"
+scope = "reader-consumers"
+deny = ["std::io::stdin", "same_file::Handle::stdin", "libc::STDIN_FILENO"]
+message = "Select process stdin in the executable and inject a reader into the workflow."
+
+[[restrict-use]]
+name = "playback-library-path"
+scope = "playback"
+deny = ["termframe::render", "termframe::render::**"]
+message = "Keep SVG and CSS in the renderer. Pass timed screens from animation to rendering."

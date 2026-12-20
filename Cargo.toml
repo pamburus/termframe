@@ -134,7 +134,7 @@ tidy-themes = { path = "tools/tidy-themes" }
 ureq-proto = "0.7"
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", features = ["fs", "poll", "signal", "term"] }
+nix = { version = "0.32", features = ["fs", "poll", "signal", "term"] }
 scopeguard = "1"
 signal-hook = "0.3"
 

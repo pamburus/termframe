@@ -1,4 +1,3 @@
-#[allow(unused_imports)]
 use crate::config::types::dimension::*;
 
 #[test]

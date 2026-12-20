@@ -5,6 +5,9 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow = "1"
 schemars = "1.2.1"

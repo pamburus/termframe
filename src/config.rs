@@ -35,7 +35,6 @@ static DEFAULT_SETTINGS: LazyLock<Settings> =
     LazyLock::new(|| Settings::load([Source::string("", DEFAULT_SETTINGS_FORMAT)]).unwrap());
 
 /// Get the default settings.
-#[allow(dead_code)]
 pub fn default() -> &'static Settings {
     Default::default()
 }
@@ -50,7 +49,6 @@ where
 }
 
 /// Load settings from the default configuration file per platform.
-#[allow(dead_code)]
 pub fn load() -> Result<Settings> {
     Loader::new(Vec::new()).load()
 }

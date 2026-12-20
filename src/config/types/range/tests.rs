@@ -1,6 +1,3 @@
-#[allow(unused_imports)]
-use crate::config::types::range::*;
-
 #[test]
 fn test_partial_range_display_both_bounds() {
     use crate::config::types::range::PartialRange;

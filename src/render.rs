@@ -41,7 +41,6 @@ pub type Result<T> = anyhow::Result<T>;
 pub trait Render {
     /// Compose the surface as a standalone document and write it to the target.
     /// The caller owns and flushes the target.
-    #[allow(dead_code)]
     fn render(&self, surface: &Surface, target: &mut dyn io::Write) -> Result<()>;
 }
 
@@ -188,7 +187,6 @@ pub struct FontFace {
 
 /// Enum representing different font styles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[allow(dead_code)]
 pub enum FontStyle {
     Normal,
     Italic,
@@ -197,7 +195,6 @@ pub enum FontStyle {
 
 /// Enum representing different font weights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[allow(dead_code)]
 pub enum FontWeight {
     Normal,
     Bold,

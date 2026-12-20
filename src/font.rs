@@ -23,7 +23,6 @@ pub use download::CachedDownloader;
 pub use prepare::prepare;
 
 /// Represents a font file with its location and data.
-#[allow(dead_code)]
 pub struct FontFile {
     location: Location,
     data: ReadScopeOwned,
@@ -34,7 +33,6 @@ pub type Fixed = allsorts::tables::Fixed;
 
 impl FontFile {
     /// Load a font file from a given location.
-    #[allow(dead_code)]
     pub fn load(location: Location) -> Result<Self> {
         match location {
             Location::File(path) => Self::load_file(path),
@@ -75,7 +73,6 @@ impl FontFile {
     }
 
     /// Get the location of the font file.
-    #[allow(dead_code)]
     pub fn location(&self) -> &Location {
         &self.location
     }
@@ -165,7 +162,6 @@ impl From<&str> for Location {
 }
 
 /// Represents a font with its various properties and methods.
-#[allow(dead_code)]
 pub struct Font<'a> {
     inner: allsorts::Font<DynamicFontTableProvider<'a>>,
     os2: Os2,
@@ -212,13 +208,11 @@ impl Font<'_> {
     }
 
     /// Get the line gap value of the font.
-    #[allow(dead_code)]
     pub fn line_gap(&self) -> f32 {
         self.inner.hhea_table.line_gap as f32 / self.em() as f32
     }
 
     /// Get the weight class of the font.
-    #[allow(dead_code)]
     pub fn weight(&self) -> u16 {
         self.os2.us_weight_class
     }

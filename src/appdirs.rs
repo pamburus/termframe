@@ -2,7 +2,6 @@
 use std::path::PathBuf;
 
 /// A structure to hold application directories.
-#[allow(dead_code)]
 pub struct AppDirs {
     /// Directory for cache files.
     pub cache_dir: PathBuf,

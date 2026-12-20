@@ -40,7 +40,6 @@ where
     ///
     /// * `output` - The output to write to.
     /// * `width` - The optional width for formatting.
-    #[allow(dead_code)]
     pub fn with_width(output: O, width: Option<usize>) -> Self {
         Self { output, width }
     }

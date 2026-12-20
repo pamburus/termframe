@@ -50,6 +50,13 @@ members = [".", "tools/generate-schemas", "tools/tidy-themes"]
 default-members = ["."]
 exclude = ["tools/tasks"]
 
+[workspace.lints.clippy]
+dbg_macro = "warn"
+allow_attributes_without_reason = "warn"
+
+[lints]
+workspace = true
+
 [lib]
 name = "termframe"
 path = "src/lib.rs"

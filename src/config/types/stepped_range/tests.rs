@@ -1,6 +1,3 @@
-#[allow(unused_imports)]
-use crate::config::types::stepped_range::*;
-
 #[test]
 fn test_stepped_range_fit_with_step() {
     use crate::config::types::range::PartialRange;

@@ -51,7 +51,6 @@ impl FontFile {
     }
 
     /// Load a font file from a URL using a specific agent.
-    #[allow(dead_code)]
     pub fn load_url_with_agent(url: Url, agent: &Agent) -> FontResult<Self> {
         Self::load_url_with(url, |url| agent.get(url).call())
     }

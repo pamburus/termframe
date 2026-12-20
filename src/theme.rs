@@ -19,7 +19,6 @@ use crate::config::{
 
 /// Represents an adaptive theme that can switch between light and dark modes.
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct AdaptiveTheme {
     /// The light theme.
     pub light: Rc<Theme>,
@@ -33,7 +32,6 @@ impl AdaptiveTheme {
     /// # Arguments
     ///
     /// * `cfg` - A reference to the theme configuration.
-    #[allow(dead_code)]
     pub fn from_config(cfg: &ThemeConfig) -> Self {
         match &cfg.theme {
             config::theme::Theme::Fixed(cfg) => {
@@ -60,7 +58,6 @@ impl AdaptiveTheme {
     /// # Returns
     ///
     /// The resolved theme.
-    #[allow(dead_code)]
     pub fn resolve(self, mode: Mode) -> Rc<Theme> {
         match mode {
             Mode::Light => self.light,

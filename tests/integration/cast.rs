@@ -75,10 +75,38 @@ fn cast_rejects_malformed_recording() {
 }
 
 #[test]
+fn cast_reports_malformed_event_with_source_and_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let cast = dir.path().join("broken.cast");
+    fs::write(
+        &cast,
+        "{\"version\":2,\"width\":80,\"height\":5}\n[0,\"o\",\"hi\"]\n[broken\n",
+    )
+    .unwrap();
+    let output = dir.path().join("existing.svg");
+    fs::write(&output, "original").unwrap();
+    let args = ["-o", output.to_str().unwrap()];
+    for (error, source) in [
+        (cast_command(&cast, &args).error(), "broken.cast"),
+        (
+            cast_command(Path::new("-"), &args)
+                .stdin_file(&cast)
+                .error(),
+            "error reading cast from stdin",
+        ),
+    ] {
+        assert!(error.contains(source), "{error}");
+        assert!(error.contains("invalid cast event on line 3"), "{error}");
+        assert_eq!(fs::read_to_string(&output).unwrap(), "original");
+    }
+}
+
+#[test]
 fn cast_refuses_to_write_over_its_input() {
     let dir = tempfile::tempdir().unwrap();
     let cast = dir.path().join("demo.cast");
-    fs::copy(repo_file(FIXTURE), &cast).unwrap();
+    // A malformed cast makes this fail if parsing runs before the collision check.
+    fs::write(&cast, "invalid header\n").unwrap();
     let original = fs::read(&cast).unwrap();
     // Another name for the same file must be refused too.
     let alias = dir.path().join("alias.svg");
@@ -101,20 +129,33 @@ fn cast_refuses_to_write_over_its_input() {
 fn cast_reads_from_stdin() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("demo.cast");
-    fs::write(
-        &path,
-        "{\"version\":2,\"width\":80,\"height\":5}\n[0,\"o\",\"hi\"]\n",
-    )
-    .unwrap();
-    let options = ["--window=true", "-o", "-", "--title", "Cast playback"];
-    let stdin = command(&options)
-        .arg("--cast")
-        .arg("-")
-        .stdin_file(&path)
-        .stdout();
-    let file = cast_command(&path, &options).stdout();
-    assert!(file.contains(">Cast playback</text>"), "{file}");
-    assert_eq!(stdin, file);
+    for header in [
+        r#"{"version":2,"width":80,"height":5}"#,
+        r#"{"version":3,"term":{"cols":80,"rows":5}}"#,
+    ] {
+        let fixture = format!("{header}\n[0,\"o\",\"hi\"]\n");
+        fs::write(&path, &fixture).unwrap();
+        let decoded = termframe::cast::parse(std::io::Cursor::new(fixture)).unwrap();
+        assert_eq!((decoded.width, decoded.height), (80, 5));
+        assert_eq!(
+            decoded.events,
+            [termframe::cast::Event {
+                time: 0.0,
+                data: "hi".into()
+            }]
+        );
+
+        let options = ["--window=true", "-o", "-", "--title", "Cast playback"];
+        let stdin = command(&options)
+            .arg("--cast")
+            .arg("-")
+            .stdin_file(&path)
+            .stdout();
+        let file = cast_command(&path, &options).stdout();
+        assert!(file.contains(">Cast playback</text>"), "{file}");
+        assert!(file.contains(">hi </tspan>"), "{file}");
+        assert_eq!(stdin, file);
+    }
 }
 
 #[test]

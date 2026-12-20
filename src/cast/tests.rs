@@ -207,3 +207,22 @@ fn parse_rejects_missing_event_type() {
             .contains("line 2")
     );
 }
+
+#[test]
+fn reader_failure_keeps_the_event_line_and_io_error() {
+    use std::io::{self, BufReader, Read};
+
+    struct BrokenReader;
+
+    impl Read for BrokenReader {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("input disconnected"))
+        }
+    }
+
+    let prefix = b"{\"version\":2,\"width\":80,\"height\":5}\n[0,\"o\",\"hi\"]\n";
+    let error = super::parse(BufReader::new(prefix.as_slice().chain(BrokenReader))).unwrap_err();
+    assert_eq!(error.to_string(), "error reading cast event #3");
+    let cause = error.downcast_ref::<io::Error>().unwrap();
+    assert_eq!(cause.to_string(), "input disconnected");
+}

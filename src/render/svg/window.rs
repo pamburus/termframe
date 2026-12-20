@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use csscolorparser::Color;
-use svg::{Node, node::element};
+use svgkit::{Node, node::element};
 
 use super::resources::{RoundToPrecision, background_opacity, fnv1a, id, url, xml_text};
 use crate::{
@@ -630,7 +630,7 @@ pub(super) fn make_buttons(opt: &PaintOptions, width: f32, scope: &str) -> eleme
 ///
 /// `shape` makes the button's shape at a center, grown on every side, with its bounds as drawn.
 /// `shared` holds the ids of the definitions the buttons share, which are appended only once.
-fn append_button<N: svg::Node + Clone>(
+fn append_button<N: svgkit::Node + Clone>(
     opt: &PaintOptions,
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
@@ -644,7 +644,7 @@ fn append_button<N: svg::Node + Clone>(
 
 /// Appends the shadow of a window button, if it has one that is not fully transparent,
 /// with the same arguments as [`append_button`]. It goes under all buttons, drawn before them.
-fn append_button_shadow<N: svg::Node>(
+fn append_button_shadow<N: svgkit::Node>(
     opt: &PaintOptions,
     cfg: &WindowButton,
     shape: impl Fn(f32, f32, f32) -> (N, [f32; 4]),
@@ -713,7 +713,7 @@ fn blur_filter(region: (f32, f32, f32, f32), blur: f32) -> element::Filter {
 ///
 /// The overlays cover the fill only: with overlays, the stroke goes on a copy of the shape drawn last.
 /// `bounds` are the shape's bounds `[left, top, right, bottom]` as drawn.
-fn append_button_shape<N: svg::Node + Clone>(
+fn append_button_shape<N: svgkit::Node + Clone>(
     opt: &PaintOptions,
     cfg: &WindowButton,
     shape: N,
@@ -851,7 +851,7 @@ fn append_shared<N>(
     group: &mut element::Group,
 ) -> String
 where
-    N: svg::Node,
+    N: svgkit::Node,
 {
     let name = format!(
         "{}{prefix}-{:08x}",
@@ -867,7 +867,7 @@ where
 }
 
 /// Sets the stroke of a window button.
-fn set_button_stroke<N: svg::Node>(opt: &PaintOptions, cfg: &WindowButton, node: &mut N) {
+fn set_button_stroke<N: svgkit::Node>(opt: &PaintOptions, cfg: &WindowButton, node: &mut N) {
     let fp = opt.drawing.precision; // floating point precision
 
     if let Some(stroke) = &cfg.stroke {

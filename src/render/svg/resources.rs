@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use svg::{Node, node::element};
+use svgkit::{Node, node::element};
 
 use crate::{
     config::types::Number,

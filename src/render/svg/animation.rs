@@ -11,7 +11,7 @@ use std::{collections::HashSet, fmt::Write as _};
 // third-party imports
 use anyhow::{Result, bail};
 use indexmap::IndexSet;
-use svg::{Document, Node, node::element};
+use svgkit::{Document, Node, node::element};
 
 // local imports
 use super::{

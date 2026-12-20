@@ -1,6 +1,6 @@
 use std::{borrow::Cow, ops::Range};
 
-use svg::node::element;
+use svgkit::node::element;
 use termwiz::{
     cell::CellAttributes,
     cellcluster::CellCluster,

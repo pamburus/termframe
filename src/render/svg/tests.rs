@@ -11,7 +11,7 @@ use crate::{
 };
 use csscolorparser::Color;
 use std::rc::Rc;
-use svg::node::element;
+use svgkit::node::element;
 use termwiz::surface::Change;
 use termwiz::{
     cell::{CellAttributes, Intensity, Underline},

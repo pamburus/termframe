@@ -3918,7 +3918,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.12.0-alpha.37"
+version = "0.12.0"
 dependencies = [
  "allsorts",
  "anyhow",

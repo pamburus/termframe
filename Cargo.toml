@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.0-alpha.34"
+version = "0.12.0-alpha.35"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -142,6 +142,7 @@ ureq = "3.5.2"
 [target.'cfg(windows)'.dependencies]
 known-folders = "1"
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
 
 [target.'cfg(windows)'.build-dependencies]
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }

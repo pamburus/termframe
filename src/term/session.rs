@@ -4,15 +4,16 @@ use std::{
     panic::{self, AssertUnwindSafe},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-        mpsc::{Sender, channel},
+        mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use anyhow::{Result, anyhow};
-use portable_pty::{Child, ChildKiller, CommandBuilder, PtySize, native_pty_system};
+use portable_pty::{Child, CommandBuilder, ExitStatus, PtySize, native_pty_system};
+
+const RESPONSE_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub(super) fn run(
     mut cmd: CommandBuilder,
@@ -36,31 +37,33 @@ pub(super) fn run(
     let reader = BufReader::new(pair.master.try_clone_reader()?);
     let mut child = pair.slave.spawn_command(cmd)?;
     let writer = acquire_writer(child.as_mut(), || pair.master.take_writer())?;
-    let killer = child.clone_killer();
-
-    let writer = ThreadedWriter::new(Box::new(writer));
+    let (stop, stop_requested) = channel();
+    let (writer, response_result) = ThreadedWriter::new(writer, stop.clone());
     let writer = DetachableWriter::new(Box::new(BufWriter::new(writer)));
 
-    let exited = &AtomicBool::new(false);
     thread::scope(|s| {
         let mut wr = writer.clone();
-        let feed_killer = child.clone_killer();
-        let thread =
-            s.spawn(move || stop_on_failure(feed_killer, exited, || feed(reader, &mut wr)));
+        let feed_stop = stop.clone();
+        let thread = s.spawn(move || {
+            let result = panic::catch_unwind(AssertUnwindSafe(|| feed(reader, &mut wr)))
+                .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
+            if let Err(error) = &result {
+                log::debug!("output processing failed: {error:#}");
+                let _ = feed_stop.send(());
+            }
+            result
+        });
 
         finish(
             || {
-                let status = with_timeout(timeout, killer, s, || {
-                    let status = child.wait();
-                    exited.store(true, Ordering::SeqCst);
-                    status
-                });
+                let status = wait_for_child(child.as_mut(), timeout, &stop_requested);
 
                 log::debug!("drop writer");
-                let flushed = writer.detach().flush();
+                // A disconnected queue is reported by the worker result below.
+                let _ = writer.detach().flush();
                 log::debug!("drop child");
                 drop(child);
-                (status, flushed)
+                status
             },
             || {
                 log::debug!("drop pty pair");
@@ -68,6 +71,8 @@ pub(super) fn run(
                 drop(pair);
             },
             thread,
+            response_result,
+            RESPONSE_SHUTDOWN_TIMEOUT,
         )
     })
 }
@@ -89,19 +94,40 @@ fn acquire_writer(
 }
 
 fn finish(
-    wait_and_flush: impl FnOnce() -> (io::Result<portable_pty::ExitStatus>, io::Result<()>),
+    wait_and_flush: impl FnOnce() -> io::Result<portable_pty::ExitStatus>,
     release: impl FnOnce(),
     processing: thread::ScopedJoinHandle<'_, Result<()>>,
+    response_result: Receiver<io::Result<()>>,
+    response_timeout: Duration,
 ) -> Result<()> {
-    let (status, flushed) = wait_and_flush();
+    let status = wait_and_flush();
     release();
     log::debug!("join processing thread");
     let processed = processing
         .join()
         .expect("output processing panics are caught");
     status?;
-    flushed?;
-    processed
+    // The transport may still be blocked in a write, even after output processing finishes.
+    // Give the worker time to drain the queue without joining it indefinitely.
+    match response_result.recv_timeout(response_timeout) {
+        Ok(result) => {
+            result?;
+            processed
+        }
+        Err(error) => {
+            processed?;
+            let (kind, message) = match error {
+                RecvTimeoutError::Timeout => {
+                    (io::ErrorKind::TimedOut, "PTY response writer did not stop")
+                }
+                RecvTimeoutError::Disconnected => (
+                    io::ErrorKind::BrokenPipe,
+                    "PTY response worker stopped without a result",
+                ),
+            };
+            Err(io::Error::new(kind, message).into())
+        }
+    }
 }
 
 /// A writer that sends data to a separate thread for writing.
@@ -111,28 +137,27 @@ struct ThreadedWriter {
 
 impl ThreadedWriter {
     /// Creates a new threaded writer.
-    fn new(mut writer: Box<dyn io::Write + Send>) -> Self {
-        let (sender, receiver) = channel::<WriterMessage>();
+    fn new(
+        mut writer: Box<dyn io::Write + Send>,
+        stop: Sender<()>,
+    ) -> (Self, Receiver<io::Result<()>>) {
+        let (sender, receiver) = channel();
+        let (complete, result) = channel();
 
-        std::thread::spawn(move || {
-            while let Ok(msg) = receiver.recv() {
-                match msg {
-                    WriterMessage::Data(buf) => {
-                        if writer.write(&buf).is_err() {
-                            break;
-                        }
-                    }
-                    WriterMessage::Flush => {
-                        if writer.flush().is_err() {
-                            break;
-                        }
-                    }
-                }
-            }
+        thread::spawn(move || {
+            let outcome = write_responses(writer.as_mut(), &receiver);
             drop(receiver);
+            if outcome.is_err() {
+                let _ = stop.send(());
+                // Preserve the I/O error even if the transport blocks during destruction.
+                let _ = complete.send(outcome);
+            } else {
+                drop(writer);
+                let _ = complete.send(outcome);
+            }
         });
 
-        Self { sender }
+        (Self { sender }, result)
     }
 }
 
@@ -150,6 +175,16 @@ impl io::Write for ThreadedWriter {
             .map_err(|err| io::Error::new(io::ErrorKind::BrokenPipe, err))?;
         Ok(())
     }
+}
+
+fn write_responses(writer: &mut dyn Write, receiver: &Receiver<WriterMessage>) -> io::Result<()> {
+    while let Ok(message) = receiver.recv() {
+        match message {
+            WriterMessage::Data(buffer) => writer.write_all(&buffer)?,
+            WriterMessage::Flush => writer.flush()?,
+        }
+    }
+    Ok(())
 }
 
 /// Messages that can be sent to the threaded writer.
@@ -194,51 +229,54 @@ impl io::Write for DetachableWriter {
     }
 }
 
-/// Runs output processing and stops the program if processing fails or panics,
-/// so that waiting for the program does not hang.
-///
-/// Once the program has exited and been reaped, its process id may belong to
-/// another process, so `exited` must be set as soon as the wait returns, and no
-/// signal is sent after that.
-fn stop_on_failure(
-    mut killer: Box<dyn ChildKiller + Send + Sync>,
-    exited: &AtomicBool,
-    process: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    let result = panic::catch_unwind(AssertUnwindSafe(process))
-        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
-    if let Err(err) = &result {
-        log::debug!("output processing failed: {err:#}");
-        if !exited.load(Ordering::SeqCst) {
-            let _ = killer.kill();
+/// Poll for exit so the owning thread can also react to a worker failure.
+fn wait_for_child(
+    child: &mut dyn Child,
+    timeout: Option<Duration>,
+    stop: &Receiver<()>,
+) -> io::Result<ExitStatus> {
+    const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(10);
+    let start = Instant::now();
+    loop {
+        if let Some(status) = poll_child_exit(child)? {
+            return Ok(status);
+        }
+        let interval = timeout.map_or(EXIT_POLL_INTERVAL, |limit| {
+            limit
+                .saturating_sub(start.elapsed())
+                .min(EXIT_POLL_INTERVAL)
+        });
+        if stop.recv_timeout(interval).is_ok()
+            || timeout.is_some_and(|limit| start.elapsed() >= limit)
+        {
+            // Only this thread reaps the child, so its PID is still reserved here.
+            let _ = child.kill();
+            return child.wait();
         }
     }
-    result
 }
 
-fn with_timeout<'scope, R, F>(
-    timeout: Option<Duration>,
-    mut killer: Box<dyn ChildKiller + Send + Sync>,
-    s: &'scope thread::Scope<'scope, '_>,
-    f: F,
-) -> R
-where
-    F: FnOnce() -> R,
-{
-    if let Some(timeout) = timeout {
-        let t = s.spawn(move || {
-            thread::park_timeout(timeout);
-            let _ = killer.kill();
-        });
-        let result = f();
-        log::debug!("unpark timeout thread");
-        t.thread().unpark();
-        log::debug!("join timeout thread");
-        t.join().unwrap();
-        log::debug!("done");
-        result
-    } else {
-        f()
+#[cfg(not(windows))]
+fn poll_child_exit(child: &mut dyn Child) -> io::Result<Option<ExitStatus>> {
+    child.try_wait()
+}
+
+#[cfg(windows)]
+fn poll_child_exit(child: &mut dyn Child) -> io::Result<Option<ExitStatus>> {
+    use windows_sys::Win32::{
+        Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT},
+        System::Threading::WaitForSingleObject,
+    };
+
+    let Some(handle) = child.as_raw_handle() else {
+        return child.try_wait();
+    };
+    // The child owns the process handle throughout this call. A zero timeout polls its
+    // signaled state without interpreting the exit code (which can be STILL_ACTIVE).
+    match unsafe { WaitForSingleObject(handle, 0) } {
+        WAIT_OBJECT_0 => child.wait().map(Some),
+        WAIT_TIMEOUT => Ok(None),
+        _ => Err(io::Error::last_os_error()),
     }
 }
 

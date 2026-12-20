@@ -1,0 +1,22 @@
+id: platform-implementation-import
+language: Rust
+rule:
+  any:
+    - pattern: use $PLATFORM as $ALIAS;
+    - pattern: use {$PLATFORM as $ALIAS};
+    - pattern: use self::{$PLATFORM as $ALIAS};
+constraints:
+  PLATFORM:
+    any:
+      - kind: identifier
+        regex: '^(?:r#)?(?:unix|windows)$'
+      - kind: scoped_identifier
+        all:
+          - has:
+              field: path
+              kind: self
+          - has:
+              field: name
+              regex: '^(?:r#)?(?:unix|windows)$'
+  ALIAS:
+    regex: '^(?:r#)?imp$'

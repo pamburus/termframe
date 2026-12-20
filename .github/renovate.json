@@ -33,6 +33,16 @@
         "'(?<depName>ubuntu|macos|windows)-(?<currentValue>[0-9.]+)'"
       ],
       "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool versions pinned in justfile",
+      "managerFilePatterns": [
+        "/^justfile$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\r?\\n)# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\r?\\n[a-z0-9-]+-version := \"(?<currentValue>[^\"\\r\\n]+)\""
+      ]
     }
   ],
   "packageRules": [
@@ -620,9 +630,12 @@
       "groupName": "zstd"
     },
     {
-      "description": "Tools pinned in workflows via `# renovate:` comments",
+      "description": "Dependencies pinned in GitHub Actions files by regex managers",
       "matchManagers": [
         "custom.regex"
+      ],
+      "matchFileNames": [
+        ".github/**"
       ],
       "addLabels": [
         "github-actions"

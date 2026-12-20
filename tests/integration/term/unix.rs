@@ -103,3 +103,65 @@ fn command_uses_requested_size_after_replay_restores_the_primary_screen() {
     let screen = terminal.surface().screen_chars_to_string();
     assert!(screen.contains("5 40"), "{screen:?}");
 }
+
+#[test]
+fn capture_finishes_while_a_descendant_holds_the_pty_open() {
+    let directory = tempfile::tempdir().unwrap();
+    let ready = directory.path().join("holder-ready");
+    let release = directory.path().join("release-holder");
+    let released = directory.path().join("holder-released");
+    let (finished, result) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn({
+        let ready = ready.clone();
+        let release = release.clone();
+        let released = released.clone();
+        move || {
+            let mut terminal = Terminal::new(Options::default());
+            let mut command = CommandBuilder::new("sh");
+            command.set_controlling_tty(false);
+            command.args([
+                "-c",
+                r#"trap '' HUP
+(
+    test -t 1 || exit 1
+    : > "$1"
+    for i in 1 2 3 4 5 6 7 8; do
+        test -e "$2" && break
+        sleep 1
+    done
+    : > "$3"
+) &
+for i in 1 2 3 4; do
+    if test -e "$1"; then
+        printf 'final output\n'
+        exit 0
+    fi
+    sleep 0.1
+done
+exit 1"#,
+                "sh",
+            ]);
+            command.arg(ready);
+            command.arg(release);
+            command.arg(released);
+            let outcome = terminal
+                .run(command, None)
+                .map(|()| terminal.surface().screen_chars_to_string());
+            let _ = finished.send(outcome);
+        }
+    });
+    let outcome = result.recv_timeout(Duration::from_secs(4));
+    let held_at_return = !released.exists();
+    std::fs::write(&release, []).unwrap();
+    let outcome = outcome.expect("capture waited for the descendant");
+    worker.join().unwrap();
+    assert!(ready.exists(), "descendant did not inherit the slave");
+    let screen = outcome.unwrap();
+    assert!(held_at_return, "descendant stopped before capture returned");
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while !released.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(released.exists(), "descendant did not acknowledge release");
+    assert!(screen.contains("final output"), "{screen:?}");
+}

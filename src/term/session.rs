@@ -1,5 +1,5 @@
 use std::{
-    io::{self, BufReader, BufWriter, Write},
+    io::{self, BufReader, BufWriter, Read, Write},
     mem,
     panic::{self, AssertUnwindSafe},
     sync::{
@@ -11,7 +11,17 @@ use std::{
 };
 
 use anyhow::{Result, anyhow};
-use portable_pty::{Child, CommandBuilder, ExitStatus, PtySize, native_pty_system};
+use portable_pty::{Child, CommandBuilder, ExitStatus, PtyPair, PtySize, native_pty_system};
+
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(unix)]
+use unix as imp;
+#[cfg(windows)]
+use windows as imp;
 
 const RESPONSE_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -25,18 +35,21 @@ pub(super) fn run(
         cmd.cwd(".");
     }
 
-    // Create a PTY pair using portable-pty.
-    let pty = native_pty_system();
-    let pair = pty.openpty(PtySize {
+    let pair = native_pty_system().openpty(PtySize {
         cols,
         rows,
         pixel_width: 0,
         pixel_height: 0,
     })?;
-
-    let reader = BufReader::new(pair.master.try_clone_reader()?);
-    let mut child = pair.slave.spawn_command(cmd)?;
-    let writer = acquire_writer(child.as_mut(), || pair.master.take_writer())?;
+    let StartedPty {
+        io: PtyIo {
+            mut child,
+            input,
+            writer,
+        },
+        release,
+    } = imp::start(pair, cmd)?;
+    let reader = BufReader::new(input);
     let (stop, stop_requested) = channel();
     let (writer, response_result) = ThreadedWriter::new(writer, stop.clone());
     let writer = DetachableWriter::new(Box::new(BufWriter::new(writer)));
@@ -65,16 +78,36 @@ pub(super) fn run(
                 drop(child);
                 status
             },
-            || {
-                log::debug!("drop pty pair");
-                // Release our slave handle so the reader can finish once all slave holders close.
-                drop(pair);
-            },
+            || release.finish(),
             thread,
             response_result,
             RESPONSE_SHUTDOWN_TIMEOUT,
         )
     })
+}
+
+struct StartedPty {
+    io: PtyIo,
+    release: imp::Release,
+}
+
+struct PtyIo {
+    child: Box<dyn Child + Send + Sync>,
+    input: Box<dyn Read + Send>,
+    writer: Box<dyn Write + Send>,
+}
+
+impl PtyIo {
+    fn start(pair: &PtyPair, cmd: CommandBuilder) -> Result<Self> {
+        let input = pair.master.try_clone_reader()?;
+        let mut child = pair.slave.spawn_command(cmd)?;
+        let writer = acquire_writer(child.as_mut(), || pair.master.take_writer())?;
+        Ok(Self {
+            child,
+            input,
+            writer,
+        })
+    }
 }
 
 fn acquire_writer(
@@ -238,7 +271,7 @@ fn wait_for_child(
     const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(10);
     let start = Instant::now();
     loop {
-        if let Some(status) = poll_child_exit(child)? {
+        if let Some(status) = imp::poll_child_exit(child)? {
             return Ok(status);
         }
         let interval = timeout.map_or(EXIT_POLL_INTERVAL, |limit| {
@@ -253,30 +286,6 @@ fn wait_for_child(
             let _ = child.kill();
             return child.wait();
         }
-    }
-}
-
-#[cfg(not(windows))]
-fn poll_child_exit(child: &mut dyn Child) -> io::Result<Option<ExitStatus>> {
-    child.try_wait()
-}
-
-#[cfg(windows)]
-fn poll_child_exit(child: &mut dyn Child) -> io::Result<Option<ExitStatus>> {
-    use windows_sys::Win32::{
-        Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT},
-        System::Threading::WaitForSingleObject,
-    };
-
-    let Some(handle) = child.as_raw_handle() else {
-        return child.try_wait();
-    };
-    // The child owns the process handle throughout this call. A zero timeout polls its
-    // signaled state without interpreting the exit code (which can be STILL_ACTIVE).
-    match unsafe { WaitForSingleObject(handle, 0) } {
-        WAIT_OBJECT_0 => child.wait().map(Some),
-        WAIT_TIMEOUT => Ok(None),
-        _ => Err(io::Error::last_os_error()),
     }
 }
 

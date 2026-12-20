@@ -4,6 +4,7 @@ use std::{collections::HashMap, rc::Rc, time::Duration};
 // local imports
 use super::*;
 use crate::{
+    Convert,
     animation::{self, CaptureOptions},
     config::{
         mode::Mode,
@@ -143,7 +144,8 @@ fn still_and_captured_screens_paint_the_same_text_and_background() {
     });
     terminal.feed(input.as_bytes(), std::io::sink()).unwrap();
 
-    let options = test_render_options();
+    let mut options = test_render_options();
+    options.drawing.background_opacity = 0.5.into();
     let still = SvgRenderer::from(renderer_options(&options, test_font()))
         .render_screen(terminal.screen())
         .unwrap();
@@ -196,14 +198,79 @@ fn frame_parts(svg: &str) -> Vec<&str> {
 
 #[test]
 fn render_capture_uses_each_frames_colors() {
-    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07"), (0.4, "B")]);
-    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
-    let frames = frame_parts(&svg);
+    let capture = capture_events(&[
+        (0.0, "\x1b]10;#00ff00\x07A"),
+        (0.2, "\x1b]10;#ff00ff\x07\x1b]11;#ff0000\x07"),
+        (0.4, "\x1b]10;#00ff00\x07\x1b]11;#101010\x07"),
+    ]);
+    for window in [false, true] {
+        for crossfade in [0.0, 0.1] {
+            let mut options = test_render_options();
+            options.drawing.window.enabled = window;
+            options.drawing.window.shadow = true;
+            options.window.shadow.enabled = true;
+            options.drawing.background_opacity = 0.5.into();
+            options.crossfade = crossfade;
+            let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+            let frames = frame_parts(&svg);
 
-    assert_eq!(frames.len(), 3);
-    assert!(frames[0].contains("fill=\"#101010\""));
-    assert!(frames[1].contains("fill=\"#ff0000\""));
-    assert!(frames[2].contains("fill=\"#ff0000\""));
+            assert_eq!(frames.len(), 3);
+            for (frame, fg) in frames.iter().zip(["#00ff00", "#ff00ff", "#00ff00"]) {
+                assert!(frame.contains(fg), "{frame}");
+            }
+            let document = roxmltree::Document::parse(&svg).unwrap();
+            let mut underlays = Vec::new();
+            for (index, bg) in ["#101010", "#ff0000", "#101010"].into_iter().enumerate() {
+                let class = format!("frame anim-frame-{index}");
+                let frame = document
+                    .descendants()
+                    .find(|node| node.attribute("class") == Some(&class))
+                    .unwrap();
+                let artwork = if window && crossfade == 0.0 {
+                    let href = frame
+                        .descendants()
+                        .find(|node| node.has_tag_name("use"))
+                        .unwrap()
+                        .attribute("href")
+                        .unwrap();
+                    underlays.push(href);
+                    document
+                        .descendants()
+                        .find(|node| node.attribute("id") == href.strip_prefix('#'))
+                        .unwrap()
+                } else {
+                    frame
+                };
+                assert!(
+                    artwork.descendants().any(|node| {
+                        node.attribute("fill") == Some(bg)
+                            && node.attribute("fill-opacity") == Some("0.5")
+                    }),
+                    "frame {index} is missing its translucent background {bg}"
+                );
+            }
+            if window && crossfade == 0.0 {
+                assert_eq!(underlays[0], underlays[2]);
+                assert_ne!(underlays[0], underlays[1]);
+            }
+            assert_well_formed(&svg);
+            if window {
+                assert!(svg.contains("id=\"anim-window-101010-"));
+                assert_eq!(svg.contains("id=\"anim-window-ff0000-"), crossfade == 0.0);
+                let ids: HashSet<_> = document
+                    .descendants()
+                    .filter_map(|n| n.attribute("id"))
+                    .collect();
+                assert_eq!(
+                    ids.len(),
+                    document
+                        .descendants()
+                        .filter_map(|n| n.attribute("id"))
+                        .count()
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -512,7 +579,7 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
 
 #[test]
 fn crossfade_clips_changing_transparent_backgrounds_inside_one_window() {
-    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07B")]);
+    let capture = capture_events(&[(0.0, "\x1b]11;#123456\x07A"), (0.2, "\x1b]11;#ff0000\x07B")]);
     let mut options = test_render_options();
     options.crossfade = 0.1;
     options.drawing.background_opacity = 0.5.into();
@@ -566,6 +633,7 @@ fn crossfade_clips_changing_transparent_backgrounds_inside_one_window() {
     assert!(resolve(&clip_id(shadow.attribute("filter").unwrap())).has_tag_name("filter"));
     assert!(resolve(&clip_id(shadow.attribute("mask").unwrap())).has_tag_name("mask"));
     let header_bg = shadow.next_sibling_element().unwrap();
+    assert_eq!(header_bg.attribute("fill"), Some("#123456"));
     assert_eq!(header_bg.attribute("fill-opacity"), Some("0.5"));
     let header = resolve(&clip_id(header_bg.attribute("clip-path").unwrap()))
         .first_element_child()
@@ -594,7 +662,7 @@ fn crossfade_clips_changing_transparent_backgrounds_inside_one_window() {
         })
         .collect();
     assert_eq!(backgrounds.len(), 2);
-    assert_ne!(backgrounds[0], backgrounds[1]);
+    assert_eq!(backgrounds[0], "#123456");
     assert_eq!(backgrounds[1], "#ff0000");
     assert_eq!(
         window_overlay(&document)

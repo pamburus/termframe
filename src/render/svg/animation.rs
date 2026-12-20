@@ -19,7 +19,6 @@ use super::{
     font::collect_font_faces,
     resources::{background_opacity, id, paths::share_paths, resolve_ids},
 };
-use crate::Convert;
 use crate::{
     animation::{Capture, CapturedPlayback, Playback},
     render,
@@ -64,18 +63,15 @@ pub fn render_paint_playback(
     let crossfade = timing.has_transitions();
     let mut artwork = SharedArtwork::default();
     let mut window = None;
-    let background = crossfade.then(|| {
-        crossfade::Background::new(
-            captured.iter().map(|frame| frame.background.convert()),
-            background_opacity(&options.drawing),
-        )
-    });
-    let mut renderer = SvgRenderer::from(options);
+    let mut backgrounds = crossfade.then(|| Vec::with_capacity(captured.len()));
+    let renderer = SvgRenderer::from(options);
     for (index, frame) in captured.iter().enumerate() {
-        let screen = frame.screen();
-        renderer.apply_screen_colors(screen);
+        let painter = renderer.bind_screen(frame.screen());
+        if let Some(backgrounds) = &mut backgrounds {
+            backgrounds.push(painter.background);
+        }
         let class = frame_scope(index);
-        let layers = renderer.render_layers(screen.surface, Some(&class), Some(&mut artwork))?;
+        let layers = painter.render_layers(Some(&class), Some(&mut artwork))?;
         used_faces.extend(layers.font_faces.iter().copied());
         // Crossfading frames share one window, so only the first one needs it.
         let frame_window = if crossfade && window.is_some() {
@@ -85,17 +81,20 @@ pub fn render_paint_playback(
             // so each background variant gets its own window definitions.
             let ids = format!(
                 "anim-window-{}-",
-                renderer
-                    .bg()
+                painter
+                    .background
                     .to_css_hex()
                     .to_string()
                     .trim_start_matches('#')
             );
-            renderer.render_window(layers.screen.size(), &ids)
+            painter.render_window(layers.screen.size(), &ids)
         };
         frames.push(artwork.frame(layers, frame_window, crossfade, &mut window));
     }
 
+    let background = backgrounds.map(|colors| {
+        crossfade::Background::new(colors, background_opacity(&renderer.options.drawing))
+    });
     let faces = collect_font_faces(&renderer.options.font, used_faces)?;
     let mut definitions = artwork.finish();
     let mut documents: Vec<_> = frames.iter_mut().map(|frame| &mut frame.document).collect();

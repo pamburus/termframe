@@ -1,6 +1,53 @@
 use crate::support::termframe::{Termframe, repo_file};
 
 #[test]
+fn geometric_symbols_use_builtin_paths_by_default() {
+    const SYMBOLS: &str = "◍◻◼◽◾❖⦿⬒⬓⬔⬕⬖⬗⬘⬙⬚⬛⬜⬝⬞⬥⬦⬧⬨⬩⬪⬫";
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("geometric.txt");
+    std::fs::write(&input, format!("A{SYMBOLS}Z")).unwrap();
+
+    let (svg, stderr) = Termframe::new(["--mode", "dark"])
+        .stdin_file(&input)
+        .success();
+    assert!(!stderr.contains("font not found"), "{stderr}");
+    assert!(svg.contains(r#"font-family="JetBrains Mono,"#), "{svg}");
+    assert_eq!(
+        svg.matches(") scale(").count(),
+        SYMBOLS.chars().count(),
+        "{svg}"
+    );
+    for ch in SYMBOLS.chars() {
+        assert!(!svg.contains(ch), "{ch:?} was emitted as text: {svg}");
+    }
+    assert!(svg.contains(">A") && svg.contains("Z </tspan>"), "{svg}");
+    assert!(!svg.contains("Noto Sans Symbols"), "{svg}");
+
+    let svg = Termframe::new(["--builtin-glyphs", "false"])
+        .stdin_file(&input)
+        .stdout();
+    assert!(svg.contains('⬝'), "{svg}");
+    assert!(!svg.contains(") scale("), "{svg}");
+}
+
+#[test]
+fn geometric_symbols_with_modifiers_remain_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("geometric-modifiers.txt");
+    let emoji = "⬛\u{FE0F}";
+    let combining = "⬝\u{0301}";
+    std::fs::write(&input, format!("{emoji} {combining} ⬝")).unwrap();
+
+    let svg = Termframe::new(["--mode", "dark"])
+        .stdin_file(input)
+        .stdout();
+    for grapheme in [emoji, combining] {
+        assert!(svg.contains(grapheme), "{svg}");
+    }
+    assert_eq!(svg.matches(") scale(").count(), 1, "{svg}");
+}
+
+#[test]
 fn library_screenshot_uses_buffered_input_and_caller_fonts() {
     use std::{cell::Cell, io::BufReader, rc::Rc};
 

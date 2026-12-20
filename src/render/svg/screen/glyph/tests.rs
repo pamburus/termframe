@@ -96,3 +96,32 @@ fn path_supports_diagonal_segments() {
     build_svg_path(&mut path, &[(0, 0), (2, 3)], |x| x as f32, |y| y as f32);
     assert_eq!(path, "M0,0 2,3 Z");
 }
+
+#[test]
+fn draws_centered_filled_and_hollow_geometric_outlines_without_stroke() {
+    use super::super::palette::ColorStyleId;
+
+    let mut surface = Surface::new(4, 1);
+    surface.add_change(Change::Text("⬝⬞".into()));
+    let mut drawing = PaintOptions::sample().drawing;
+    drawing.builtin_glyphs = true;
+    drawing.stroke = None;
+    let cell = glyphs::Cell {
+        width: 0.6,
+        height: 1.2,
+    };
+    let svg = build_glyph_group(&surface.screen_lines(), 4, cell, &drawing, |_| {
+        (ColorStyle::Themed(ColorStyleId::DefaultForeground), 1.0)
+    })
+    .unwrap()
+    .to_string();
+
+    assert!(
+        svg.contains(r#"<path d="M0 182V0H182V182Z" fill="var(--fg)" transform="translate(0.209,0.509) scale(0.001)"/>"#),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(r#"<path d="M0 182V0H182V182ZM37 145H145V37H37Z" fill="var(--fg)" transform="translate(0.809,0.509) scale(0.001)"/>"#),
+        "{svg}"
+    );
+}

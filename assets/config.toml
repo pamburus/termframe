@@ -109,8 +109,8 @@ line-height = 1.2
 # Use bright colors for bold text.
 bold-is-bright = false
 #
-# Draw block elements and box-drawing characters as shapes instead of using font glyphs,
-# so that adjacent characters join without gaps regardless of the font and line height.
+# Draw block elements, box-drawing characters, and supported geometric symbols as shapes.
+# Adjacent blocks and box-drawing characters join without gaps regardless of the font and line height.
 builtin-glyphs = true
 #
 # Faint/dim text opacity.

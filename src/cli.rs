@@ -146,7 +146,13 @@ pub struct Opt {
     #[settings(bind = rendering.bold_is_bright)]
     pub bold_is_bright: bool,
 
-    /// Draw block elements and box-drawing characters as shapes instead of using font glyphs.
+    /// Draw box lines, blocks, and symbols as shapes.
+    ///
+    /// Draws block elements, box-drawing characters, and supported geometric symbols as SVG
+    /// shapes. Adjacent blocks and box-drawing characters join without gaps regardless of
+    /// the font and line height.
+    ///
+    /// Set to false to render these characters using fonts.
     #[arg(id = id::BUILTIN_GLYPHS, overrides_with = id::BUILTIN_GLYPHS)]
     #[arg(
         long,

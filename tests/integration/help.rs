@@ -1,6 +1,34 @@
 use crate::support::termframe::Termframe;
 
 #[test]
+fn builtin_glyphs_help_has_a_short_summary_and_long_details() {
+    let short = Termframe::new(["--help"]).stdout();
+    let summary = short
+        .lines()
+        .find(|line| line.contains("--builtin-glyphs"))
+        .unwrap();
+    assert!(summary.ends_with("[default: true]"), "{summary}");
+    assert!(!short.contains("Set to false to render these characters using fonts."));
+
+    let long = Termframe::new(["--help=long"]).stdout();
+    let details = long
+        .split_once("--builtin-glyphs")
+        .unwrap()
+        .1
+        .split_once("--bold-font-weight")
+        .unwrap()
+        .0;
+    assert!(
+        details.contains("supported geometric symbols as SVG"),
+        "{details}"
+    );
+    assert!(
+        details.contains("Set to false to render these characters using fonts."),
+        "{details}"
+    );
+}
+
+#[test]
 fn help_shows_usage() {
     let output = Termframe::new(["--help"]).stdout();
     assert!(output.contains("Usage:"), "{output}");

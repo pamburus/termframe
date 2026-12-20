@@ -5,6 +5,11 @@
 
 mod support;
 
+#[path = "api/legacy_svg.rs"]
+mod legacy_svg_api;
+#[path = "api/migration.rs"]
+mod migrated_animation_api;
+
 mod cast;
 mod errors;
 mod fonts;

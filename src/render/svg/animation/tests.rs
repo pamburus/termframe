@@ -359,14 +359,21 @@ fn render_capture_scopes_var_palette_per_frame() {
     let mut options = test_render_options();
     options.drawing.var_palette = true;
 
-    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07"), (0.4, "B")]);
+    let capture = capture_events(&[
+        (0.0, "A"),
+        (0.2, "\x1b]11;#ff0000\x07\x1b]10;#00ff00\x07"),
+        (0.4, "B"),
+    ]);
     let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
     let frames = frame_parts(&svg);
 
     assert_eq!(frames.len(), 3);
-    assert!(svg.contains(".anim-frame-0 .terminal {"));
-    assert!(svg.contains(".anim-frame-1 .terminal {"));
-    assert!(svg.contains("--bg: #ff0000;"));
+    let rule = |scope: &str| svg.split_once(scope).unwrap().1.split_once('}').unwrap().0;
+    let first = rule(".anim-frame-0 .terminal {");
+    let second = rule(".anim-frame-1 .terminal {");
+    assert!(!first.contains("--fg: #00ff00;"));
+    assert!(second.contains("--fg: #00ff00;"));
+    assert!(second.contains("--bg: #ff0000;"));
     assert!(!svg.contains("\n.terminal {"));
     assert_well_formed(&svg);
 }

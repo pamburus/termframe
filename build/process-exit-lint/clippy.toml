@@ -1,0 +1,3 @@
+disallowed-methods = [
+  { path = "std::process::exit", reason = "return the error to the binary entry point" },
+]

@@ -1,0 +1,66 @@
+name: Release-note classification
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: release-note-classification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - name: Check out trusted classifier and release configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Read pull request metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$REPOSITORY" > release-note-settings.json
+          gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" > release-note-pull.json
+          echo '[]' > release-note-commits.json
+          if jq -e '.commits == 1' release-note-pull.json >/dev/null &&
+             jq -e '.allow_squash_merge and .squash_merge_commit_title == "COMMIT_OR_PR_TITLE"' \
+               release-note-settings.json >/dev/null; then
+            gh api "repos/$REPOSITORY/pulls/$PR_NUMBER/commits?per_page=2" > release-note-commits.json
+            jq -e --slurpfile pr release-note-pull.json \
+              'length == 1 and .[0].sha == $pr[0].head.sha' release-note-commits.json >/dev/null
+          fi
+          jq -n --slurpfile settings release-note-settings.json --slurpfile pr release-note-pull.json \
+            --slurpfile commits release-note-commits.json \
+            '{settings: $settings[0], pr: $pr[0], commits: $commits[0]}' > release-note-pr.json
+
+      - uses: ./.github/actions/install-git-cliff
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Cache pinned model
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/release-note-hf/hub
+          key: release-note-laya-${{ hashFiles('build/ci/release-note-check.py', '.github/workflows/release-note-check.yml') }}
+
+      - name: Check release-note classification
+        env:
+          HF_HOME: ${{ runner.temp }}/release-note-hf
+        run: |
+          uv run --no-project --python 3.12 --with laya==0.6.0 --with torch==2.9.1+cpu --with transformers==5.27.1 \
+            --index https://download.pytorch.org/whl/cpu \
+            python build/ci/release-note-check.py "$RUNNER_TEMP/release-note-pr.json"

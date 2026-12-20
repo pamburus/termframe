@@ -1,0 +1,18 @@
+name: Install git-cliff
+description: Install the same verified git-cliff binary for release and advisory jobs
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GIT_CLIFF_VERSION: '2.14.2'
+        GIT_CLIFF_SHA256: 24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4
+      run: |
+        archive="git-cliff-${GIT_CLIFF_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --location --retry 3 \
+          "https://github.com/orhun/git-cliff/releases/download/v$GIT_CLIFF_VERSION/$archive" -o "$archive"
+        echo "$GIT_CLIFF_SHA256  $archive" | sha256sum -c -
+        tar -xzf "$archive"
+        sudo install -m 0755 "git-cliff-${GIT_CLIFF_VERSION}/git-cliff" /usr/local/bin/git-cliff
+        git-cliff --version

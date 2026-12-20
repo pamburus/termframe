@@ -150,7 +150,7 @@ ureq = "3.5.2"
 [target.'cfg(windows)'.dependencies]
 known-folders = "1"
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
-windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_System_Threading"] }
 
 [target.'cfg(windows)'.build-dependencies]
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }

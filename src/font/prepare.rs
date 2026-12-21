@@ -9,9 +9,11 @@ use crate::{
     Convert,
     config::Settings,
     error::Result,
-    font::{self, FontFile},
+    font::{
+        self, CharSet, CharSetFn, FontFace, FontFile, FontMetrics, FontOptions, FontStyle,
+        FontWeight, RasterFonts,
+    },
     fontformat::FontFormat,
-    render::{self, CharSet, CharSetFn},
 };
 
 /// Creates font options based on the settings and the text to render
@@ -19,7 +21,63 @@ pub fn prepare(
     settings: &Settings,
     text: &str,
     load: impl Fn(&str) -> Result<FontFile> + Sync,
-) -> Result<render::FontOptions> {
+) -> Result<FontOptions> {
+    prepare_with(settings, text, None, &[], Preparation::ScreenSvg, load)
+        .map(|(options, _)| options)
+}
+
+/// Prepares font faces for an SVG, including its window title when shown.
+pub fn prepare_for_svg(
+    settings: &Settings,
+    text: &str,
+    title: Option<&str>,
+    title_families: &[String],
+    load: impl Fn(&str) -> Result<FontFile> + Sync,
+) -> Result<FontOptions> {
+    prepare_with(
+        settings,
+        text,
+        title,
+        title_families,
+        Preparation::StillSvg,
+        load,
+    )
+    .map(|(options, _)| options)
+}
+
+/// Prepares font faces with their original bytes for native drawing.
+pub fn prepare_for_raster(
+    settings: &Settings,
+    text: &str,
+    title: Option<&str>,
+    title_families: &[String],
+    load: impl Fn(&str) -> Result<FontFile> + Sync,
+) -> Result<RasterFonts> {
+    let (options, data) = prepare_with(
+        settings,
+        text,
+        title,
+        title_families,
+        Preparation::StillRaster,
+        load,
+    )?;
+    Ok(RasterFonts { options, data })
+}
+
+enum Preparation {
+    ScreenSvg,
+    StillSvg,
+    StillRaster,
+}
+
+fn prepare_with(
+    settings: &Settings,
+    text: &str,
+    title: Option<&str>,
+    title_families: &[String],
+    preparation: Preparation,
+    load: impl Fn(&str) -> Result<FontFile> + Sync,
+) -> Result<(FontOptions, Vec<Vec<u8>>)> {
     // Line breaks separate rows and are not drawn.
     let chars = text.chars().filter(|c| *c != '\n');
     let mut width: Option<f32> = None;
@@ -28,18 +86,34 @@ pub fn prepare(
     let mut metrics_family = None;
 
     let families = settings.font.family.resolve();
-    let preferred = settings.font.family.primary();
+    let use_nested_fallbacks = !matches!(preparation, Preparation::ScreenSvg);
+    let families = if use_nested_fallbacks {
+        font::family_stack(&families, &settings.fonts)
+    } else {
+        families
+    };
+    let preferred = families.first().map(String::as_str);
+    let title_families = if title.is_some() { title_families } else { &[] };
+    let mut requested = families.clone();
+    for family in title_families {
+        if !requested.contains(family) {
+            requested.push(family.clone());
+        }
+    }
 
-    let mut files = settings
-        .fonts
-        .par_iter()
-        .filter(|font| families.contains(&font.family))
-        .flat_map(|font| {
-            font.files
-                .par_iter()
-                .rev()
-                .map(move |file| (&font.family, file))
-        })
+    let configured_files = settings.fonts.iter().flat_map(|font| {
+        std::iter::once((&font.family, &font.files)).chain(
+            font.fallback
+                .iter()
+                .filter(|_| use_nested_fallbacks && requested.contains(&font.family))
+                .map(|fallback| (&fallback.family, &fallback.files)),
+        )
+    });
+    let mut files = configured_files
+        .filter(|(family, _)| requested.contains(family))
+        .flat_map(|(family, files)| files.iter().rev().map(move |file| (family, file)))
+        .collect::<Vec<_>>()
+        .into_par_iter()
         .map(|(family, file)| {
             load(file)
                 .with_context(|| format!("failed to load font {file}"))
@@ -48,7 +122,7 @@ pub fn prepare(
         .collect::<Result<Vec<_>, _>>()?;
 
     files.sort_by_key(|(family, _)| {
-        families
+        requested
             .iter()
             .position(|f| f == *family)
             .map(|i| -(i as i64))
@@ -66,7 +140,11 @@ pub fn prepare(
 
     let mut used: HashMap<char, BitVec> = HashMap::new();
 
-    for ch in chars {
+    for ch in chars.chain(
+        title
+            .into_iter()
+            .flat_map(|title| title.chars().chain(std::iter::once('…'))),
+    ) {
         if used.contains_key(&ch) {
             continue;
         }
@@ -89,12 +167,14 @@ pub fn prepare(
         let mut metrics_match = true;
         if let Some(width) = &mut width {
             metrics_match = *width == font.width();
-        } else {
+        } else if families.contains(family) {
             width = Some(font.width());
             ascender = font.ascender();
             descender = font.descender();
             metrics_family = Some(**family);
-        };
+        } else {
+            metrics_match = false;
+        }
 
         let used = used.clone();
         let chars = Rc::new(CharSetFn::new(move |ch| {
@@ -126,7 +206,7 @@ pub fn prepare(
     }
 
     let metrics = if let Some(width) = width {
-        render::FontMetrics {
+        FontMetrics {
             width,
             ascender,
             descender,
@@ -135,7 +215,9 @@ pub fn prepare(
         DEFAULT_FONT_METRICS
     };
 
-    if metrics_family.map(String::as_str) != Some(preferred) {
+    if let Some(preferred) = preferred
+        && metrics_family.map(String::as_str) != Some(preferred)
+    {
         let source = match metrics_family {
             Some(family) => format!("metrics of font family {family:?}"),
             None => "generic metrics".to_owned(),
@@ -157,7 +239,8 @@ pub fn prepare(
         e = settings.rendering.svg.embed_fonts,
         s = settings.rendering.svg.subset_fonts,
     );
-    if settings.rendering.svg.embed_fonts {
+    let retain_original = matches!(preparation, Preparation::StillRaster);
+    if !retain_original && settings.rendering.svg.embed_fonts {
         for (i, (_, file)) in files.iter().enumerate() {
             let data = if settings.rendering.svg.subset_fonts {
                 let chars = used
@@ -182,13 +265,21 @@ pub fn prepare(
         }
     }
 
-    Ok(render::FontOptions {
-        family: families,
-        size: settings.font.size.into(),
-        metrics,
-        faces,
-        weights: settings.font.weights.convert(),
-    })
+    let data = if retain_original {
+        files.iter().map(|(_, file)| file.data().to_vec()).collect()
+    } else {
+        Vec::new()
+    };
+    Ok((
+        FontOptions {
+            family: families,
+            size: settings.font.size.into(),
+            metrics,
+            faces,
+            weights: settings.font.weights.convert(),
+        },
+        data,
+    ))
 }
 
 /// Creates a font face based on the provided parameters
@@ -198,30 +289,30 @@ fn make_font_face(
     font: &mut font::Font,
     chars: Rc<dyn CharSet>,
     metrics_match: bool,
-) -> render::FontFace {
+) -> FontFace {
     if let Some(ff) = font.family()
         && ff != family
     {
         log::warn!("font family mismatch for {url}: expected {family:?}, got {ff:?}",);
     }
 
-    render::FontFace {
+    FontFace {
         family: family.to_owned(),
         weight: if let Some((min, max)) = font.weight_axis() {
-            render::FontWeight::Variable(f32::from(min) as u16, f32::from(max) as u16)
+            FontWeight::Variable(f32::from(min) as u16, f32::from(max) as u16)
         } else if font.bold() {
-            render::FontWeight::Bold
+            FontWeight::Bold
         } else if font.weight() == 400 {
-            render::FontWeight::Normal
+            FontWeight::Normal
         } else {
-            render::FontWeight::Fixed(font.weight())
+            FontWeight::Fixed(font.weight())
         },
         style: if font.italic() {
-            Some(render::FontStyle::Italic)
+            Some(FontStyle::Italic)
         } else if font.has_italic_axis() {
             None
         } else {
-            Some(render::FontStyle::Normal)
+            Some(FontStyle::Normal)
         },
         format: font.format(),
         url: url.clone(),
@@ -230,7 +321,7 @@ fn make_font_face(
     }
 }
 
-const DEFAULT_FONT_METRICS: render::FontMetrics = render::FontMetrics {
+const DEFAULT_FONT_METRICS: FontMetrics = FontMetrics {
     width: 0.6,
     ascender: 1.02,
     descender: -0.3,

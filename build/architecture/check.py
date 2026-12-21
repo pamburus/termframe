@@ -31,14 +31,19 @@ CASES = [
     ("src/app/screenshot.rs", "use crate::animate::Options;", True),
     ("src/app/screenshot/nested.rs", "use crate::app::animate;", True),
     ("src/app/animate/nested.rs", "use crate::app::screenshot;", True),
-    ("src/render/svg/screen/glyphs.rs", "use crate::animation::CapturedPlayback as Timing;", True),
-    ("src/render/svg/screen.rs", "use super::animation::render_playback;", True),
-    ("src/render/svg/screen.rs", "use crate::cast::parse;", True),
-    ("src/render/svg/screen.rs", "use crate::app::screenshot;", True),
-    ("src/render/svg/screen.rs", "use crate::config::Settings;", True),
-    ("src/render/svg/screen.rs", "use super::super::super::config::Settings;", True),
-    ("src/render/svg/screen.rs", "use crate::{term::ScreenRef, render::PaintOptions};", False),
-    ("src/render/svg/animation.rs", "use super::screen::paint;", False),
+    ("src/render/artwork.rs", "use crate::render::svg::SvgRenderer;", True),
+    ("src/render/artwork.rs", "use crate::render::png::Options;", True),
+    ("src/render/svg.rs", "use super::png::Options;", True),
+    ("src/render/png.rs", "use super::svg::SvgRenderer;", True),
+    ("src/render/png.rs", "use super::artwork::Composer;", False),
+    ("src/render/artwork/screen/glyphs.rs", "use crate::animation::CapturedPlayback as Timing;", True),
+    ("src/render/artwork/screen.rs", "use crate::render::svg::animation::render_playback;", True),
+    ("src/render/artwork/screen.rs", "use crate::cast::parse;", True),
+    ("src/render/artwork/screen.rs", "use crate::app::screenshot;", True),
+    ("src/render/artwork/screen.rs", "use crate::config::Settings;", True),
+    ("src/render/artwork/screen.rs", "use super::super::super::config::Settings;", True),
+    ("src/render/artwork/screen.rs", "use crate::{term::ScreenRef, render::PaintOptions};", False),
+    ("src/render/svg/animation.rs", "use crate::render::artwork::Composer;", False),
     ("src/animation.rs", "fn f() { std::io::stdin(); }", True),
     ("src/cast/format/v3.rs", "use std::io; fn f() { io::stdin(); }", True),
     ("src/cast/format/v3.rs", "fn fd() -> i32 { libc::STDIN_FILENO }", True),
@@ -64,10 +69,11 @@ def check(path):
 
 def main():
     for anchor in (
-        "src/render/svg/screen.rs", "src/cast.rs", "src/animation.rs",
+        "src/render/artwork/screen.rs", "src/cast.rs", "src/animation.rs",
         "src/app/animate.rs", "src/app/screenshot.rs", "src/config.rs",
         "src/app.rs", "src/render.rs", "src/render/svg/animation.rs",
         "src/cast/recorder.rs", "src/app/animate/live.rs",
+        "src/render/artwork.rs", "src/render/png.rs", "src/render/svg.rs", "src/font.rs",
     ):
         if not (ROOT / anchor).is_file():
             raise SystemExit(f"Architecture scope moved: update the rule and fixtures for {anchor}")
@@ -81,7 +87,7 @@ def main():
             )
             for module in (
                 "lib", "render", "animation", "cast", "config", "app", "app/animate", "app/screenshot",
-                "render/svg", "render/svg/animation", "render/svg/screen",
+                "render/svg", "render/svg/animation", "render/png", "render/artwork", "render/artwork/screen",
             ):
                 module_file = tree / "src" / f"{module}.rs"
                 module_file.parent.mkdir(parents=True, exist_ok=True)

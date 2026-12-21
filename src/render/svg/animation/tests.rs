@@ -1,3 +1,4 @@
+use crate::render::svg::SvgRenderer;
 // std imports
 use std::{collections::HashMap, rc::Rc, time::Duration};
 
@@ -179,7 +180,7 @@ fn still_and_captured_screens_paint_the_same_text_and_background() {
 }
 
 fn test_render_options() -> Options {
-    let mut drawing = super::super::tests::test_drawing();
+    let mut drawing = crate::render::tests::test_drawing();
     drawing.window.enabled = false;
     Options {
         drawing,
@@ -392,6 +393,45 @@ fn assemble_hides_inactive_frames_from_hit_testing() {
 fn assemble_rejects_indistinguishable_frame_boundaries() {
     let frames = [frame(10.0, 5.0, "A"), frame(10.0, 5.0, "B")];
     assert!(assemble(&frames, &[f64::MIN_POSITIVE, f64::MAX]).is_err());
+}
+
+#[test]
+fn still_and_animated_svg_embed_faces_in_their_respective_priority_order() {
+    let capture = capture_events(&[(0.0, "\x1b[1mA"), (0.2, "A")]);
+    let mut font = test_font();
+    font.family = vec!["Primary".into(), "Secondary".into(), "Italic".into()];
+    let face = |family: &str, weight| render::FontFace {
+        family: family.into(),
+        weight,
+        style: Some(render::FontStyle::Normal),
+        url: format!("{family}.woff2"),
+        format: None,
+        chars: Rc::new(render::CharSetFn::new(|ch| ch == 'A')),
+        metrics_match: true,
+    };
+    let mut italic = face("Italic", render::FontWeight::Bold);
+    italic.style = Some(render::FontStyle::Italic);
+    font.faces = vec![
+        face("Secondary", render::FontWeight::Bold),
+        face("Primary", render::FontWeight::Normal),
+        italic,
+    ];
+    let options = test_render_options();
+    let still = SvgRenderer::from(renderer_options(&options, font.clone()))
+        .render_screen(capture.frames[0].screen())
+        .unwrap();
+    assert!(still.contains("Primary.woff2"));
+    assert!(!still.contains("Secondary.woff2"));
+
+    let svg = render(&capture, &options, font.clone()).unwrap();
+    assert!(svg.contains("Secondary.woff2"));
+    assert!(!svg.contains("Primary.woff2"));
+
+    // Without an exact match, playback relaxes weight before style.
+    font.faces.remove(0);
+    let relaxed = render(&capture, &options, font).unwrap();
+    assert!(relaxed.contains("Primary.woff2"));
+    assert!(!relaxed.contains("Italic.woff2"));
 }
 
 #[test]

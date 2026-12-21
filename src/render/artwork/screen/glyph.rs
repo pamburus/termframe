@@ -1,3 +1,4 @@
+use crate::font::FontMatcher;
 use std::{borrow::Cow, ops::Range};
 
 use svgkit::node::element;
@@ -8,10 +9,7 @@ use termwiz::{
 };
 
 use super::{
-    super::{
-        font::{find_matching_font, font_params},
-        resources::RoundToPrecision,
-    },
+    super::{font::font_params, resources::RoundToPrecision},
     palette::ColorStyle,
 };
 use crate::render::{DrawingOptions, FontOptions, FontStyle, FontWeight, glyphs, tracing};
@@ -314,6 +312,7 @@ pub(super) fn subdivide<'a>(
     cluster: &'a CellCluster,
     font_options: &'a FontOptions,
     builtin_glyphs: bool,
+    match_font: FontMatcher,
 ) -> Subclusters<'a> {
     let (weight, style) = font_params(&cluster.attrs, font_options);
 
@@ -322,6 +321,7 @@ pub(super) fn subdivide<'a>(
         cluster,
         font_options,
         builtin_glyphs,
+        match_font,
         chars: cluster.text.char_indices(),
         cell_range: cluster.first_cell_idx..cluster.first_cell_idx,
         text_range: 0..0,
@@ -338,6 +338,7 @@ pub(super) struct Subclusters<'a> {
     cluster: &'a CellCluster,
     font_options: &'a FontOptions,
     builtin_glyphs: bool,
+    match_font: FontMatcher,
     chars: std::str::CharIndices<'a>,
     cell_range: Range<usize>,
     text_range: Range<usize>,
@@ -349,19 +350,16 @@ pub(super) struct Subclusters<'a> {
 
 impl<'a> Subclusters<'a> {
     /// Splits the current subcluster and returns the text and cell range.
-    ///
-    /// # Returns
-    ///
-    /// An `Option` containing a tuple with the text and cell range of the subcluster.
-    fn split(&mut self) -> Option<(&'a str, Range<usize>)> {
+    fn split(&mut self, mixed_face: bool) -> Option<Subcluster<'a>> {
         if self.text_range.is_empty() {
             return None;
         }
 
-        let segment = (
-            &self.cluster.text[self.text_range.clone()],
-            self.cell_range.clone(),
-        );
+        let segment = Subcluster {
+            text: &self.cluster.text[self.text_range.clone()],
+            range: self.cell_range.clone(),
+            mixed_face,
+        };
         self.text_range.start = self.text_range.end;
         self.cell_range.start = self.cell_range.end;
         Some(segment)
@@ -390,8 +388,15 @@ impl<'a> Subclusters<'a> {
         self.line.get_cell(initial_idx)
     }
 }
+
+pub(super) struct Subcluster<'a> {
+    pub text: &'a str,
+    pub range: Range<usize>,
+    pub mixed_face: bool,
+}
+
 impl<'a> Iterator for Subclusters<'a> {
-    type Item = (&'a str, Range<usize>);
+    type Item = Subcluster<'a>;
 
     /// Advances the iterator and returns the next subcluster.
     ///
@@ -403,12 +408,12 @@ impl<'a> Iterator for Subclusters<'a> {
             }
 
             let Some(next) = self.next else {
-                return self.split();
+                return self.split(false);
             };
 
             // Characters drawn as shapes are left out of the text.
             if self.builtin_glyphs && glyphs::builtin_char(next.str()).is_some() {
-                if let Some(segment) = self.split() {
+                if let Some(segment) = self.split(false) {
                     return Some(segment);
                 }
                 self.cell_range.end += next.width();
@@ -419,9 +424,14 @@ impl<'a> Iterator for Subclusters<'a> {
                 continue;
             }
 
-            let ch = next.str().chars().next();
-            let font = ch
-                .and_then(|ch| find_matching_font(ch, self.weight, self.style, self.font_options));
+            let mut chars = next.str().chars();
+            let ch = chars.next();
+            let face = |ch| (self.match_font)(ch, self.weight, self.style, self.font_options);
+            let font = ch.and_then(face);
+            // A fallback for the whole cell can have different advances even
+            // when the individual characters match the grid in separate faces.
+            let mixed_face = next.width() == 1 && chars.any(|ch| face(ch) != font);
+            let isolate = next.width() > 1 || mixed_face;
             let old_font = std::mem::replace(&mut self.font, font);
 
             let old_mm = old_font
@@ -433,7 +443,7 @@ impl<'a> Iterator for Subclusters<'a> {
                 .map(|i| self.font_options.faces[i].metrics_match)
                 .unwrap_or_default();
 
-            let split = next.width() > 1 || (old_font != self.font && !(old_mm && new_mm));
+            let split = isolate || (old_font != self.font && !(old_mm && new_mm));
 
             log::trace!(
                 "char={ch:?} old-font={old_font:?} new-font={new_font:?} old-mm={old_mm} new-mm={new_mm} width={width} split={split}",
@@ -441,7 +451,7 @@ impl<'a> Iterator for Subclusters<'a> {
                 width = next.width(),
             );
 
-            if split && let Some(segment) = self.split() {
+            if split && let Some(segment) = self.split(false) {
                 return Some(segment);
             }
 
@@ -449,8 +459,8 @@ impl<'a> Iterator for Subclusters<'a> {
             self.text_range.end += next.str().len();
             self.next = None;
 
-            if next.width() > 1 {
-                return self.split();
+            if isolate {
+                return self.split(mixed_face);
             }
         }
     }

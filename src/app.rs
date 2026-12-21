@@ -15,10 +15,10 @@ fn render_to_output(output: &Output, render: impl FnOnce() -> Result<String>) ->
 }
 
 fn write_document(output: &Output, document: &str) -> io::Result<()> {
-    write_svg(output.open()?, document.as_bytes())
+    write_bytes(output.open()?, document.as_bytes())
 }
 
-fn write_svg(mut output: impl Write, document: &[u8]) -> io::Result<()> {
+fn write_bytes(mut output: impl Write, document: &[u8]) -> io::Result<()> {
     output.write_all(document)?;
     output.flush()
 }

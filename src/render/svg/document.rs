@@ -1,40 +1,8 @@
-use svgkit::{Document, node::element};
+use svgkit::node::element;
 use termwiz::surface::Surface;
 
-use super::{
-    Layers, Result, ScreenPainter, SvgRenderer, WindowLayers, font::collect_font_faces,
-    resources::resolve_ids,
-};
-use crate::render::FontOptions;
-
-impl Layers {
-    /// Puts the layers together into a standalone document, inside the window if there is one.
-    fn into_document(self, window: Option<WindowLayers>, font: &FontOptions) -> Result<Document> {
-        let (document, size) = match window {
-            Some(window) => {
-                let screen = self.screen.into_svg(false, Some(window.terminal_top));
-                let size = window.size;
-                (Document::new().add(window.around(screen)), size)
-            }
-            None => {
-                let size = self.screen.size();
-                (self.screen.into_svg(true, None), size)
-            }
-        };
-        let mut style = self.style;
-        let faces = collect_font_faces(font, self.font_faces)?;
-        if !faces.is_empty() {
-            if !style.is_empty() {
-                style += "\n";
-            }
-            style += &faces.join("\n");
-        }
-        Ok(document
-            .add(element::Style::new(style))
-            .set("width", size.0)
-            .set("height", size.1))
-    }
-}
+use super::{Result, SvgRenderer, font::collect_font_faces, warn_unresolved};
+use crate::render::artwork::{StillArtwork, resources::resolve_ids};
 
 impl SvgRenderer {
     /// Composes a standalone SVG and writes it to the supplied destination.
@@ -46,17 +14,28 @@ impl SvgRenderer {
 
     /// Builds a complete SVG document with its final IDs.
     pub fn render_document(&self, surface: &Surface) -> Result<String> {
-        self.bind_surface(surface).render_document()
+        self.serialize(self.composer.still(surface, self.bg(), self.fg())?)
     }
-}
 
-impl ScreenPainter<'_> {
-    pub(super) fn render_document(&self) -> Result<String> {
-        let layers = self.render_layers(None, None)?;
-        let window = self.render_window(layers.screen.size(), "");
-        let doc = layers
-            .into_document(window, &self.renderer.options.font)?
-            .to_string();
-        Ok(resolve_ids(&doc))
+    pub(super) fn serialize(&self, artwork: StillArtwork) -> Result<String> {
+        let StillArtwork {
+            document,
+            palette,
+            font_faces,
+            unresolved,
+            ..
+        } = artwork;
+        warn_unresolved(unresolved);
+        let mut palette_rules = super::palette::stylesheet(None, palette)?;
+        let faces = collect_font_faces(&self.composer.options.font, font_faces)?;
+        if !faces.is_empty() {
+            if !palette_rules.is_empty() {
+                palette_rules += "\n";
+            }
+            palette_rules += &faces.join("\n");
+        }
+        Ok(resolve_ids(
+            &document.add(element::Style::new(palette_rules)).to_string(),
+        ))
     }
 }

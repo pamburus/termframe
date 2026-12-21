@@ -18,6 +18,10 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 | Bump the version | `just bump`, `just bump minor` or `just bump major` |
 | Run the portable CI checks locally | `just ci` |
 
+The help screenshot recipe uses the current worktree build of termframe to
+produce and render `--help` output. Both processes load the embedded configuration
+through `--config -`.
+
 ## Lint checks
 
 `just lint-all` runs Clippy on your host and `just lint-portable` runs the platform-neutral checks. Each recipe below can run independently. `just lint -- -W clippy::pedantic` still forwards arguments to Cargo. To experiment with advisory Rust lints, run Cargo directly with your chosen warning flags outside the blocking recipes.

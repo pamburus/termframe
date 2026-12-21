@@ -43,7 +43,7 @@ fn writing_svg_retries_short_writes_and_reports_output_errors() {
             fail_flush,
             ..Writer::default()
         };
-        let result = write_svg(&mut output, b"<svg/>");
+        let result = write_bytes(&mut output, b"<svg/>");
         assert_eq!(result.err().map(|err| err.kind()), error);
         assert_eq!(output.bytes, bytes);
         assert_eq!(output.flushed, !fail_write);

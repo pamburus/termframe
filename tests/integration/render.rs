@@ -1,3 +1,5 @@
+use tiny_skia::Pixmap;
+
 use crate::support::termframe::{Termframe, repo_file};
 
 #[test]
@@ -64,14 +66,14 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
     let path = dir.path().join("library.svg");
     let settings = Settings::default();
     let mode = Mode::Dark;
-    let run = |fonts: &dyn Fn(&str) -> termframe::error::Result<FontOptions>| {
+    let run = |fonts: &dyn Fn(&str, Option<&str>) -> termframe::error::Result<FontOptions>| {
         let mut input = BufReader::with_capacity(2, "demo".as_bytes());
         screenshot::run(
             Request {
                 source: Source::Redirected(&mut input),
                 width: settings.terminal.width,
                 height: settings.terminal.height,
-                title: None,
+                title: Some("TitleMarker".into()),
                 output: Output::File(path.clone()),
             },
             screenshot::Options {
@@ -88,7 +90,7 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
         )
     };
 
-    let fail = || run(&|_| Err(anyhow::anyhow!("font provider failed").into())).unwrap_err();
+    let fail = || run(&|_, _| Err(anyhow::anyhow!("font provider failed").into())).unwrap_err();
     assert_eq!(fail().to_string(), "font provider failed");
     assert!(!path.exists());
 
@@ -97,10 +99,12 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing SVG");
 
     let observed_destination = Rc::new(Cell::new(false));
-    run(&|content| {
+    run(&|content, title| {
+        assert_eq!(title, Some("TitleMarker"));
         let path = path.clone();
         let observed_destination = Rc::clone(&observed_destination);
         assert!(content.contains("demo"), "{content:?}");
+        assert!(!content.contains("TitleMarker"), "{content:?}");
         Ok(FontOptions {
             family: vec!["controlled-monospace".into()],
             size: 12.0,
@@ -359,4 +363,270 @@ fn reverse_video_spaces_keep_their_background_during_reflow() {
         assert!(fixed.contains(&format!(r#"d="{background}""#)), "{fixed}");
         assert_eq!(render("5..10@5"), fixed);
     }
+}
+
+#[test]
+fn png_options_require_png_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("capture.svg");
+    std::fs::write(&destination, b"original").unwrap();
+    for (flag, value) in [("--scale", "2"), ("--base-dpi", "144")] {
+        let error = Termframe::new([flag, value, "-o"])
+            .arg(&destination)
+            .stdin_file("assets/test/input/sample.ansi")
+            .error();
+        assert!(
+            error.contains(&format!("{flag} requires PNG output")),
+            "{error}"
+        );
+    }
+    assert_eq!(std::fs::read(destination).unwrap(), b"original");
+}
+
+#[test]
+fn png_scale_and_dpi_must_be_positive_and_finite() {
+    for (flag, value) in [
+        ("--scale", "0"),
+        ("--base-dpi", "NaN"),
+        ("--scale", "invalid"),
+        ("--base-dpi", "-1"),
+        ("--scale", "-1.5"),
+    ] {
+        let error = Termframe::new([flag, value, "-o", "output.png"]).error();
+        assert!(
+            error.contains("expected a positive finite number"),
+            "{error}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn invalid_png_density_rejects_command_before_starting_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("capture.png");
+    let marker = directory.path().join("ran");
+    std::fs::write(&destination, b"original").unwrap();
+    let error = Termframe::new(["--base-dpi", "1e9", "-o"])
+        .arg(&destination)
+        .arg("--")
+        .arg("touch")
+        .arg(&marker)
+        .error();
+    assert!(
+        error.contains("PNG DPI is outside the supported range"),
+        "{error}"
+    );
+    assert!(!marker.exists());
+    assert_eq!(std::fs::read(destination).unwrap(), b"original");
+}
+
+#[test]
+fn png_renders_window_styles_and_terminal_decorations() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("styled.ansi");
+    std::fs::write(
+        &input,
+        "\x1b[1mBold\x1b[0m \x1b[3mItalic\x1b[0m \x1b[9mStrike\x1b[0m\n\
+         \x1b[4:2mDouble\x1b[0m \x1b[4:3mWavy\x1b[0m \x1b[4:4mDotted\x1b[0m \x1b[4:5mDashed\x1b[0m\n\
+         ◍◻◼◽◾❖⦿⬒⬓⬔⬕⬖⬗⬘⬙⬚⬛⬜⬝⬞⬥⬦⬧⬨⬩⬪⬫\n",
+    ).unwrap();
+    let png = dir.path().join("bare.png");
+    Termframe::new(["--window=false", "-o"])
+        .arg(&png)
+        .stdin_file(&input)
+        .success();
+    let bare = Pixmap::decode_png(&std::fs::read(&png).unwrap()).unwrap();
+    // The bundled styles add their header height and top and bottom margins.
+    for (style, frame_height) in [
+        ("compact", 24 + 8 + 8),
+        ("macos", 32 + 16 + 48),
+        ("macos-sequoia", 28 + 16 + 48),
+    ] {
+        let png = dir.path().join(format!("{style}.png"));
+        Termframe::new([
+            "--title",
+            "PNG & window",
+            "--mode",
+            "dark",
+            "--scale",
+            "2",
+            "--background-opacity",
+            "0.7",
+            "--window-style",
+            style,
+            "-o",
+        ])
+        .arg(&png)
+        .stdin_file(&input)
+        .success();
+        let image = Pixmap::decode_png(&std::fs::read(&png).unwrap()).unwrap();
+        assert_eq!(image.height(), bare.height() + frame_height * 2, "{style}");
+        assert!(image.pixels().iter().any(|pixel| pixel.alpha() == 0));
+        assert!(image.pixels().iter().any(|pixel| pixel.alpha() == 255));
+        assert!(
+            image
+                .pixels()
+                .iter()
+                .any(|pixel| (1..255).contains(&pixel.alpha()))
+        );
+    }
+    let window = Pixmap::decode_png(&std::fs::read(dir.path().join("macos.png")).unwrap()).unwrap();
+
+    // The macOS style places the close button near (48, 32) in artwork units.
+    let close_button = (56..74).any(|y| {
+        (86..106).any(|x| {
+            window.pixel(x, y).is_some_and(|pixel| {
+                pixel.alpha() == 255 && pixel.red() > 220 && pixel.green() < 140
+            })
+        })
+    });
+    assert!(
+        close_button,
+        "the macOS title bar should contain its red close button"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn png_staging_works_with_a_read_only_umask() {
+    use std::{fs, os::unix::fs::PermissionsExt, process::Command};
+
+    let dir = tempfile::tempdir().unwrap();
+    let png = dir.path().join("screenshot.png");
+    // Change the umask only in the child so concurrent tests are unaffected.
+    let mut command = Command::new("sh");
+    crate::support::termframe::isolate_environment(|name, value| match value {
+        Some(value) => {
+            command.env(name, value);
+        }
+        None => {
+            command.env_remove(name);
+        }
+    });
+    let output = command
+        .args([
+            "-c",
+            "umask 0222; printf sample | exec \"$1\" --config - -o \"$2\"",
+            "sh",
+        ])
+        .arg(env!("CARGO_BIN_EXE_termframe"))
+        .arg(&png)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Pixmap::decode_png(&fs::read(&png).unwrap()).is_ok());
+    assert_eq!(
+        fs::metadata(&png).unwrap().permissions().mode() & 0o777,
+        0o444
+    );
+    assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+}
+
+#[test]
+fn png_stdout_matches_file_with_explicit_format_and_last_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("capture.PNG");
+    let render =
+        |args: &[&str]| Termframe::new(["-W", "4", "-H", "1", "--mode", "dark"].iter().chain(args));
+    assert!(render(&["-o"]).arg(&file).stdout().is_empty());
+    let expected = std::fs::read(&file).unwrap();
+    tiny_skia::Pixmap::decode_png(&expected).unwrap();
+    for args in [
+        &["-f", "png"][..],
+        &[
+            "--format",
+            "svg",
+            "-f",
+            "png",
+            "-o",
+            "-",
+            "--scale",
+            "1",
+            "--scale",
+            "2",
+            "--base-dpi",
+            "96",
+            "--base-dpi",
+            "72",
+        ],
+    ] {
+        let result = render(args).run();
+        assert!(result.status.success());
+        assert!(result.stdout == expected);
+    }
+    for name in ["capture", "capture.svg"] {
+        let destination = dir.path().join(name);
+        render(&["--format", "png", "-o"])
+            .arg(&destination)
+            .success();
+        assert!(std::fs::read(destination).unwrap() == expected);
+    }
+    render(&["-f", "svg", "-o"]).arg(&file).success();
+    assert!(std::fs::read_to_string(file).unwrap().starts_with("<svg"));
+}
+
+#[test]
+fn png_rejects_explicit_svg_options_but_accepts_svg_settings() {
+    for flag in ["--var-palette", "--embed-fonts", "--subset-fonts"] {
+        let error = Termframe::new(["-f", "png", flag, "false"]).error();
+        assert!(
+            error.contains(&format!("{flag} requires SVG output")),
+            "{error}"
+        );
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("defaults.toml");
+    std::fs::write(
+        &config,
+        "[rendering.svg]\nembed-fonts = true\nsubset-fonts = true\nvar-palette = true\n",
+    )
+    .unwrap();
+    let result = Termframe::new(["-f", "png", "--config"]).arg(&config).run();
+    assert!(result.status.success());
+    tiny_skia::Pixmap::decode_png(&result.stdout).unwrap();
+}
+
+#[test]
+fn animation_rejects_png_options_even_without_a_png_filename() {
+    for args in [
+        ["--cast", "-", "--scale", "2"],
+        ["--cast", "-", "-f", "png"],
+        ["--record", "--base-dpi", "72", "--"],
+    ] {
+        let error = Termframe::new(args).error();
+        assert!(error.contains("animations require SVG output"), "{error}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn png_command_capture_replaces_only_the_destination_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let destination = dir.path().join("command.png");
+    let alias = dir.path().join("original");
+    std::fs::write(&destination, b"original").unwrap();
+    std::fs::hard_link(&destination, &alias).unwrap();
+    Termframe::new([
+        "--window=false",
+        "--show-command=false",
+        "-W",
+        "4",
+        "-H",
+        "1",
+        "-o",
+    ])
+    .arg(&destination)
+    .arg("--")
+    .arg("printf")
+    .arg(r"\033[48;2;16;122;233m  ")
+    .success();
+    assert_eq!(std::fs::read(alias).unwrap(), b"original");
+    let image = Pixmap::decode_png(&std::fs::read(destination).unwrap()).unwrap();
+    let pixel = image.pixel(image.width() / 3, image.height() / 2).unwrap();
+    assert_eq!([pixel.red(), pixel.green(), pixel.blue()], [16, 122, 233]);
 }

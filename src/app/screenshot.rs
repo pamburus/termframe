@@ -2,11 +2,17 @@
 
 use std::{
     collections::HashMap,
+    fs::{self, File, Permissions},
     io::{self, BufRead},
+    path::Path,
     time::Duration,
 };
 
 use portable_pty::CommandBuilder;
+use tempfile::Builder as TempFileBuilder;
+
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
 use crate::{
     Convert,
@@ -15,9 +21,9 @@ use crate::{
     config::{Dimension, DimensionWithInitial, Syntax},
     error::Result,
     output::Output,
-    render::{self, svg::SvgRenderer},
+    render::{self, FontOptions, svg::SvgRenderer},
     syntax,
-    term::{self, Terminal},
+    term::{self, ScreenRef, Terminal},
 };
 
 /// Where the terminal input comes from.
@@ -50,7 +56,7 @@ pub struct Request<'a> {
     pub height: DimensionWithInitial<u16>,
     /// Optional window title.
     pub title: Option<String>,
-    /// Destination for the SVG.
+    /// Destination for the screenshot.
     pub output: Output,
 }
 
@@ -63,11 +69,60 @@ pub struct Options {
 
 /// Captures terminal input and writes a still SVG.
 ///
-/// The caller prepares fonts from the displayed characters passed to `fonts`.
+/// The font provider receives the displayed terminal text and the window title, if enabled.
 pub fn run(
     request: Request<'_>,
     options: Options,
-    fonts: impl FnOnce(&str) -> Result<render::FontOptions>,
+    fonts: impl FnOnce(&str, Option<&str>) -> Result<FontOptions>,
+) -> Result<()> {
+    run_with(
+        request,
+        options,
+        fonts,
+        |appearance, title, fonts, screen| {
+            let paint = appearance.paint(fonts, title);
+            Ok(SvgRenderer::from(paint).render_screen(screen)?.into_bytes())
+        },
+        |output, bytes| Ok(super::write_bytes(output.open()?, bytes)?),
+    )
+}
+
+/// Captures terminal input and writes a still PNG to stdout or atomically replaces a file.
+///
+/// Concurrent exports to the same regular file publish whole images. Keep the
+/// destination directory and the destination entry's type stable during replacement.
+/// The font callback receives displayed characters and the title, when present
+/// and the configured window is enabled.
+pub fn run_png(
+    request: Request<'_>,
+    options: Options,
+    fonts: impl FnOnce(&str, Option<&str>) -> Result<crate::font::RasterFonts>,
+    png: render::png::Options,
+) -> Result<()> {
+    if let Output::File(path) = &request.output {
+        check_png_destination(path)?;
+    }
+    run_with(
+        request,
+        options,
+        fonts,
+        |appearance, title, fonts, screen| {
+            let (options, data) = fonts.into_parts();
+            Ok(png.render(appearance.paint(options, title), data, screen)?)
+        },
+        |output, bytes| match output {
+            Output::Stdout => Ok(super::write_bytes(output.open()?, bytes)?),
+            Output::File(path) => Ok(write_png(&path, |file| super::write_bytes(file, bytes))?),
+        },
+    )
+}
+
+fn run_with<F>(
+    request: Request<'_>,
+    options: Options,
+    fonts: impl FnOnce(&str, Option<&str>) -> Result<F>,
+    encode: impl FnOnce(Appearance, Option<String>, F, ScreenRef<'_>) -> Result<Vec<u8>>,
+    publish: impl FnOnce(Output, &[u8]) -> Result<()>,
 ) -> Result<()> {
     let Options {
         appearance,
@@ -150,10 +205,54 @@ pub fn run(
         log::info!(target: "termframe", "resized terminal to {width}x{height}");
     }
 
-    let content = terminal.surface().screen_chars_to_string();
+    let screen = terminal.screen();
+    let content = screen.surface.screen_chars_to_string();
+    let window_title = appearance.visible_title(title.as_deref());
+    let fonts = fonts(&content, window_title)?;
+    let bytes = encode(appearance, title, fonts, screen)?;
+    publish(output, &bytes)
+}
 
-    let renderer = SvgRenderer::from(appearance.paint(fonts(&content)?, title));
-    super::render_to_output(&output, || Ok(renderer.render_screen(terminal.screen())?))
+fn write_png(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    check_png_destination(path)?;
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty());
+    // Stage on the destination filesystem. On Unix, restrict the directory
+    // while allowing the file to inherit the normal umask for a new output.
+    let mut directory_builder = TempFileBuilder::new();
+    #[cfg(unix)]
+    directory_builder.permissions(Permissions::from_mode(0o700));
+    let staging_directory = directory_builder
+        .prefix(".termframe-")
+        .tempdir_in(parent.unwrap_or(Path::new(".")))?;
+    #[cfg(unix)]
+    fs::set_permissions(staging_directory.path(), Permissions::from_mode(0o700))?;
+    let mut staging = TempFileBuilder::new();
+    #[cfg(unix)]
+    staging.permissions(Permissions::from_mode(0o666));
+    let mut file = staging
+        .prefix("image-")
+        .tempfile_in(staging_directory.path())?;
+    write(file.as_file_mut())?;
+    if let Some(permissions) = check_png_destination(path)? {
+        file.as_file().set_permissions(permissions)?;
+    }
+    file.persist(path)?;
+    Ok(())
+}
+
+// Returns the permissions to apply when replacing a regular file.
+fn check_png_destination(path: &Path) -> io::Result<Option<Permissions>> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_file() => Ok(Some(metadata.permissions())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("PNG destination is not a regular file: {}", path.display()),
+        )),
+    }
 }
 
 fn initial_size(dimension: DimensionWithInitial<u16>, fallback: u16) -> u16 {

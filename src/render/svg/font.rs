@@ -1,14 +1,11 @@
-use std::{
-    cmp::{max, min},
-    collections::HashSet,
-    ops::RangeInclusive,
-};
+use std::collections::HashSet;
 
 use askama::Template;
-use termwiz::cell::{CellAttributes, Intensity};
 
-use super::{Result, resources::xml_text};
-use crate::render::{FontFace, FontOptions, FontStyle, FontWeight};
+use crate::render::{
+    FontOptions, FontStyle, FontWeight, Result,
+    artwork::{font::css_family, resources::xml_text},
+};
 
 /// Collects the font faces used in the SVG representation.
 ///
@@ -30,7 +27,7 @@ pub(crate) fn collect_font_faces(
         .enumerate()
         .filter(|(i, _)| used_font_faces.contains(i))
         .map(|(_, face)| FontFaceStyle {
-            font_family: xml_text(&face.family, "font family", "").into_owned(),
+            font_family: css_family(&face.family).into_owned(),
             font_weight: match face.weight {
                 FontWeight::Normal => "normal".into(),
                 FontWeight::Bold => "bold".into(),
@@ -58,139 +55,6 @@ pub(crate) fn collect_font_faces(
         })
         .collect()
 }
-/// Determines the font weight and style based on cell attributes.
-///
-/// # Arguments
-///
-/// * `attrs` - A reference to the `CellAttributes` struct containing cell attributes.
-/// * `font_options` - The prepared fonts and configured weights.
-///
-/// # Returns
-///
-/// A tuple containing the font weight and style.
-pub(super) fn font_params(
-    attrs: &CellAttributes,
-    font_options: &FontOptions,
-) -> (FontWeight, FontStyle) {
-    let weight = match attrs.intensity() {
-        Intensity::Normal => font_options.weights.normal,
-        Intensity::Bold => font_options.weights.bold,
-        Intensity::Half => font_options.weights.faint,
-    };
-
-    let style = if attrs.italic() {
-        FontStyle::Italic
-    } else {
-        FontStyle::Normal
-    };
-
-    (weight, style)
-}
-
-/// Finds a matching font for a given character, weight, and style.
-///
-/// # Arguments
-///
-/// * `ch` - The character to find a matching font for.
-/// * `weight` - The font weight.
-/// * `style` - The font style.
-/// * `font_options` - The prepared fonts and configured weights.
-///
-/// # Returns
-///
-/// An `Option` containing the index of the matching font face, or `None` if no match is found.
-pub(super) fn find_matching_font(
-    ch: char,
-    weight: FontWeight,
-    style: FontStyle,
-    font_options: &FontOptions,
-) -> Option<usize> {
-    for (i, font) in font_options.faces.iter().enumerate().rev() {
-        if match_font_face(font, Some(weight), Some(style), ch) {
-            return Some(i);
-        }
-    }
-
-    for (i, font) in font_options.faces.iter().enumerate().rev() {
-        if match_font_face(font, None, Some(style), ch) {
-            return Some(i);
-        }
-    }
-
-    for (i, font) in font_options.faces.iter().enumerate().rev() {
-        if match_font_face(font, None, None, ch) {
-            return Some(i);
-        }
-    }
-
-    None
-}
-
-// ---
-
-/// Matches a font face based on weight, style, and character.
-///
-/// # Arguments
-///
-/// * `face` - The font face to match.
-/// * `weight` - The font weight.
-/// * `style` - The font style.
-/// * `ch` - The character to match.
-///
-/// # Returns
-///
-/// `true` if the font face matches, `false` otherwise.
-fn match_font_face(
-    face: &FontFace,
-    weight: Option<FontWeight>,
-    style: Option<FontStyle>,
-    ch: char,
-) -> bool {
-    if let Some(weight) = weight {
-        let target: (u16, u16) = match weight {
-            FontWeight::Normal => (400, 400),
-            FontWeight::Bold => (600, 600),
-            FontWeight::Fixed(w) => (w, w),
-            FontWeight::Variable(min, max) => (min, max),
-        };
-        let target = RangeInclusive::new(target.0, target.1);
-
-        let range = face.weight.range();
-        let range = RangeInclusive::new(range.0, range.1);
-
-        if range.intersection(&target).is_none() {
-            return false;
-        }
-    }
-
-    if let Some(style) = style
-        && let Some(face_style) = &face.style
-        && *face_style != style
-    {
-        return false;
-    }
-
-    face.chars.has_char(ch)
-}
-
-/// Converts a font weight to an SVG-compatible string.
-///
-/// # Arguments
-///
-/// * `weight` - The font weight.
-///
-/// # Returns
-///
-/// The SVG-compatible string representation of the font weight.
-pub(super) fn svg_weight(weight: FontWeight) -> String {
-    match weight {
-        FontWeight::Normal => "normal".into(),
-        FontWeight::Bold => "bold".into(),
-        FontWeight::Fixed(w) => w.to_string(),
-        FontWeight::Variable(_, max) => max.to_string(),
-    }
-}
-
 #[derive(Template)]
 #[template(path = "styles/font-face.css")]
 struct FontFaceStyle {
@@ -199,34 +63,6 @@ struct FontFaceStyle {
     font_style: Option<String>,
     src_url: String,
     format: Option<&'static str>,
-}
-
-trait Intersection {
-    /// Computes the intersection of two ranges.
-    ///
-    /// Returns `None` if the ranges do not overlap.
-    fn intersection(&self, other: &Self) -> Option<Self>
-    where
-        Self: Sized;
-}
-
-impl<T> Intersection for RangeInclusive<T>
-where
-    T: Ord + Clone + Copy,
-{
-    fn intersection(&self, other: &Self) -> Option<Self>
-    where
-        Self: Sized,
-    {
-        let start = max(*self.start(), *other.start());
-        let end = min(*self.end(), *other.end());
-
-        if start <= end {
-            Some(start..=end)
-        } else {
-            None
-        }
-    }
 }
 
 #[cfg(test)]

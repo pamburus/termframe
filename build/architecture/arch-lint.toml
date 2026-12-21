@@ -9,8 +9,24 @@ name = "render"
 paths = ["src/render.rs", "src/render/**/*.rs"]
 
 [[scopes]]
+name = "artwork"
+paths = ["src/render/artwork.rs", "src/render/artwork/**/*.rs"]
+
+[[scopes]]
+name = "fonts"
+paths = ["src/font.rs", "src/font/**/*.rs"]
+
+[[scopes]]
+name = "svg-exporter"
+paths = ["src/render/svg.rs", "src/render/svg/**/*.rs"]
+
+[[scopes]]
+name = "png-exporter"
+paths = ["src/render/png.rs", "src/render/png/**/*.rs"]
+
+[[scopes]]
 name = "screen-painter"
-paths = ["src/render/svg/screen.rs", "src/render/svg/screen/**/*.rs"]
+paths = ["src/render/artwork/screen.rs", "src/render/artwork/screen/**/*.rs"]
 
 [[scopes]]
 name = "animated-compositor"
@@ -51,6 +67,26 @@ paths = [
 exclude = ["src/cast/recorder.rs", "src/cast/recorder/**/*.rs", "src/app/animate/live.rs"]
 
 [[deny-scope-dep]]
+from = "fonts"
+to = ["render"]
+message = "Font preparation and resolution must be independent of composition and output adapters."
+
+[[deny-scope-dep]]
+from = "artwork"
+to = ["svg-exporter", "png-exporter"]
+message = "The shared compositor must be independent of output adapters."
+
+[[deny-scope-dep]]
+from = "svg-exporter"
+to = ["png-exporter"]
+message = "Both output adapters consume shared artwork independently."
+
+[[deny-scope-dep]]
+from = "png-exporter"
+to = ["svg-exporter"]
+message = "Both output adapters consume shared artwork independently."
+
+[[deny-scope-dep]]
 from = "screen-painter"
 to = ["playback", "animated-compositor", "cast", "application", "configuration"]
 message = "Pass borrowed screen state, prepared fonts, paint options and shared SVG resources to the painter."
@@ -72,7 +108,7 @@ message = "Share inputs through neutral modules such as appearance."
 
 [[restrict-use]]
 name = "compatibility-paths"
-files = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs", "src/render/svg/screen.rs", "src/render/svg/screen/**/*.rs"]
+files = ["src/app/screenshot.rs", "src/app/screenshot/**/*.rs", "src/render/artwork/screen.rs", "src/render/artwork/screen/**/*.rs"]
 deny = ["crate::animate", "crate::animate::**", "termframe::animate", "termframe::animate::**"]
 message = "Use neutral appearance and screen data instead of the animation workflow."
 

@@ -29,6 +29,10 @@ pub struct Appearance {
 }
 
 impl Appearance {
+    pub(crate) fn visible_title<'a>(&self, title: Option<&'a str>) -> Option<&'a str> {
+        title.filter(|title| self.drawing.window.enabled && !title.is_empty())
+    }
+
     /// Combines the shared appearance with the prepared fonts and workflow title.
     pub fn paint(self, font: FontOptions, title: Option<String>) -> PaintOptions {
         PaintOptions {

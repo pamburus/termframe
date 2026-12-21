@@ -1,13 +1,11 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
-use askama::Template;
 use csscolorparser::Color;
 use termwiz::{
     cell::{CellAttributes, Intensity},
     color::{ColorAttribute, SrgbaTuple},
 };
 
-use super::Result;
 use crate::{render::Theme, term::CellBackground};
 
 pub(super) struct PaletteBuilder<'a> {
@@ -170,25 +168,7 @@ impl<'a> PaletteBuilder<'a> {
         self.fg(attr)
     }
 
-    /// Generates a CSS template for the theme containing built palette colors.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the theme.
-    ///
-    /// # Returns
-    ///
-    /// The generated CSS template.
-    pub(super) fn render(&self, scope: &str) -> Result<String> {
-        let style = self.template(scope);
-        if style.vars.is_empty() {
-            Ok(String::new())
-        } else {
-            Ok(style.render()?)
-        }
-    }
-
-    fn template(&self, name: &str) -> PaletteStyle {
+    pub(super) fn variables(&self) -> Vec<(String, String)> {
         let mut vars = Vec::new();
         if self.has_bg {
             vars.push((
@@ -220,10 +200,7 @@ impl<'a> PaletteBuilder<'a> {
             ));
         }
 
-        PaletteStyle {
-            name: name.into(),
-            vars,
-        }
+        vars
     }
 
     /// Creates a custom color style.
@@ -319,13 +296,6 @@ impl std::fmt::Display for ColorStyleId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.name())
     }
-}
-
-#[derive(Template)]
-#[template(path = "styles/theme.css")]
-struct PaletteStyle {
-    name: String,
-    vars: Vec<(String, String)>,
 }
 
 #[cfg(test)]

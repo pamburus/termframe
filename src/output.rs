@@ -1,4 +1,4 @@
-//! Where the rendered SVG is written.
+//! Where the rendered image is written.
 
 // std imports
 use std::{
@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
 };
 
-/// Destination of the rendered SVG.
+/// Destination of the rendered image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Output {
     /// The standard output.

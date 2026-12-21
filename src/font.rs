@@ -10,18 +10,31 @@ use allsorts::{
     tables::{FontTableProvider, NameTable, os2::Os2},
     tag,
 };
-use anyhow::anyhow;
+use anyhow::{Context, anyhow};
 use url::Url;
 
 // local imports
 use crate::fontformat::FontFormat;
 
 mod download;
+mod model;
 mod prepare;
+mod resolve;
+pub(crate) mod system;
 mod variable;
 
+pub use resolve::family_stack;
+pub(crate) use resolve::{
+    FontMatcher, ResolvedFace, find_matching_font, find_matching_font_in, match_style_first,
+    resolve_face,
+};
+
 pub use download::CachedDownloader;
-pub use prepare::prepare;
+pub use model::{
+    CharSet, CharSetFn, FontFace, FontMetrics, FontOptions, FontStyle, FontWeight, FontWeights,
+    RasterFonts,
+};
+pub use prepare::{prepare, prepare_for_raster, prepare_for_svg};
 
 /// Represents a font file with its location and data.
 pub struct FontFile {
@@ -80,7 +93,13 @@ impl FontFile {
 
     /// Get the font object from the font file.
     pub fn font(&self) -> Result<Font<'_>> {
-        let provider = self.data.scope().read::<FontData>()?.table_provider(0)?;
+        Self::parse(self.data(), self.format())
+    }
+
+    fn parse(bytes: &[u8], format: Option<FontFormat>) -> Result<Font<'_>> {
+        let provider = ReadScope::new(bytes)
+            .read::<FontData>()?
+            .table_provider(0)?;
 
         let name_data = provider.read_table_data(tag::NAME)?;
         let name_table = ReadScope::new(name_data.as_ref()).read::<NameTable>()?;
@@ -94,7 +113,7 @@ impl FontFile {
         Ok(Font {
             inner,
             os2,
-            format: self.format(),
+            format,
             name,
             family,
         })
@@ -300,6 +319,28 @@ impl Font<'_> {
             .0;
         if index == 0 { None } else { Some(index) }
     }
+}
+
+/// Converts WOFF containers to the equivalent SFNT font tables.
+pub(crate) fn sfnt(bytes: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+    use allsorts::{binary::read::ReadScope, font_data::FontData, tables::FontTableProvider};
+
+    if !bytes.starts_with(b"wOF2") && !bytes.starts_with(b"wOFF") {
+        return Ok(bytes);
+    }
+    let data = ReadScope::new(&bytes).read::<FontData>()?;
+    let provider = data.table_provider(0)?;
+    let mut builder = write_fonts::FontBuilder::new();
+    for tag in provider
+        .table_tags()
+        .context("missing WOFF table directory")?
+    {
+        let table = provider
+            .table_data(tag)?
+            .context("missing WOFF table data")?;
+        builder.add_raw(write_fonts::types::Tag::new(&tag.to_be_bytes()), table);
+    }
+    Ok(builder.build())
 }
 
 #[cfg(test)]

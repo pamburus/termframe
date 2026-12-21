@@ -1,10 +1,10 @@
 use indexmap::IndexMap;
 use svgkit::{Node, node::element};
 
-use super::{id as svg_id, resolved_len};
+use crate::render::artwork::resources::{id as svg_id, resolved_len};
 
 /// Shares repeated paths when their definition and references save space.
-pub(in crate::render::svg) fn share_paths(
+pub(in crate::render) fn share_paths(
     documents: &mut [&mut element::SVG],
     definitions: &mut Option<element::Definitions>,
 ) {

@@ -28,7 +28,10 @@ use crate::{
     output::Output,
 };
 
+mod format;
 mod id;
+
+pub use format::OutputFormat;
 
 /// Animation source selected by command-line arguments.
 pub enum AnimationSource<'a> {
@@ -40,6 +43,9 @@ pub enum AnimationSource<'a> {
     Record(Option<String>),
 }
 
+const OUTPUT_OPTIONS: &str = "Output Options";
+const SVG_OPTIONS: &str = "SVG Options";
+const PNG_OPTIONS: &str = "PNG Options";
 const ANIMATION_OPTIONS: &str = "Animation Options";
 const ANIMATION_INPUT: &str = "animation_input";
 
@@ -53,9 +59,8 @@ const STYLES: Styles = Styles::styled()
     .context(AnsiColor::Cyan.on_default().dimmed())
     .context_value(AnsiColor::Cyan.on_default());
 
-/// Terminal output SVG screenshot tool.
 #[derive(Parser)]
-#[command(version, styles = STYLES, disable_help_flag = true)]
+#[command(about, version, styles = STYLES, disable_help_flag = true)]
 struct OptCommand {}
 
 #[derive(Args, SettingsBindings)]
@@ -100,38 +105,6 @@ pub struct Opt {
     #[settings(bind = font.weights.normal)]
     pub font_weight: FontWeight,
 
-    /// Embed fonts.
-    ///
-    /// Embeds the font files into the SVG output if possible.
-    ///
-    /// Note: make sure the font license allows this type of redistribution.
-    #[arg(id = id::EMBED_FONTS, overrides_with = id::EMBED_FONTS)]
-    #[arg(
-        long,
-        num_args = 0..=1,
-        default_missing_value = "true",
-        hide_possible_values = true,
-        value_name = "ENABLED",
-    )]
-    #[settings(bind = rendering.svg.embed_fonts)]
-    pub embed_fonts: bool,
-
-    /// Subset fonts.
-    ///
-    /// Subsetting fonts can significantly reduce the output SVG size, especially when using large font files with many glyphs.
-    ///
-    /// Experimental, known to have compatibility issues.
-    #[arg(id = id::SUBSET_FONTS, overrides_with = id::SUBSET_FONTS)]
-    #[arg(
-        long,
-        num_args = 0..=1,
-        default_missing_value = "true",
-        hide_possible_values = true,
-        value_name = "ENABLED",
-    )]
-    #[settings(bind = rendering.svg.subset_fonts)]
-    pub subset_fonts: bool,
-
     /// Bright bold text.
     ///
     /// Use bright colors for bold text.
@@ -148,8 +121,8 @@ pub struct Opt {
 
     /// Draw box lines, blocks, and symbols as shapes.
     ///
-    /// Draws block elements, box-drawing characters, and supported geometric symbols as SVG
-    /// shapes. Adjacent blocks and box-drawing characters join without gaps regardless of
+    /// Draws block elements, box-drawing characters, and supported geometric symbols as shapes.
+    /// Adjacent blocks and box-drawing characters join without gaps regardless of
     /// the font and line height.
     ///
     /// Set to false to render these characters using fonts.
@@ -279,12 +252,63 @@ pub struct Opt {
     #[settings(optional = settings.syntax.theme.clone().map(ThemeSetting::normalized))]
     pub syntax_theme: Option<ThemeSetting>,
 
-    /// Build CSS palette.
+    /// Output file (.png for PNG, '-' for stdout).
     ///
-    /// Build palette using CSS variables for basic ANSI colors.
+    /// By default, a .png extension selects PNG. Other filenames and stdout
+    /// default to SVG. Use --format to override this choice.
+    #[arg(id = id::OUTPUT, overrides_with = id::OUTPUT)]
+    #[arg(long, short = 'o', value_name = "FILE", help_heading = OUTPUT_OPTIONS)]
+    pub output: Option<String>,
+
+    /// Output format.
+    ///
+    /// Overrides the filename extension. Use -f png to write a PNG to stdout.
+    /// Animations require SVG output.
+    #[arg(id = id::FORMAT, overrides_with = id::FORMAT)]
+    #[arg(long, short = 'f', value_name = "FORMAT", value_enum, help_heading = OUTPUT_OPTIONS)]
+    pub format: Option<OutputFormat>,
+
+    /// Embed fonts.
+    ///
+    /// Embeds the font files into the SVG output if possible.
+    ///
+    /// Note: make sure the font license allows this type of redistribution.
+    #[arg(id = id::EMBED_FONTS, overrides_with = id::EMBED_FONTS)]
+    #[arg(
+        long,
+        help_heading = SVG_OPTIONS,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        hide_possible_values = true,
+        value_name = "ENABLED",
+    )]
+    #[settings(bind = rendering.svg.embed_fonts)]
+    pub embed_fonts: bool,
+
+    /// Subset embedded fonts.
+    ///
+    /// Subsetting fonts can significantly reduce the output SVG size, especially when using large font files with many glyphs.
+    ///
+    /// Experimental, known to have compatibility issues.
+    #[arg(id = id::SUBSET_FONTS, overrides_with = id::SUBSET_FONTS)]
+    #[arg(
+        long,
+        help_heading = SVG_OPTIONS,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        hide_possible_values = true,
+        value_name = "ENABLED",
+    )]
+    #[settings(bind = rendering.svg.subset_fonts)]
+    pub subset_fonts: bool,
+
+    /// Use CSS variables for ANSI colors.
+    ///
+    /// Define the basic ANSI colors as CSS variables in the SVG.
     #[arg(id = id::VAR_PALETTE, overrides_with = id::VAR_PALETTE)]
     #[arg(
         long,
+        help_heading = SVG_OPTIONS,
         num_args = 0..=1,
         default_missing_value = "true",
         hide_possible_values = true,
@@ -293,12 +317,37 @@ pub struct Opt {
     #[settings(bind = rendering.svg.var_palette)]
     pub var_palette: bool,
 
-    /// Output file.
+    /// Image scale factor.
     ///
-    /// Use '-' for stdout.
-    #[arg(id = id::OUTPUT, overrides_with = id::OUTPUT)]
-    #[arg(long, short = 'o', value_name = "FILE")]
-    pub output: Option<String>,
+    /// Multiply pixel width, height and resolution by this factor. A scale
+    /// of 2 doubles each dimension in pixels while preserving physical size
+    /// in viewers that use the image resolution. Fractional values are allowed.
+    #[arg(id = id::SCALE, overrides_with = id::SCALE)]
+    #[arg(
+        long,
+        value_name = "FACTOR",
+        default_value_t = 2.0,
+        value_parser = parse_positive_finite,
+        allow_negative_numbers = true,
+        help_heading = PNG_OPTIONS,
+    )]
+    pub scale: f32,
+
+    /// Resolution at scale 1.
+    ///
+    /// The PNG resolution in dots per inch is --base-dpi multiplied by --scale.
+    /// The defaults produce a 144 DPI image. Changing only --base-dpi leaves
+    /// the rendered pixels unchanged.
+    #[arg(id = id::BASE_DPI, overrides_with = id::BASE_DPI)]
+    #[arg(
+        long,
+        value_name = "DPI",
+        default_value_t = 72.0,
+        value_parser = parse_positive_finite,
+        allow_negative_numbers = true,
+        help_heading = PNG_OPTIONS,
+    )]
+    pub base_dpi: f32,
 
     /// Render asciicast v2 or v3 as SVG (use '-' for stdin).
     #[arg(id = id::CAST)]
@@ -404,6 +453,7 @@ pub struct Opt {
     /// Print help.
     #[arg(
         long,
+        short = 'h',
         num_args=0..=1,
         value_name = "VERBOSITY",
         default_missing_value = "short",
@@ -468,11 +518,19 @@ impl Opt {
         args: impl IntoIterator<Item = impl Into<OsString> + Clone>,
     ) -> Result<Self, clap::Error> {
         let mut command = Self::command_with_settings(settings);
-        let mut matches = command.try_get_matches_from_mut(args)?;
-        Self::from_arg_matches_mut(&mut matches).map_err(|err| err.format(&mut command))
+        let matches = command.try_get_matches_from_mut(args)?;
+        let options = Self::from_arg_matches(&matches).map_err(|err| err.format(&mut command))?;
+        options.output_format().validate(&matches, &mut command)?;
+        Ok(options)
     }
 
-    /// Returns where the SVG is written.
+    /// Returns the explicit format or infers it from the filename.
+    pub fn output_format(&self) -> OutputFormat {
+        self.format
+            .unwrap_or_else(|| OutputFormat::infer(self.output.as_deref()))
+    }
+
+    /// Returns where the image is written.
     pub fn output(&self) -> Output {
         match self.output.as_deref() {
             None | Some("" | STDIO) => Output::Stdout,
@@ -744,6 +802,17 @@ fn parse_start_at(value: &str) -> Result<f64, String> {
     let seconds = value.parse::<f64>().map_err(|err| err.to_string())?;
     Duration::try_from_secs_f64(seconds).map_err(|err| err.to_string())?;
     Ok(seconds)
+}
+
+fn parse_positive_finite(value: &str) -> Result<f32, String> {
+    let number: f32 = value
+        .parse()
+        .map_err(|_| "expected a positive finite number")?;
+    if number.is_finite() && number > 0.0 {
+        Ok(number)
+    } else {
+        Err("expected a positive finite number".into())
+    }
 }
 
 /// Path that stands for the standard input or output.

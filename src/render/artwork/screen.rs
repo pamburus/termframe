@@ -1,3 +1,4 @@
+use crate::font::FontMatcher;
 use std::{borrow::Cow, collections::HashSet};
 
 use csscolorparser::Color;
@@ -11,7 +12,7 @@ use termwiz::{
 
 use super::{
     Result,
-    font::{find_matching_font, font_params, svg_weight},
+    font::{css_family_list, font_params, svg_weight},
     resources::{RoundToPrecision, background_opacity, container, xml_text},
 };
 use crate::render::{FontStyle, FontWeight, PaintOptions, glyphs, tracing};
@@ -32,8 +33,7 @@ pub trait SharedDefinitions {
 pub struct Layers {
     /// The terminal screen.
     pub screen: Screen,
-    /// Style rules of the palette.
-    pub style: String,
+    pub(in crate::render) palette: Vec<(String, String)>,
     /// Indices of the font faces that the screen uses.
     pub font_faces: HashSet<usize>,
 }
@@ -75,16 +75,16 @@ impl Screen {
     }
 }
 /// Class of the terminal screen element.
-const TERMINAL_CLASS: &str = "terminal";
+pub(in crate::render) const TERMINAL_CLASS: &str = "terminal";
 
 pub(super) fn paint(
     opt: &PaintOptions,
     bg: &Color,
     fg: &Color,
     surface: &Surface,
-    class: Option<&str>,
     mut shared: Option<&mut dyn SharedDefinitions>,
-) -> Result<Layers> {
+    match_font: FontMatcher,
+) -> Result<(Layers, IndexSet<char>)> {
     let cfg = &opt.drawing;
 
     let fp = cfg.precision; // floating point precision
@@ -214,7 +214,12 @@ pub(super) fn paint(
                 continue;
             }
 
-            for (text, mut range) in subdivide(line, &cluster, &opt.font, cfg.builtin_glyphs) {
+            for glyph::Subcluster {
+                text,
+                mut range,
+                mixed_face,
+            } in subdivide(line, &cluster, &opt.font, cfg.builtin_glyphs, match_font)
+            {
                 // A space keeps the cell of a dropped character, so the text after it keeps its column.
                 let text = xml_text(text, "terminal text", " ");
                 if text.trim().is_empty() {
@@ -283,7 +288,7 @@ pub(super) fn paint(
                 let mut text_length_needed = matches!(text, Cow::Owned(_));
 
                 for ch in text.chars() {
-                    if let Some(i) = find_matching_font(ch, weight, style, &opt.font) {
+                    if let Some(i) = match_font(ch, weight, style, &opt.font) {
                         log::trace!(
                             "character {ch:>8?} with weight={weight:>8?} style={style:>8?}: requires font #{i:02}"
                         );
@@ -292,7 +297,9 @@ pub(super) fn paint(
                                 "using font face #{i:02} because it is required at least by character {ch:?} with weight={weight:?} style={style:?}",
                             );
                         }
-                        if !opt.font.faces[i].metrics_match {
+                        let face = &opt.font.faces[i];
+                        // An earlier family may be installed at the point of display.
+                        if !face.metrics_match || opt.font.family.first() != Some(&face.family) {
                             text_length_needed = true;
                         }
                     } else {
@@ -301,7 +308,7 @@ pub(super) fn paint(
                     }
                 }
 
-                if text_length_needed {
+                if text_length_needed && !mixed_face {
                     sl.append(tl);
                     sl.append(
                         element::Text::new("")
@@ -321,6 +328,11 @@ pub(super) fn paint(
                         .set("y", format!("{tyo}em"))
                         .set("xml:space", "preserve");
                 } else {
+                    // Keep adjacent letters in one shaping context while reserving
+                    // the cell's width if no single primary face covers it.
+                    if mixed_face {
+                        span.assign("textLength", format!("{}em", fw.r2p(fp)));
+                    }
                     tl = tl.add(span);
                     cursor.advance(x, range.len());
                 }
@@ -335,10 +347,6 @@ pub(super) fn paint(
         };
     }
 
-    for ch in unresolved {
-        log::warn!("font not found for character {ch:2} ({ch:?})");
-    }
-
     let content = container()
         .set("x", format!("{}", pad.left))
         .set("y", format!("{}", pad.top))
@@ -348,24 +356,23 @@ pub(super) fn paint(
     let width = (size_p.0 + pad.left + pad.right).r2p(fp);
     let height = (size_p.1 + pad.top + pad.bottom).r2p(fp);
 
-    let font_family_list = xml_text(&opt.font.family.join(", "), "font family", "").into_owned();
+    let font_family_list =
+        xml_text(&css_family_list(&opt.font.family), "font family", "").into_owned();
 
-    let style = match class {
-        Some(class) => palette.render(&format!("{class} .{TERMINAL_CLASS}"))?,
-        None => palette.render(TERMINAL_CLASS)?,
-    };
-
-    Ok(Layers {
-        style,
-        font_faces: used_font_faces,
-        screen: Screen {
-            size: (width, height),
-            font_size: opt.font.size.r2p(fp),
-            font_family: font_family_list,
-            background,
-            content,
+    Ok((
+        Layers {
+            palette: palette.variables(),
+            font_faces: used_font_faces,
+            screen: Screen {
+                size: (width, height),
+                font_size: opt.font.size.r2p(fp),
+                font_family: font_family_list,
+                background,
+                content,
+            },
         },
-    })
+        unresolved,
+    ))
 }
 /// Tracks the current column position within a text element and computes
 /// the number of space characters needed to pad to a target column.

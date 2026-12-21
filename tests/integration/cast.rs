@@ -591,7 +591,7 @@ fn cast_renders_at_recorded_width_without_screenshot_sizing() {
 }
 
 #[test]
-fn same_file_preflight_does_not_acquire_redirected_reader() {
+fn same_file_preflight_does_not_prepare_fonts_or_acquire_redirected_reader() {
     use termframe::{
         app::animate::{self, Appearance, Options, Request},
         config::{Settings, mode::Mode, winstyle::WindowStyleConfig},
@@ -603,26 +603,43 @@ fn same_file_preflight_does_not_acquire_redirected_reader() {
     let identity = same_file::Handle::from_path(&path).unwrap();
     let settings = Settings::default();
     let mode = Mode::Dark;
+    let request = || Request {
+        output: Output::File(path.clone()),
+        title: None,
+        start_at: 0.0,
+    };
+    let options = || Options {
+        appearance: Appearance {
+            drawing: (&settings).into(),
+            theme: AdaptiveTheme::default().resolve(mode),
+            window: WindowStyleConfig::default().window,
+            mode,
+        },
+        env: &settings.env,
+        timing: settings.animation,
+    };
+    let error = animate::run_file_cast(&path, request(), options(), |_| {
+        panic!("fonts prepared before preflight")
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("is the cast being rendered"));
     let error = animate::run_redirected_cast::<&[u8]>(
-        Request {
-            output: Output::File(path),
-            title: None,
-            start_at: 0.0,
-        },
-        Options {
-            appearance: Appearance {
-                drawing: (&settings).into(),
-                theme: AdaptiveTheme::default().resolve(mode),
-                window: WindowStyleConfig::default().window,
-                mode,
-            },
-            env: &settings.env,
-            timing: settings.animation,
-        },
+        request(),
+        options(),
         |_| panic!("fonts prepared before preflight"),
         || panic!("reader acquired before preflight"),
         Some(identity),
     )
     .unwrap_err();
     assert!(error.to_string().contains("is the cast being rendered"));
+}
+
+#[test]
+fn cast_rejects_png_output_and_preserves_destination() {
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("capture.png");
+    fs::write(&destination, b"original").unwrap();
+    let error = cast_command(&repo_file(FIXTURE), &["-o", destination.to_str().unwrap()]).error();
+    assert!(error.contains("animations require SVG output"), "{error}");
+    assert_eq!(fs::read(destination).unwrap(), b"original");
 }

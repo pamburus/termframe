@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["semver==3.2.1"]
+# dependencies = ["semver==3.2.2"]
 # ///
 """Bumps the termframe version to the next alpha pre-release of the release that a change of the given level needs.
 

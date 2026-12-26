@@ -112,7 +112,7 @@ jobs:
         run: |
           python3 "$GITHUB_WORKSPACE/build/theme-gallery/test-site.py"
           for file in index.html install.html sample.html wave.py dusk-dark.svg dusk-light.svg \
-            guide/index.html guide/sample.html themes/index.html catalog.json gallery.js gallery.css palette.css site-theme.js; do
+            guide/index.html guide/sample.html themes/index.html catalog.json; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
 

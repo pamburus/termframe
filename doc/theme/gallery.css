@@ -1,0 +1,78 @@
+#theme-gallery {
+  color-scheme: var(--color-scheme, light);
+  --edge: color-mix(in srgb, var(--fg, CanvasText) 13%, transparent);
+  --tint: color-mix(in srgb, var(--fg, CanvasText) 5%, var(--bg, Canvas));
+}
+#theme-gallery :is(.controls, nav) { display: flex; flex-wrap: wrap; gap: 1.6rem; align-items: end; }
+#theme-gallery label { display: grid; gap: 0.56rem; font-weight: 550; font-size: 1.4rem; min-width: 0; }
+#theme-gallery :is(input, select, button:not(.preview)) {
+  appearance: none;
+  box-sizing: border-box;
+  border-radius: 1rem;
+  border: 1px solid var(--edge);
+  color: inherit;
+  background-color: var(--tint);
+  font: 450 1.5rem/1.4 system-ui, sans-serif;
+  padding: 0.9rem 1.4rem;
+  max-width: 100%;
+}
+#theme-gallery select {
+  cursor: pointer;
+  padding-right: 3.8rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-size: 5px 5px;
+  background-position: right 1.8rem center, right calc(1.8rem - 5px) center;
+  background-repeat: no-repeat;
+}
+#theme-gallery select option { background: var(--bg, Canvas); color: var(--fg, CanvasText); }
+#theme-gallery button:enabled { cursor: pointer; }
+#theme-gallery button:disabled { opacity: .55; }
+#theme-gallery button:not(.preview) {
+  color: var(--links, LinkText);
+  background-color: color-mix(in srgb, var(--links, LinkText) 9%, var(--bg, Canvas));
+  font-weight: 550;
+}
+#theme-gallery :is(button:not(.preview):enabled:hover, select:hover, input:hover) {
+  background-color: color-mix(in srgb, var(--links, LinkText) 15%, var(--bg, Canvas));
+}
+#theme-gallery :is(input, button, select):focus-visible { outline: 2px solid var(--links, LinkText); outline-offset: 3px; }
+@media (forced-colors: active) {
+  #theme-gallery select { appearance: auto; }
+  #theme-gallery button:not(.preview) { border-color: ButtonText; }
+}
+#theme-gallery #grid, #theme-gallery #selected { display: grid; gap: 1.6rem; }
+#theme-gallery #grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); }
+#theme-gallery #selected { grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); }
+#theme-gallery #comparison { margin-bottom: 2.4rem; }
+#theme-gallery :is(article, dialog) {
+  color: inherit;
+  background: var(--sidebar-bg, Canvas);
+  border: 1px solid var(--edge);
+  border-radius: 1.4rem;
+}
+/* Rust's sidebar uses light text, while the gallery inherits dark page text. */
+.rust #theme-gallery :is(article, dialog) { background: var(--theme-popup-bg, Canvas); }
+#theme-gallery article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.6rem;
+  min-width: 0;
+}
+#theme-gallery article > span { flex: 1 1 11.2rem; min-width: 0; overflow-wrap: anywhere; }
+#theme-gallery .preview { display: grid; gap: 0.8rem; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+#theme-gallery article button:not(.preview) { font-size: 1.4rem; padding: 0.6rem 1.3rem; overflow-wrap: anywhere; }
+#theme-gallery img:not([hidden]) { display: block; width: 100%; height: auto; }
+#theme-gallery article img { aspect-ratio: 3 / 1; object-fit: contain; }
+#theme-gallery nav { margin-top: 2.4rem; align-items: center; }
+#theme-gallery dialog { box-sizing: border-box; width: min(67.2rem, 85vw); max-height: 85vh; }
+#theme-gallery dialog::backdrop { background: rgb(0 0 0 / .65); }
+#theme-gallery dialog label { margin: 1.6rem 0 0.8rem; }
+#theme-gallery .preview-actions { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+#theme-gallery #close-preview { margin-inline-start: auto; }
+#theme-gallery [hidden] { display: none; }
+@media print {
+  #theme-gallery { display: none; }
+}

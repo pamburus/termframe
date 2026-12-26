@@ -81,20 +81,7 @@ def generate(binary, output, config_home):
     (output / "catalog.json").write_text(
         json.dumps(dict(version=version, themes=themes), ensure_ascii=False), encoding="utf-8",
     )
-    # Keep catalog and preview URLs stable for open tabs.
-    (output / "themes").mkdir()
-    shutil.copyfile(Path(__file__).with_name("index.html"), output / "themes/index.html")
-    for filename in ("gallery.js", "gallery.css", "site-theme.js"):
-        shutil.copyfile(Path(__file__).with_name(filename), output / filename)
     print(f"{version}: {len(themes)} themes, {sum(len(t['images']) for t in themes)} SVGs, {size:,} SVG bytes")
-
-
-def include_guide(guide, site):
-    # mdBook fingerprints the stylesheets. Require exactly one copy of each.
-    variables, = guide.glob("css/variables-*.css")
-    ayu_light, = guide.glob("ayu-light-*.css")
-    shutil.copytree(guide, site)
-    (site / "palette.css").write_bytes(variables.read_bytes() + b"\n" + ayu_light.read_bytes())
 
 
 def terminate(signum, _frame):
@@ -124,7 +111,10 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory(prefix=".theme-gallery-", dir=output.parent) as staging,
     ):
         site = Path(staging) / "site"
-        include_guide(args.guide, site)
+        shutil.copytree(args.guide, site)
+        chapter = site / "themes/index.html"
+        if not chapter.is_file() or not chapter.stat().st_size:
+            parser.error("missing or empty themes/index.html; rebuild the guide with mdbook build doc")
         generate(args.binary.resolve(), site, Path(config_home))
         # Serialize publication by generators sharing this parent. Closing the
         # descriptor releases the lock even if the process is terminated.

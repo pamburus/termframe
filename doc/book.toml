@@ -8,7 +8,8 @@ build-dir = "../target/guide"
 
 [output.html]
 git-repository-url = "https://github.com/pamburus/termframe"
-additional-css = ["guide.css", "ayu-light.css"]
+additional-css = ["guide.css", "ayu-light.css", "theme/gallery.css"]
+additional-js = ["theme/gallery.js"]
 preferred-dark-theme = "ayu"
 no-section-label = true
 site-url = "/termframe/"

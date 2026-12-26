@@ -6,6 +6,9 @@ import subprocess
 import tempfile
 import textwrap
 
+if not __debug__:
+    raise SystemExit("Run the Pages tests with Python assertions enabled.")
+
 workflow = Path(__file__).resolve().parents[2] / ".github/workflows/theme-gallery.yml"
 
 
@@ -16,14 +19,15 @@ def workflow_script(name):
 
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
     def git(*args):
-        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+        subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True)
 
     def export(tag):
         return subprocess.run(
             ["bash", "-e", "-o", "pipefail", "-c", workflow_script("Export the release from trusted history")],
-            cwd=root, env=dict(os.environ, RELEASE_REF="refs/tags/" + tag),
+            cwd=root, env=dict(env, RELEASE_REF="refs/tags/" + tag),
             capture_output=True,
         )
 
@@ -61,7 +65,7 @@ with tempfile.TemporaryDirectory() as temp:
     def check_guide(source="guide-build", revision="guide-build"):
         return subprocess.run(
             ["bash", "-ec", script], cwd=root, capture_output=True,
-            env=dict(os.environ, GUIDE_SHA=source, WORKFLOW_SHA=revision),
+            env=dict(env, GUIDE_SHA=source, WORKFLOW_SHA=revision),
         )
 
     (root / "sample").write_text("unrelated change")
@@ -74,11 +78,13 @@ with tempfile.TemporaryDirectory() as temp:
     git("commit", "-m", "workflow change only")
     assert check_guide(source="HEAD").returncode != 0
     assert check_guide(revision="HEAD").returncode != 0
-    git("tag", "current-build")
-    check_guide("current-build", "current-build").check_returncode()
-    chapter.write_text("second guide")
-    git("commit", "-am", "update guide without a new release")
-    assert check_guide("current-build", "current-build").returncode != 0
+    for source in (chapter, root / "doc/ayu-light.css", root / "doc/theme/header.hbs"):
+        check_guide("HEAD", "HEAD").check_returncode()
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("changed guide input")
+        git("add", "doc")
+        git("commit", "-m", f"update {source.name} without a new release")
+        assert check_guide("HEAD^", "HEAD").returncode != 0, source
 
 print("Release export rejects an unmerged tag and succeeds after merge-back")
 print("Guide check accepts unrelated commits and rejects a stale deployment retry")

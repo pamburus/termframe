@@ -4,10 +4,15 @@
 """Generate synthetic MIT-licensed test fonts. Run with uv run --script generate.py."""
 
 from pathlib import Path
+from struct import pack
 from tempfile import TemporaryDirectory
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
+from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
+from fontTools.ttLib.tables._g_v_a_r import table__g_v_a_r
+from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 DIRECTORY = Path(__file__).resolve().parent
 # A fixed OpenType timestamp makes the generated fixtures reproducible.
@@ -46,6 +51,21 @@ def make_font(name, weight, ascender, characters, *, bold=False, axis=None):
     return font.font
 
 
+class LongOffsetGvar(table__g_v_a_r):
+    """Emit a deliberately odd-length A record using 32-bit offsets."""
+
+    def compileGlyphs_(self, font, axis_tags, shared_indices):
+        glyphs = super().compileGlyphs_(font, axis_tags, shared_indices)
+        index = font.getGlyphID("uni0041")
+        assert len(glyphs[index]) == 18 and glyphs[index].endswith(b"\0")
+        glyphs[index] = glyphs[index][:-1]
+        return glyphs
+
+    @staticmethod
+    def compileOffsets_(offsets):
+        return pack(f">{len(offsets)}I", *offsets), 1
+
+
 def main():
     with TemporaryDirectory(dir=DIRECTORY) as staging:
         staging = Path(staging)
@@ -57,8 +77,29 @@ def main():
         variable = make_font(
             "Variable", 400, 800, " 0AQZ▀▄█", axis=("wght", 100, 400, 800, "Weight")
         )
+        # Widen only A at the upper weight extreme. The last four entries
+        # are phantom points, which keep the advance width constant.
+        variable["gvar"].variations["uni0041"] = [
+            TupleVariation({"wght": (0, 1, 1)}, [(-40, 0), (0, 0), (40, 0)] + [(0, 0)] * 4)
+        ]
+        avar = newTable("avar")
+        avar.segments = {"wght": {-1.0: -1.0, 0.0: 0.0, 0.75: 0.5, 1.0: 1.0}}
+        variable["avar"] = avar
         variable.flavor = "woff2"
         variable.save(staging / "TestVariable.woff2")
+        variable.flavor = None
+        legacy_cmap = CmapSubtable.newSubtable(0)
+        legacy_cmap.platformID = 1
+        legacy_cmap.platEncID = 0
+        legacy_cmap.language = 0
+        legacy_cmap.cmap = {ord(char): f"uni{ord(char):04X}" for char in " 0AQZ"}
+        variable["cmap"].tables = [legacy_cmap]
+        long_gvar = LongOffsetGvar("gvar")
+        long_gvar.version = variable["gvar"].version
+        long_gvar.reserved = variable["gvar"].reserved
+        long_gvar.variations = variable["gvar"].variations
+        variable["gvar"] = long_gvar
+        variable.save(staging / "TestVariableLegacy.ttf")
         for fixture in staging.iterdir():
             fixture.replace(DIRECTORY / fixture.name)
 

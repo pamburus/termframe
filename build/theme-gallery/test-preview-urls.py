@@ -33,11 +33,35 @@ elif '--list-themes=light' not in args:
 """)
     binary.chmod(0o755)
 
+    legacy = subprocess.run(
+        [sys.executable, generator, binary, root / "legacy"], capture_output=True,
+    )
+    assert legacy.returncode != 0 and b"--guide" in legacy.stderr
+    assert not (root / "legacy").exists()
+
+    guide = root / "guide"
+    (guide / "css").mkdir(parents=True)
+    (guide / "index.html").write_text("Guide")
+    (guide / "css/variables-123.css").write_text(".light {}")
+    (guide / "ayu-light-456.css").write_text(".ayu-light {}")
+
+    alias = root / "alias"
+    alias.symlink_to(guide / "css", target_is_directory=True)
+    for parent in (guide, alias):
+        nested = parent / "site"
+        result = subprocess.run(
+            [sys.executable, generator, binary, nested, "--guide", guide], capture_output=True,
+        )
+        assert result.returncode != 0 and b"outside the guide" in result.stderr
+        assert not nested.exists()
+
     def render(site, themes, palette):
         subprocess.run(
-            [sys.executable, generator, binary, root / site],
+            [sys.executable, generator, binary, root / site, "--guide", guide],
             env=dict(os.environ, THEMES=themes, PALETTE=palette), check=True,
         )
+        assert (root / site / "guide/index.html").read_text() == "Guide"
+        assert (root / site / "palette.css").read_text() == ".light {}\n.ayu-light {}"
         catalog = json.loads((root / site / 'catalog.json').read_text())
         return {theme['name']: theme['images']['dark'] for theme in catalog['themes']}
 

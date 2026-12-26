@@ -3,11 +3,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bundled themes · termframe</title>
+<link rel="stylesheet" href="palette.css">
 <link rel="stylesheet" href="gallery.css">
 <script src="gallery.js" type="module"></script>
 <main>
   <header>
-    <a href="https://github.com/pamburus/termframe">termframe</a>
+    <div class="site">
+      <a href="https://github.com/pamburus/termframe">termframe</a>
+      <a href="guide/">Guide</a>
+      <label>Site theme
+        <select id="site-theme">
+          <option value="">Auto</option>
+          <option value="light">Light</option>
+          <option value="rust">Rust</option>
+          <option value="coal">Coal</option>
+          <option value="navy">Navy</option>
+          <option value="ayu">Ayu</option>
+          <option value="ayu-light">Ayu Light</option>
+        </select>
+      </label>
+    </div>
+    <script src="site-theme.js"></script>
     <h1>Bundled themes</h1>
     <p id="version"></p>
   </header>
@@ -17,7 +33,7 @@
   </section>
   <div class="controls">
     <label>Search themes <input id="search" type="search"></label>
-    <label>Appearance
+    <label>Preview appearance
       <select id="mode">
         <option value="">All</option>
         <option value="light">Light</option>

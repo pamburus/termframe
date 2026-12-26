@@ -1,0 +1,14 @@
+<script>
+    // Register the extra choice before mdBook reads the menu in book.js.
+    // The header partial is rendered immediately before the menu.
+    new MutationObserver((_, observer) => {
+        const ayu = document.getElementById("mdbook-theme-ayu");
+        if (!ayu) return;
+        observer.disconnect();
+        const item = ayu.parentElement.cloneNode(true);
+        const button = item.querySelector("button");
+        button.id = "mdbook-theme-ayu-light";
+        button.textContent = "Ayu Light";
+        ayu.parentElement.after(item);
+    }).observe(document.body, { childList: true, subtree: true });
+</script>

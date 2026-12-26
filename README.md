@@ -253,6 +253,8 @@ The `initial` value in dimension configuration:
 
 ### Bundled Themes
 
+Browse the [bundled theme gallery](https://pamburus.github.io/termframe/) to preview and compare themes.
+
 Run `termframe --list-themes` to see the bundled themes. They come from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) and are kept in sync with it, so any release can add, change, rename or remove a bundled theme. Only the default theme, `one-double`, is guaranteed to stay available. To keep using a theme that may go away, copy its file from [`assets/themes`](assets/themes) into your themes folder as a [custom theme](#custom-themes).
 
 ### Custom Themes

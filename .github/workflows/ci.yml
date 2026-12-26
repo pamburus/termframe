@@ -87,7 +87,7 @@ jobs:
         if: env.RUN_BUILD_CHECKS == 'true' || matrix.platform == 'linux'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && 2 || 1 }}
+          fetch-depth: ${{ matrix.platform == 'linux' && github.event_name == 'pull_request' && (github.head_ref == 'update-themes' || github.head_ref == 'security-update' || github.event.pull_request.user.login == 'renovate[bot]') && 2 || 1 }}
 
       - name: Install Python
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
@@ -104,6 +104,18 @@ jobs:
           cache-dependency-glob: |
             scripts/*.py
             justfile
+
+      - name: Check the dependency update version against its base
+        if: >-
+          env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux' &&
+          github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+          (github.head_ref == 'security-update' || github.event.pull_request.user.login == 'renovate[bot]')
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- Cargo.toml Cargo.lock tools/tidy-themes/Cargo.toml; then
+            scripts/dependency-version.py check HEAD^1 "$BRANCH"
+          fi
 
       # Theme updates bump the version the way `just bump` does, at the level that the theme changes call for.
       - name: Check the theme update version against its base
@@ -299,9 +311,17 @@ jobs:
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just test-scripts
 
+      - name: Install cargo-edit for the dependency version fixture
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-edit@0.13.13
+
       - name: Test dependency repair
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
-        run: bash build/ci/test-security-update.sh
+        run: |
+          bash build/ci/test-security-update.sh
+          bash build/ci/test-dependency-version.sh
 
 
       - name: Test PR path classification

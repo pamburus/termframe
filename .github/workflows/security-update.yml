@@ -24,6 +24,8 @@ jobs:
     name: Fix vulnerable dependencies
     runs-on: ubuntu-26.04
     env:
+      # renovate: datasource=crate depName=cargo-edit
+      CARGO_EDIT_VERSION: "0.13.13"
       # renovate: datasource=crate depName=cargo-audit
       CARGO_AUDIT_VERSION: "0.23.0"
     steps:
@@ -57,7 +59,26 @@ jobs:
 
       - name: Update vulnerable crates
         id: update
-        run: bash build/ci/security-update.sh
+        run: |
+          bash build/ci/security-update.sh
+          lockfile=$(git diff --name-only HEAD -- Cargo.lock)
+          echo "lockfile=$lockfile" >> "$GITHUB_OUTPUT"
+
+      - name: Install uv
+        if: steps.update.outputs.resolved == 'true' && steps.update.outputs.lockfile == 'Cargo.lock'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install cargo-edit
+        if: steps.update.outputs.resolved == 'true' && steps.update.outputs.lockfile == 'Cargo.lock'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-edit@${{ env.CARGO_EDIT_VERSION }}
+
+      - name: Bump the version for fixes built into termframe
+        if: steps.update.outputs.resolved == 'true' && steps.update.outputs.lockfile == 'Cargo.lock'
+        run: scripts/dependency-version.py apply HEAD security-update
 
       - name: Create pull request
         id: create-pr

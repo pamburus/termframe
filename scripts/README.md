@@ -6,6 +6,10 @@ This directory contains development tools for the termframe project.
 
 The [uv](https://docs.astral.sh/uv/) script behind `just bump`; see [Versioning](../CONTRIBUTING.md#versioning) for its rules and `--help` for its usage. Its tests are in [`test-bump-version.py`](test-bump-version.py), run by `just test-scripts`.
 
+## dependency-version.py
+
+Renovate and security updates run this script to bump the version when the normal or build dependencies of termframe change. Renovate records the update type in the branch prefix. Security fixes use the resolved versions. CI checks both Cargo files against the same base and [versioning rules](../CONTRIBUTING.md#dependency-updates).
+
 ## theme-changes.py
 
 The [uv](https://docs.astral.sh/uv/) script behind the theme update workflow: it tells the level for `just bump` from the deleted themes and writes the pull request body listing the added, updated and deleted themes; see `--help` for its usage. Its tests are in [`test-theme-changes.py`](test-theme-changes.py), run by `just test-scripts`.

@@ -33,6 +33,7 @@ pub(crate) fn scripts() -> Result<()> {
     for script in [
         "test-bump-version.py",
         "test-coverage-diff-analysis.py",
+        "test-dependency-version.py",
         "test-theme-changes.py",
     ] {
         python::script(&format!("scripts/{script}"), &[])?;

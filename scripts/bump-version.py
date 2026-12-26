@@ -55,17 +55,28 @@ def next_prerelease(current: Version, level: str) -> Version:
 
 def current_version() -> Version:
     """Read the version of the package from `cargo metadata`."""
-    output = subprocess.run(
-        ["cargo", "metadata", "--no-deps", "--format-version", "1"],
-        check=True,
-        stdout=subprocess.PIPE,
-        encoding="utf-8",
-    ).stdout
+    try:
+        output = subprocess.run(
+            ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+            check=True,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+        ).stdout
+    except subprocess.CalledProcessError as error:
+        msg = f"cargo metadata failed with exit code {error.returncode}"
+        raise BumpError(msg) from error
+    except OSError as error:
+        msg = f"cannot run cargo metadata: {error}"
+        raise BumpError(msg) from error
     versions = [package["version"] for package in json.loads(output)["packages"] if package["name"] == PACKAGE]
     if not versions:
         msg = f"package {PACKAGE} not found in cargo metadata"
         raise BumpError(msg)
-    return Version.parse(versions[0])
+    try:
+        return Version.parse(versions[0])
+    except ValueError as error:
+        msg = f"invalid {PACKAGE} version in cargo metadata: {versions[0]!r}"
+        raise BumpError(msg) from error
 
 
 def main() -> None:

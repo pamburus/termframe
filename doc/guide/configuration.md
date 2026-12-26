@@ -1,5 +1,27 @@
 # Configuration files
 
+## Save a preset
+
+Create `docs.toml` with just the settings you want to change.
+
+```toml
+mode = "light"
+
+[terminal]
+width = 96
+height = "auto"
+
+[animation]
+fps = 10
+max-idle = 2
+```
+
+```sh
+termframe --config docs.toml -o help.svg -- termframe --help
+```
+
+## Configuration folders
+
 [Browse the built-in settings](https://github.com/pamburus/termframe/blob/main/assets/config.toml)
 
 Use TOML, YAML or JSON. For example, save `config.toml` in the user folder.

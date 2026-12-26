@@ -81,7 +81,10 @@ def generate(binary, output, config_home):
     (output / "catalog.json").write_text(
         json.dumps(dict(version=version, themes=themes), ensure_ascii=False), encoding="utf-8",
     )
-    for filename in ("index.html", "gallery.js", "gallery.css", "site-theme.js"):
+    # Keep catalog and preview URLs stable for open tabs.
+    (output / "themes").mkdir()
+    shutil.copyfile(Path(__file__).with_name("index.html"), output / "themes/index.html")
+    for filename in ("gallery.js", "gallery.css", "site-theme.js"):
         shutil.copyfile(Path(__file__).with_name(filename), output / filename)
     print(f"{version}: {len(themes)} themes, {sum(len(t['images']) for t in themes)} SVGs, {size:,} SVG bytes")
 
@@ -90,7 +93,7 @@ def include_guide(guide, site):
     # mdBook fingerprints the stylesheets. Require exactly one copy of each.
     variables, = guide.glob("css/variables-*.css")
     ayu_light, = guide.glob("ayu-light-*.css")
-    shutil.copytree(guide, site / "guide")
+    shutil.copytree(guide, site)
     (site / "palette.css").write_bytes(variables.read_bytes() + b"\n" + ayu_light.read_bytes())
 
 
@@ -121,7 +124,6 @@ if __name__ == "__main__":
         tempfile.TemporaryDirectory(prefix=".theme-gallery-", dir=output.parent) as staging,
     ):
         site = Path(staging) / "site"
-        site.mkdir()
         include_guide(args.guide, site)
         generate(args.binary.resolve(), site, Path(config_home))
         # Serialize publication by generators sharing this parent. Closing the

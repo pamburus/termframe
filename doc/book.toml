@@ -11,3 +11,14 @@ git-repository-url = "https://github.com/pamburus/termframe"
 additional-css = ["guide.css", "ayu-light.css"]
 preferred-dark-theme = "ayu"
 no-section-label = true
+site-url = "/termframe/"
+
+[output.html.redirect]
+"guide/index.html" = "../"
+"guide/start.html" = "../start.html"
+"guide/screenshots.html" = "../screenshots.html"
+"guide/recordings.html" = "../recordings.html"
+"guide/sample.html" = "../sample.html"
+"guide/configuration.html" = "../configuration.html"
+"guide/appearance.html" = "../appearance.html"
+"guide/print.html" = "../print.html"

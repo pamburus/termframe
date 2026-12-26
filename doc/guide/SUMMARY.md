@@ -3,6 +3,8 @@
 
 [Getting started](start.md)
 
+- [Installation](install.md)
+
 # Capture
 
 - [Screenshots](screenshots.md)
@@ -13,3 +15,7 @@
 
 - [Configuration](configuration.md)
 - [Themes and windows](appearance.md)
+
+# Reference
+
+- [Command line](commands.md)

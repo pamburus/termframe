@@ -1,18 +1,23 @@
+<!-- markdownlint-disable MD041 -->
+![termframe](banner.svg)
+
 # Getting started
 
-Turn a command into a screenshot or a terminal session into a looping SVG.
+Turn a command into an SVG or PNG screenshot. Record a terminal session as a looping SVG.
 
-[Install termframe](https://github.com/pamburus/termframe#installation) · [Browse the theme gallery](https://pamburus.github.io/termframe/)
+[Install termframe](install.md) · [Browse themes](themes/) · [Command reference](commands.md)
 
 ## Take your first screenshot
 
-Run this in a Git repository. Open **history.svg** to see the command and its output.
+Capture the installed version and the command that printed it.
 
 ```sh
-termframe --show-command -W auto -H auto -o history.svg -- git log --oneline -5
+termframe --show-command -W auto -H auto -o version.svg -- termframe --version
 ```
 
-Change the extension to **.png** for a raster image. [Choose a size and resolution →](screenshots.md)
+Open **version.svg** in a browser. Change the extension to **.png** for a raster image.
+
+[Capture styled text, size the window or adjust PNG resolution →](screenshots.md)
 
 ## Animate a session
 
@@ -22,8 +27,8 @@ Export a recording from asciinema or termsvg.
 termframe --cast session.cast -o demo.svg
 ```
 
-[Record live or adjust playback →](recordings.md)
+[Record live](recordings.md#record-live) · [Adjust playback](recordings.md#adjust-playback) · [Try a Python animation](sample.md)
 
 ## Make it yours
 
-Pick a [theme and window style](appearance.md), then [save your settings](configuration.md) to reuse them across commands.
+Pick a [theme and window style](appearance.md), then [save a preset](configuration.md) to reuse across commands.

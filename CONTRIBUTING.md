@@ -260,7 +260,25 @@ Edit the Markdown chapters in [doc/guide](doc/guide/SUMMARY.md). With
 [mdBook 0.5.4](https://github.com/rust-lang/mdBook/releases/tag/v0.5.4),
 run `mdbook serve doc` for a live preview or `mdbook build doc` to write
 the static site to `target/guide`. The theme gallery workflow publishes
-the guide from main under `/termframe/guide/` alongside the release gallery.
+the guide from main at `/termframe/` and the release gallery at
+`/termframe/themes/`. Keep redirects for existing chapter URLs in `doc/book.toml`.
+
+The live preview includes just the book. To follow gallery links locally,
+build the book first, then run these commands on Unix with termframe on
+your path. The generator requires a new output directory.
+
+```sh
+(
+  set -e
+  mdbook build doc
+  preview=$(mktemp -d)
+  trap 'rm -rf -- "$preview"' EXIT
+  python3 build/theme-gallery/generate.py "$(command -v termframe)" "$preview/termframe" --guide target/guide
+  python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
+)
+```
+
+Open [the combined preview](http://127.0.0.1:8000/termframe/).
 
 ## Help screenshots
 

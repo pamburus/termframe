@@ -1,10 +1,17 @@
 # Screenshots
 
-Capture a command with its prompt or pipe in styled text.
+Capture a command with its prompt and syntax highlighting, or pipe in styled text. The filename selects the format.
 
 ```sh
 termframe --show-command -o files.svg -- ls -la
 printf '\033[1;32mBuild passed\033[0m\n' | termframe -W auto -H auto -o build.png
+```
+
+Use `--command-prompt` for a custom prompt and `--syntax-theme` to color the command.
+
+```sh
+termframe --show-command --command-prompt '$ ' --syntax-theme rosepine-moon \
+  -o version.svg -- termframe --version
 ```
 
 ## Terminal size

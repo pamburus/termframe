@@ -12,6 +12,9 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "build",
   "semanticCommitScope": "deps",
+  "gitIgnoredAuthors": [
+    "234988995+missionis[bot]@users.noreply.github.com"
+  ],
   "prConcurrentLimit": 1,
   "schedule": [
     "* */6 * * *"
@@ -74,6 +77,18 @@
       "addLabels": [
         "rust"
       ]
+    },
+    {
+      "description": "Tell the version workflow which Cargo updates need a minor bump",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "major"],
+      "additionalBranchPrefix": "cargo-minor-"
+    },
+    {
+      "description": "Keep patch and Git updates at patch level even if transitive versions change",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch", "digest", "pinDigest"],
+      "additionalBranchPrefix": "cargo-patch-"
     },
     {
       "description": "Label dependency updates of the uv scripts",

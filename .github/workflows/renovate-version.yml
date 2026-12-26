@@ -1,0 +1,99 @@
+name: Bump version for Renovate
+
+on:
+  pull_request_target:
+    branches: [main, release/**]
+    paths: [Cargo.toml, Cargo.lock, tools/tidy-themes/Cargo.toml]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  bump:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.actor == 'renovate[bot]' && startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-26.04
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: ${{ github.head_ref }}
+      # renovate: datasource=crate depName=cargo-edit
+      CARGO_EDIT_VERSION: "0.13.13"
+    steps:
+      - name: Checkout trusted base and history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Renovate rebases stale branches. Only accept Cargo data on top of this exact base.
+      - name: Validate Renovate changes
+        id: validate
+        run: |
+          tracking="refs/remotes/origin/$BRANCH"
+          remote=$(git for-each-ref --format='%(objectname) %(refname)' "$tracking")
+          if [[ "$remote" != "$HEAD_SHA $tracking" ]]; then
+            echo "Skipping superseded Renovate event"
+            exit 0
+          fi
+          git merge-base --is-ancestor "$BASE" "$HEAD_SHA"
+          git diff --exit-code --no-renames "$BASE" "$HEAD_SHA" -- . \
+            ':!Cargo.lock' ':!Cargo.toml' ':!tools/*/Cargo.toml' ':!tools/tasks/Cargo.lock'
+          git switch --detach "$HEAD_SHA"
+          echo "current=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install uv
+        if: steps.validate.outputs.current == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Install cargo-edit
+        if: steps.validate.outputs.current == 'true'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-edit@${{ env.CARGO_EDIT_VERSION }}
+
+      - name: Bump the version for crates built into termframe
+        if: steps.validate.outputs.current == 'true'
+        id: bump
+        run: |
+          scripts/dependency-version.py apply "$BASE" "$BRANCH"
+          if ! git diff --quiet -- Cargo.toml Cargo.lock; then
+            git config user.name 'missionis[bot]'
+            git config user.email '234988995+missionis[bot]@users.noreply.github.com'
+            git commit -m 'build(deps): bump version for dependency update' -- Cargo.toml Cargo.lock
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # An App push runs CI again on the bumped head.
+      - name: Generate GitHub App Token
+        if: steps.bump.outputs.changed == 'true'
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Push only if Renovate has not replaced the branch
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          ref="refs/heads/$BRANCH"
+          if ! git -c credential.helper='!gh auth git-credential' push --force-with-lease="$ref:$HEAD_SHA" origin "HEAD:$ref"; then
+            # The server may have accepted the push before the connection failed.
+            git fetch --no-tags origin "$ref"
+            test "$(git rev-parse FETCH_HEAD^)" = "$HEAD_SHA"
+            test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse HEAD^{tree})"
+          fi

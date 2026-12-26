@@ -39,19 +39,19 @@ pub trait Convert<T> {
     fn convert(&self) -> T;
 }
 
-impl Convert<render::FontWeight> for config::FontWeight {
-    fn convert(&self) -> render::FontWeight {
+impl Convert<font::FontWeight> for config::FontWeight {
+    fn convert(&self) -> font::FontWeight {
         match self {
-            config::FontWeight::Normal => render::FontWeight::Normal,
-            config::FontWeight::Bold => render::FontWeight::Bold,
-            config::FontWeight::Fixed(weight) => render::FontWeight::Fixed(*weight),
+            config::FontWeight::Normal => font::FontWeight::Normal,
+            config::FontWeight::Bold => font::FontWeight::Bold,
+            config::FontWeight::Fixed(weight) => font::FontWeight::Fixed(*weight),
         }
     }
 }
 
-impl Convert<render::FontWeights> for config::FontWeights {
-    fn convert(&self) -> render::FontWeights {
-        render::FontWeights {
+impl Convert<font::FontWeights> for config::FontWeights {
+    fn convert(&self) -> font::FontWeights {
+        font::FontWeights {
             normal: self.normal.convert(),
             bold: self.bold.convert(),
             faint: self.faint.convert(),

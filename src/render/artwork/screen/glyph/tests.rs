@@ -1,6 +1,7 @@
-use super::super::super::tests::Sample;
 use super::*;
+use crate::font::find_matching_font;
 use crate::render::PaintOptions;
+use crate::render::tests::Sample;
 use itertools::Itertools;
 use termwiz::surface::{Change, Surface};
 
@@ -25,20 +26,32 @@ fn test_subclusters_plain() {
     let cluster = &clusters[0];
     assert_eq!(cluster.width, 2);
     assert_eq!(&cluster.text, "a ");
-    let subclusters =
-        subdivide(line, cluster, &options.font, options.drawing.builtin_glyphs).collect_vec();
+    let subclusters = subdivide(
+        line,
+        cluster,
+        &options.font,
+        options.drawing.builtin_glyphs,
+        find_matching_font,
+    )
+    .collect_vec();
     assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "a ");
-    assert_eq!(subclusters[0].1, 0..2);
+    assert_eq!(subclusters[0].text, "a ");
+    assert_eq!(subclusters[0].range, 0..2);
 
     let cluster = &clusters[1];
     assert_eq!(cluster.width, 3);
     assert_eq!(&cluster.text, "   ");
-    let subclusters =
-        subdivide(line, cluster, &options.font, options.drawing.builtin_glyphs).collect_vec();
+    let subclusters = subdivide(
+        line,
+        cluster,
+        &options.font,
+        options.drawing.builtin_glyphs,
+        find_matching_font,
+    )
+    .collect_vec();
     assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "   ");
-    assert_eq!(subclusters[0].1, 2..5);
+    assert_eq!(subclusters[0].text, "   ");
+    assert_eq!(subclusters[0].range, 2..5);
 }
 
 #[test]
@@ -57,8 +70,13 @@ fn test_subclusters_skip_builtin_glyphs() {
         &clusters[0],
         &options.font,
         options.drawing.builtin_glyphs,
+        find_matching_font,
     )
     .collect_vec();
+    let subclusters = subclusters
+        .into_iter()
+        .map(|part| (part.text, part.range))
+        .collect_vec();
     assert_eq!(subclusters, [("a", 0..1), ("b", 2..3), ("c", 5..6)]);
 }
 
@@ -83,11 +101,17 @@ fn test_subclusters_combining_characters() {
     let cluster = &clusters[0];
     assert_eq!(cluster.width, 2);
     assert_eq!(&cluster.text, "◌́ ");
-    let subclusters =
-        subdivide(line, cluster, &options.font, options.drawing.builtin_glyphs).collect_vec();
+    let subclusters = subdivide(
+        line,
+        cluster,
+        &options.font,
+        options.drawing.builtin_glyphs,
+        find_matching_font,
+    )
+    .collect_vec();
     assert_eq!(subclusters.len(), 1);
-    assert_eq!(subclusters[0].0, "◌\u{301} ");
-    assert_eq!(subclusters[0].1, 0..2);
+    assert_eq!(subclusters[0].text, "◌\u{301} ");
+    assert_eq!(subclusters[0].range, 0..2);
 }
 
 #[test]

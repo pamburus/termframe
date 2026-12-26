@@ -117,19 +117,19 @@ impl App {
         };
         let window = WindowStyleConfig::load_hybrid(&settings.window.style)?.window;
 
-        let appearance = Appearance {
+        let mut appearance = Appearance {
             drawing: (&settings).into(),
             theme,
             window,
             mode,
         };
-        let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
         if let Some((source, request)) = opt.animation() {
             let options = animate::Options {
                 appearance,
                 env: &settings.env,
                 timing: settings.animation,
             };
+            let fonts = |text: &str| font::prepare(&settings, text, |file| self.load_font(file));
             return match source {
                 cli::AnimationSource::CastStdin => animate::run_redirected_cast(
                     request,
@@ -159,6 +159,24 @@ impl App {
             };
         }
 
+        let title_families =
+            font::family_stack(&appearance.window.title.font.family, &settings.fonts);
+        appearance
+            .window
+            .title
+            .font
+            .family
+            .clone_from(&title_families);
+
+        let output = opt.output();
+        let png = match opt.output_format() {
+            cli::OutputFormat::Svg => None,
+            cli::OutputFormat::Png => Some(termframe::render::png::Options::new(
+                opt.scale,
+                opt.base_dpi,
+            )?),
+        };
+
         let mut reader;
         let source = if let Some(program) = opt.command.as_deref() {
             screenshot::Source::Command {
@@ -176,22 +194,36 @@ impl App {
             screenshot::Source::Redirected(&mut reader)
         };
 
-        let output = opt.output();
-        screenshot::run(
-            screenshot::Request {
-                source,
-                width: opt.width,
-                height: opt.height,
-                title: opt.title,
-                output,
-            },
-            screenshot::Options {
-                appearance,
-                env: settings.env.clone(),
-                syntax: settings.syntax.clone(),
-            },
-            fonts,
-        )
+        let request = screenshot::Request {
+            source,
+            width: opt.width,
+            height: opt.height,
+            title: opt.title,
+            output,
+        };
+        let options = screenshot::Options {
+            appearance,
+            env: settings.env.clone(),
+            syntax: settings.syntax.clone(),
+        };
+        if let Some(png) = png {
+            screenshot::run_png(
+                request,
+                options,
+                |text, title| {
+                    font::prepare_for_raster(&settings, text, title, &title_families, |file| {
+                        self.load_font(file)
+                    })
+                },
+                png,
+            )
+        } else {
+            screenshot::run(request, options, |text, title| {
+                font::prepare_for_svg(&settings, text, title, &title_families, |file| {
+                    self.load_font(file)
+                })
+            })
+        }
     }
 
     /// Loads a font file from a given path or URL

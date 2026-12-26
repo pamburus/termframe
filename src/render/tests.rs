@@ -3,8 +3,11 @@ use std::rc::Rc;
 use termwiz::color::SrgbaTuple;
 
 use crate::render::{
-    CharSet, FontFace, FontMetrics, FontOptions, FontStyle, FontWeight, FontWeights,
+    CharSet, DrawingOptions, FontFace, FontMetrics, FontOptions, FontStyle, FontWeight,
+    FontWeights, PaintOptions, Theme,
 };
+
+use crate::config::{PaddingOption, mode::Mode, winstyle::WindowStyleConfig};
 
 // Define a mock CharSet for testing since we can't access the internal one
 #[derive(Debug)]
@@ -92,7 +95,7 @@ fn test_font_options() {
 fn test_font_weight_range() {
     // Test FontWeight range method
     assert_eq!(FontWeight::Normal.range(), (400, 400));
-    assert_eq!(FontWeight::Bold.range(), (600, 600));
+    assert_eq!(FontWeight::Bold.range(), (700, 700));
     assert_eq!(FontWeight::Fixed(400).range(), (400, 400));
     assert_eq!(FontWeight::Variable(300, 700).range(), (300, 700));
 }
@@ -109,4 +112,63 @@ fn test_color_conversion() {
     let color: Color = crate::Convert::convert(&rgba);
     let rgba8 = color.to_rgba8();
     assert_eq!((rgba8[0], rgba8[1], rgba8[2], rgba8[3]), (0, 255, 0, 255));
+}
+
+pub(super) trait Sample {
+    fn sample() -> Self;
+}
+
+impl Sample for PaintOptions {
+    fn sample() -> Self {
+        PaintOptions {
+            drawing: test_drawing(),
+            font: FontOptions {
+                family: vec!["Monospace".to_string()],
+                size: 12.0,
+                metrics: FontMetrics {
+                    width: 0.6,
+                    ascender: 0.8,
+                    descender: -0.2,
+                },
+                faces: vec![],
+                weights: FontWeights {
+                    normal: FontWeight::Normal,
+                    bold: FontWeight::Bold,
+                    faint: FontWeight::Normal,
+                },
+            },
+            theme: Rc::new(Theme {
+                bg: Color::from_rgba8(255, 255, 255, 255),
+                fg: Color::from_rgba8(0, 0, 0, 255),
+                bright_fg: None,
+                palette: Default::default(),
+            }),
+            window: WindowStyleConfig::default().window,
+            title: Some("Sample Title".to_string()),
+            mode: Mode::Light,
+        }
+    }
+}
+
+pub(super) fn test_drawing() -> DrawingOptions {
+    DrawingOptions {
+        padding: PaddingOption::Symmetric {
+            horizontal: 0.8.into(),
+            vertical: 0.6.into(),
+        }
+        .resolve(),
+        line_height: 1.2.into(),
+        faint_opacity: 0.5.into(),
+        background_opacity: 1.0.into(),
+        bold_is_bright: false,
+        builtin_glyphs: true,
+        stroke: Some(0.025.into()),
+        precision: 3,
+        var_palette: false,
+        window: crate::render::WindowOptions {
+            enabled: true,
+            shadow: true,
+            margin: None,
+        },
+    }
 }

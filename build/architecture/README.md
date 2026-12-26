@@ -11,7 +11,8 @@ once the tool is installed.
 
 | Activation | Source | Forbidden destination | Permitted example |
 | --- | --- | --- | --- |
-| #986, #987, #990, #1033 | `src/render/svg/screen.rs` and `src/render/svg/screen/` (including #1039) | Playback, animated composition, cast, workflows and configuration parsing (including full Settings) | `render/svg/animation.rs` consumes `CapturedPlayback` and calls `screen::paint` |
+| #986, #987, #990, #1033 | `src/render/artwork/screen.rs` and `src/render/artwork/screen/` (including #1039) | Playback, animated composition, cast, workflows and configuration parsing (including full Settings) | `render/svg/animation.rs` consumes `CapturedPlayback` and calls the shared compositor |
+| #1072 | Shared artwork, SVG exporter, PNG exporter | Artwork depending on either exporter, or one exporter depending on the other | Both exporters consume `render::artwork` |
 | #992, #1037 | Capture, cast decoding and still/cast workflows | Process stdin selection | `main.rs` supplies stdin; `app::input` opens selected files; the live recorder owns terminal I/O |
 | #986 | `src/animation.rs` and `src/animation/` | `crate::render`, including SVG and CSS | `render/svg/animation.rs` imports `CapturedPlayback` |
 | #980, #1008 | `src/app/screenshot.rs` and `src/app/screenshot/` | Animation workflow (`app::animate` and the root compatibility path) | Animation uses the neutral `appearance::Appearance`, as does screenshot |

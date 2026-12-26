@@ -37,21 +37,22 @@ pub struct WindowLayers {
     pub shape: element::Rectangle,
     /// Vertical origin of the terminal inside the window.
     pub terminal_top: f32,
+    pub(super) visible_title: Option<String>,
 }
 
 /// Window artwork prepared for one stationary window around multiple screens.
-pub(super) struct SharedWindow {
-    pub(super) size: (f32, f32),
-    pub(super) transform: String,
-    pub(super) backdrop: element::Group,
-    pub(super) viewport: TerminalViewport,
-    pub(super) overlay: element::Group,
+pub(in crate::render) struct SharedWindow {
+    pub(in crate::render) size: (f32, f32),
+    pub(in crate::render) transform: String,
+    pub(in crate::render) backdrop: element::Group,
+    pub(in crate::render) viewport: TerminalViewport,
+    pub(in crate::render) overlay: element::Group,
 }
 
-pub(super) struct TerminalViewport {
-    pub(super) top: f32,
-    pub(super) clip: element::ClipPath,
-    pub(super) clip_path: String,
+pub(in crate::render) struct TerminalViewport {
+    pub(in crate::render) top: f32,
+    pub(in crate::render) clip: element::ClipPath,
+    pub(in crate::render) clip_path: String,
 }
 
 impl WindowLayers {
@@ -80,7 +81,7 @@ impl WindowLayers {
     }
 
     /// Prepares the window around independently painted terminal backgrounds and screens.
-    pub(super) fn into_shared(mut self, clip_id: &str) -> SharedWindow {
+    pub(in crate::render) fn into_shared(mut self, clip_id: &str) -> SharedWindow {
         // Only the header keeps the window background. The divider straddles the
         // screen's top edge and must be painted above the clipped terminal.
         let divider = self.divider.take();
@@ -106,9 +107,13 @@ impl WindowLayers {
     }
 
     /// Returns the window with the screen inside it.
-    pub(super) fn around(&self, screen: element::SVG) -> element::Group {
-        self.overlay(self.underlay(element::Group::new()).add(screen))
-            .set("transform", self.transform.as_str())
+    pub(in crate::render) fn around(&self, screen: element::SVG) -> (element::Group, usize) {
+        let underlay = self.underlay(element::Group::new());
+        let terminal_index = underlay.get_children().map_or(0, |children| children.len());
+        let group = self
+            .overlay(underlay.add(screen))
+            .set("transform", self.transform.as_str());
+        (group, terminal_index)
     }
 }
 ///
@@ -122,7 +127,7 @@ impl WindowLayers {
 /// # Returns
 ///
 /// The width available for centered text after accounting for buttons on both sides.
-pub(super) fn calculate_available_width_for_centered_text(
+pub(in crate::render) fn calculate_available_width_for_centered_text(
     width: f32,
     button_cfg: &crate::config::winstyle::WindowButtons,
     font_size: f32,
@@ -154,7 +159,7 @@ pub(super) fn calculate_available_width_for_centered_text(
 ///
 /// Returns a width multiplier relative to the average character width.
 /// Most characters are ~1.0x, but some like 'i', 'l', 'm', 'w' have different widths.
-pub(super) fn estimate_char_width(ch: char) -> f32 {
+pub(in crate::render) fn estimate_char_width(ch: char) -> f32 {
     match ch {
         // Very narrow characters (about 0.4x)
         'i' | 'j' | 'l' | '!' | ',' | '.' | ':' | ';' | '\'' | '"' => 0.4,
@@ -180,7 +185,7 @@ pub(super) fn estimate_char_width(ch: char) -> f32 {
 ///
 /// The original text if it fits, or a truncated version with ellipsis if it doesn't.
 /// Returns empty string if available_width is too small.
-pub(super) fn trim_text_to_width(
+pub(in crate::render) fn trim_text_to_width(
     text: &str,
     available_width: f32,
     char_width: f32,
@@ -252,7 +257,7 @@ pub(super) fn trim_text_to_width(
 /// Creates an SVG representation of a window with the given options.
 ///
 /// The ids of its definitions start with `scope`.
-pub(super) fn make_window(
+pub(in crate::render) fn make_window(
     opt: &PaintOptions,
     bg: &Color,
     margin: Padding,
@@ -395,6 +400,7 @@ pub(super) fn make_window(
 
     let hh2 = (opt.window.header.height / 2.0).r2p(fp);
 
+    let mut visible_title = None;
     // title
     if let Some(title) = &opt.title {
         let cfg = &opt.window.title;
@@ -419,7 +425,12 @@ pub(super) fn make_window(
                 .set("font-size", cfg.font.size.r2p(fp))
                 .set(
                     "font-family",
-                    xml_text(&cfg.font.family.join(", "), "title font family", "").into_owned(),
+                    xml_text(
+                        &super::font::css_family_list(&cfg.font.family),
+                        "title font family",
+                        "",
+                    )
+                    .into_owned(),
                 )
                 .set("text-anchor", "middle")
                 .set("dominant-baseline", "central");
@@ -430,6 +441,7 @@ pub(super) fn make_window(
                 );
             });
             decorations.push(title_elem.into());
+            visible_title = Some(title);
         }
     }
 
@@ -484,6 +496,7 @@ pub(super) fn make_window(
         border: [outer, inner],
         shape: body(),
         terminal_top: header.height.r2p(fp),
+        visible_title,
     }
 }
 
@@ -497,7 +510,11 @@ pub(super) fn make_window(
 /// # Returns
 ///
 /// A `Group` element containing the window buttons.
-pub(super) fn make_buttons(opt: &PaintOptions, width: f32, scope: &str) -> element::Group {
+pub(in crate::render) fn make_buttons(
+    opt: &PaintOptions,
+    width: f32,
+    scope: &str,
+) -> element::Group {
     let cfg = &opt.window.buttons;
     let fp = opt.drawing.precision; // floating point precision
 

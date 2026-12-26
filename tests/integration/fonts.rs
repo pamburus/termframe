@@ -1,5 +1,7 @@
 use base64::prelude::*;
+use png::{ColorType, Decoder, OutputInfo};
 use termframe::font::{FontFile, Location};
+use tiny_skia::Pixmap;
 use url::Url;
 
 use crate::support::termframe::{Termframe, has_line, repo_file};
@@ -353,4 +355,522 @@ fn test_font_file_load_file_url() {
 
     std::fs::copy(repo_file(LOCAL_FONT), path).unwrap();
     assert!(FontFile::load_url(url).is_ok());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn generic_family_discovers_installed_color_emoji() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("input.ansi");
+    let output = dir.path().join("emoji.png");
+    std::fs::write(&input, "🏹").unwrap();
+    let (_, errors) = Termframe::new([
+        "--window=false",
+        "--background-opacity",
+        "0",
+        "--font-family",
+        "monospace",
+        "-W",
+        "4",
+        "-H",
+        "1",
+        "-o",
+    ])
+    .arg(&output)
+    .stdin_file(&input)
+    .success();
+    assert!(!errors.contains("font not found"), "{errors}");
+    let image = Pixmap::decode_png(&std::fs::read(output).unwrap()).unwrap();
+    assert!(
+        image
+            .pixels()
+            .iter()
+            .any(|pixel| { pixel.alpha() > 128 && pixel.red().abs_diff(pixel.blue()) > 50 })
+    );
+}
+
+#[test]
+fn png_renders_embedded_fonts_and_window() {
+    use std::io::Cursor;
+
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let input = dir.path().join("input.ansi");
+    let render = |text: &str, name: &str, options: &[&str]| {
+        std::fs::write(&input, text).unwrap();
+        let path = dir.path().join(name);
+        let command = Termframe::new([
+            "--mode",
+            "dark",
+            "--font-family",
+            "Fixture Mono",
+            "--config",
+        ])
+        .arg(&config)
+        .arg("-W")
+        .arg("12")
+        .arg("-H")
+        .arg("1")
+        .arg("-o")
+        .arg(&path)
+        .stdin_file(&input);
+        let stdout = options
+            .iter()
+            .fold(command, |command, arg| command.arg(arg))
+            .stdout();
+        assert!(stdout.is_empty());
+        let bytes = std::fs::read(path).unwrap();
+        let mut reader = Decoder::new(Cursor::new(bytes)).read_info().unwrap();
+        let density = reader.info().pixel_dims.unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+        let frame = reader.next_frame(&mut pixels).unwrap();
+        pixels.truncate(frame.buffer_size());
+        if frame.color_type == ColorType::Rgba {
+            assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] == 0));
+        } else {
+            panic!("window screenshot lost its transparent margins");
+        }
+        (pixels, density.xppu, frame)
+    };
+
+    let (empty, _, _) = render("", "empty.png", &["--scale", "2"]);
+    let (regular, density, frame) = render("A", "screen.png", &["--scale", "1"]);
+    let (scaled, scaled_density, scaled_frame) = render("A", "scaled.png", &[]);
+    let (custom, custom_density, _) =
+        render("A", "custom.png", &["--scale", "2", "--base-dpi", "96"]);
+    let (decorated, _, _) = render("\x1b[4mA\x1b[0m", "decorated.png", &["--scale", "2"]);
+    let (same_outline, _, _) = render(
+        "Q",
+        "same-outline.png",
+        &["--scale", "2", "--base-dpi", "72"],
+    );
+    let (quadruple, quadruple_density, quadruple_frame) =
+        render("A", "quadruple.png", &["--scale", "4"]);
+    let (fractional, fractional_density, fractional_frame) =
+        render("A", "fractional.png", &["--scale", "1.5"]);
+    assert_eq!(density, 2835);
+    assert_eq!(scaled_density, 5669);
+    assert_eq!(custom_density, 7559);
+    assert_eq!(quadruple_density, 11339);
+    assert_eq!(fractional_density, 4252);
+    for (scaled, ratio) in [
+        (&scaled_frame, 2.0),
+        (&quadruple_frame, 4.0),
+        (&fractional_frame, 1.5),
+    ] {
+        for (base, pixels) in [(frame.width, scaled.width), (frame.height, scaled.height)] {
+            // The one-times image already rounded its artwork size up to a pixel.
+            assert!(f64::from(pixels) <= (f64::from(base) * ratio).ceil());
+            assert!(f64::from(pixels) > (f64::from(base - 1) * ratio).ceil());
+        }
+    }
+    // The opaque window geometry must scale with the output pixels.
+    let bounds = |pixels: &[u8], frame: &OutputInfo| {
+        let width = frame.width as usize;
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, pixel)| pixel[3] == 255)
+            .fold(
+                [width, frame.height as usize, 0, 0],
+                |[left, top, right, bottom], (index, _)| {
+                    let (x, y) = (index % width, index / width);
+                    [left.min(x), top.min(y), right.max(x + 1), bottom.max(y + 1)]
+                },
+            )
+    };
+    let regular_bounds = bounds(&regular, &frame);
+    assert!(regular_bounds[0] < regular_bounds[2] && regular_bounds[1] < regular_bounds[3]);
+    for (pixels, frame, scale) in [
+        (&scaled, &scaled_frame, 2.0),
+        (&fractional, &fractional_frame, 1.5),
+        (&quadruple, &quadruple_frame, 4.0),
+    ] {
+        for (baseline, actual) in regular_bounds.into_iter().zip(bounds(pixels, frame)) {
+            assert!(
+                (actual as f64 / scale - baseline as f64).abs() < 2.0,
+                "opaque window bounds did not scale at {scale}×"
+            );
+        }
+    }
+    assert!(!regular.is_empty());
+    assert!(empty != scaled, "configured font glyph did not appear");
+    let added_underline = decorated
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(scaled.as_chunks::<4>().0)
+        .enumerate()
+        .filter(|(_, (after, before))| after != before)
+        .map(|(index, _)| {
+            (
+                index % scaled_frame.width as usize,
+                index / scaled_frame.width as usize,
+            )
+        })
+        .collect::<Vec<_>>();
+    assert!(added_underline.len() >= 4, "underline did not appear");
+    assert!(added_underline.windows(4).any(|pixels| {
+        pixels
+            .windows(2)
+            .all(|pair| pair[1] == (pair[0].0 + 1, pair[0].1))
+    }));
+    assert!(custom == scaled, "DPI changed the rendered pixels");
+    assert!(
+        same_outline == scaled,
+        "PNG renderer did not use the embedded fixture font, whose A and Q have the same outline"
+    );
+}
+
+#[test]
+fn still_exports_load_a_configured_title_only_font() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = local_font_config(directory.path(), &repo_file(LOCAL_FONT));
+    let font = Url::from_file_path(repo_file(LOCAL_FONT)).unwrap();
+    let fallback = directory.path().join("fallback.toml");
+    std::fs::write(
+        &fallback,
+        format!(
+            r#"[[fonts]]
+family = "Title Primary"
+files = []
+fallback = {{ family = "Fixture Mono", files = ["{font}"] }}
+"#
+        ),
+    )
+    .unwrap();
+    let style = directory.path().join("style.toml");
+    let fallback_style = directory.path().join("fallback-style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    let macos = macos.replace("family = [", "family = [\n    \"Fixture Mono\",");
+    std::fs::write(&style, &macos).unwrap();
+    std::fs::write(
+        &fallback_style,
+        macos.replace("\"Fixture Mono\"", "\"Title Primary\""),
+    )
+    .unwrap();
+    let input = directory.path().join("input.ansi");
+    std::fs::write(&input, "").unwrap();
+
+    let render = |title: &str, config: &std::path::Path, style: &std::path::Path| {
+        let output = directory.path().join(format!("title-{title}.png"));
+        Termframe::new(["--title", title, "--font-family", "sans-serif", "--config"])
+            .arg(config)
+            .arg("--window-style")
+            .arg(style)
+            .arg("-o")
+            .arg(&output)
+            .stdin_file(&input)
+            .success();
+        Pixmap::decode_png(&std::fs::read(output).unwrap()).unwrap()
+    };
+    // Q and Z share the same outline at every weight in TestVariable.
+    let title = render("Z", &config, &style);
+    assert_eq!(title.data(), render("Q", &fallback, &fallback_style).data());
+    assert_ne!(title.data(), render("", &fallback, &fallback_style).data());
+
+    let weight_config = local_font_config(
+        directory.path(),
+        &repo_file("assets/test/input/fonts/TestMedium.ttf"),
+    );
+    let render_weight = |weight: &str| {
+        std::fs::write(
+            &style,
+            macos.replace(r#"weight = "bold""#, &format!("weight = {weight:?}")),
+        )
+        .unwrap();
+        render("A", &weight_config, &style)
+    };
+    let bolder = render_weight("bolder");
+    assert_eq!(bolder.data(), render_weight("700").data());
+    assert_ne!(bolder.data(), render_weight("400").data());
+
+    for weight in [Some("bold"), Some("lighter"), Some("500"), None] {
+        let weight = weight.map_or_else(String::new, |value| format!("weight = {value:?}"));
+        std::fs::write(
+            &fallback_style,
+            macos
+                .replace("\"Fixture Mono\"", "\"Title Primary\"")
+                .replace(r#"weight = "bold""#, &weight),
+        )
+        .unwrap();
+        let (svg, _) = Termframe::new([
+            "--title",
+            "Q",
+            "--embed-fonts",
+            "--font-family",
+            "sans-serif",
+            "--config",
+        ])
+        .arg(&fallback)
+        .arg("--window-style")
+        .arg(&fallback_style)
+        .stdin_file(&input)
+        .success();
+        assert!(svg.contains(r#"font-family="Title Primary, Fixture Mono,"#));
+        assert!(svg.contains("font-family: Fixture Mono;"));
+        assert!(svg.contains("data:font/"));
+    }
+}
+
+#[test]
+fn untitled_png_does_not_load_the_window_title_font() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = local_font_config(directory.path(), &directory.path().join("missing.woff2"));
+    let style = directory.path().join("style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    std::fs::write(
+        &style,
+        macos.replace("family = [", "family = [\n    \"Fixture Mono\","),
+    )
+    .unwrap();
+    let input = directory.path().join("input.ansi");
+    std::fs::write(&input, "").unwrap();
+    let output = directory.path().join("untitled.png");
+
+    Termframe::new(["--font-family", "sans-serif", "--config"])
+        .arg(&config)
+        .arg("--window-style")
+        .arg(&style)
+        .arg("-o")
+        .arg(&output)
+        .stdin_file(&input)
+        .success();
+
+    assert!(Pixmap::decode_png(&std::fs::read(output).unwrap()).is_ok());
+}
+
+#[test]
+fn configured_fallback_files_are_shared_by_svg_and_png() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    let configure = |family: &str| {
+        std::fs::write(
+            &config,
+            format!(
+                r#"[font]
+family = ["Primary", "monospace"]
+[[fonts]]
+family = "Primary"
+files = []
+fallback = {{ family = {family:?}, files = [{font:?}] }}
+"#,
+                font = repo_file(LOCAL_FONT).to_str().unwrap(),
+            ),
+        )
+        .unwrap()
+    };
+
+    configure("Fixture, Mono");
+
+    let input = directory.path().join("input.ansi");
+    let render = |text: &str, extension: &str| {
+        std::fs::write(&input, text).unwrap();
+        let output = directory.path().join(format!("{text}.{extension}"));
+        Termframe::new(["-W", "12", "-H", "1", "--config"])
+            .arg(&config)
+            .arg("-o")
+            .arg(&output)
+            .stdin_file(&input)
+            .success();
+        std::fs::read(output).unwrap()
+    };
+    let svg = String::from_utf8(render("A", "svg")).unwrap();
+    assert!(svg.contains(r#"font-family="Primary, &apos;Fixture, Mono&apos;, monospace""#));
+    assert!(svg.contains("font-family: 'Fixture, Mono';"));
+    let comma_family = render("A", "png");
+    assert_eq!(comma_family, render("Q", "png"));
+    configure("Fixture Mono");
+    let plain_family = render("A", "png");
+    assert_ne!(plain_family, render(" ", "png"));
+    assert_eq!(comma_family, plain_family);
+}
+
+#[test]
+fn svg_layout_settings_do_not_change_png() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    let input = directory.path().join("input.ansi");
+    std::fs::write(&input, "\x1b[41m  \x1b[44m  \x1b[0m╭─").unwrap();
+    let render = |precision: u8, stroke: f32, extension: &str| {
+        std::fs::write(
+            &config,
+            format!("[rendering.svg]\nprecision = {precision}\nstroke = {stroke}\n"),
+        )
+        .unwrap();
+        let output = directory.path().join(format!("output.{extension}"));
+        Termframe::new(["--mode", "dark", "--window=false", "--config"])
+            .arg(&config)
+            .arg("-W")
+            .arg("12")
+            .arg("-H")
+            .arg("1")
+            .arg("-o")
+            .arg(&output)
+            .stdin_file(&input)
+            .success();
+        std::fs::read(output).unwrap()
+    };
+    let svg = |precision, stroke| String::from_utf8(render(precision, stroke, "svg")).unwrap();
+    let root = |svg: String| svg.lines().next().unwrap().to_owned();
+    let default_svg = svg(3, 0.025);
+    assert_ne!(root(svg(0, 0.025)), root(default_svg.clone()));
+    assert!(default_svg.contains(r#"stroke-width="0.025""#));
+    assert!(svg(3, 0.25).contains(r#"stroke-width="0.25""#));
+
+    let default_png = render(3, 0.025, "png");
+    assert_eq!(render(0, 0.025, "png"), default_png);
+    assert_eq!(render(3, 0.25, "png"), default_png);
+    let pixels = Pixmap::decode_png(&default_png).unwrap();
+    // At 2× the first colored cell starts at x=19.2. The stroke
+    // reaches x=18, where the fill alone would leave the background.
+    assert_ne!(pixels.pixel(18, 20).unwrap(), pixels.pixel(0, 20).unwrap());
+}
+
+#[test]
+fn title_faces_leave_generic_terminal_metrics_intact() {
+    use termframe::{config, font};
+
+    let directory = tempfile::tempdir().unwrap();
+    let config = local_font_config(directory.path(), &repo_file(LOCAL_FONT));
+    let settings = config::at(&[config]).no_default(true).load().unwrap();
+    let title_families = ["Fixture Mono".into()];
+    let load = |file: &str| Ok(FontFile::load(Location::from(file))?);
+    let plain = font::prepare_for_svg(&settings, "iWiW", None, &title_families, load).unwrap();
+    let titled =
+        font::prepare_for_svg(&settings, "iWiW", Some("A"), &title_families, load).unwrap();
+    let face = FontFile::load_file(repo_file(LOCAL_FONT)).unwrap();
+    assert_ne!(face.font().unwrap().ascender(), plain.metrics.ascender);
+    assert!(plain.faces.is_empty());
+    assert_eq!(titled.faces.len(), 1);
+    assert_eq!(titled.metrics.width, plain.metrics.width);
+    assert_eq!(titled.metrics.ascender, plain.metrics.ascender);
+    assert_eq!(titled.metrics.descender, plain.metrics.descender);
+}
+
+#[test]
+fn animated_svg_does_not_load_additional_still_fonts() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = local_font_config(directory.path(), &directory.path().join("missing.woff2"));
+    let mut settings = std::fs::read_to_string(&config).unwrap();
+    settings.push_str(&format!(
+        r#"
+[[fonts]]
+family = "Animation Screen"
+files = ["{}"]
+fallback = {{ family = "Missing Fallback", files = ["{}"] }}
+"#,
+        Url::from_file_path(repo_file(LOCAL_FONT)).unwrap(),
+        Url::from_file_path(directory.path().join("missing-fallback.woff2")).unwrap(),
+    ));
+    std::fs::write(&config, settings).unwrap();
+    let style = directory.path().join("style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    std::fs::write(
+        &style,
+        macos.replace("family = [", "family = [\n    \"Fixture Mono\","),
+    )
+    .unwrap();
+    let recording = directory.path().join("demo.cast");
+    let cast = std::fs::read_to_string(repo_file("assets/test/input/cast/basic.cast")).unwrap();
+    std::fs::write(&recording, cast.replace(r#""width":20"#, r#""width":60"#)).unwrap();
+
+    let svg = Termframe::new(["--font-family", "Animation Screen", "--config"])
+        .arg(&config)
+        .arg("--window-style")
+        .arg(&style)
+        .arg("--cast")
+        .arg(&recording)
+        .stdout();
+
+    assert!(svg.contains("@keyframes"));
+    assert!(svg.contains(">demo.cast</text>"), "{svg}");
+}
+
+#[test]
+fn png_warns_once_for_each_missing_terminal_or_title_glyph() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let style = dir.path().join("style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    let (before, families) = macos.split_once("family = [").unwrap();
+    let (_, after) = families.split_once(']').unwrap();
+    let macos = format!(r#"{before}family = ["Fixture Mono"]{after}"#);
+    std::fs::write(&style, macos).unwrap();
+    let input = dir.path().join("missing.ansi");
+    std::fs::write(&input, "A\u{e000}\u{e000}").unwrap();
+    let output = dir.path().join("missing.png");
+    let (_, stderr) = Termframe::new([
+        "--title",
+        "A\u{e001}",
+        "--font-family",
+        "Fixture Mono",
+        "--config",
+    ])
+    .arg(config)
+    .arg("--window-style")
+    .arg(style)
+    .arg("-o")
+    .arg(&output)
+    .stdin_file(input)
+    .success();
+
+    let warnings: Vec<_> = stderr
+        .lines()
+        .filter(|line| line.contains("font not found for character"))
+        .collect();
+    assert_eq!(warnings.len(), 2, "{stderr}");
+    for missing in ['\u{e000}', '\u{e001}'] {
+        assert!(
+            warnings.iter().any(|warning| warning.contains(missing)),
+            "{stderr}"
+        );
+    }
+}
+
+#[test]
+fn animated_svg_embeds_fonts_only_when_used_by_terminal_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let style = dir.path().join("style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    std::fs::write(
+        &style,
+        macos.replace("family = [", "family = [\n    \"Fixture Mono\","),
+    )
+    .unwrap();
+    let input = dir.path().join("title.cast");
+    let render = |text: &str| {
+        std::fs::write(
+            &input,
+            format!("{{\"version\":2,\"width\":80,\"height\":5}}\n[0,\"o\",{text:?}]\n"),
+        )
+        .unwrap();
+        Termframe::new([
+            "--title",
+            "QWXYZ",
+            "--font-family",
+            "Fixture Mono",
+            "--embed-fonts",
+            "true",
+            "--subset-fonts",
+            "true",
+            "--config",
+        ])
+        .arg(&config)
+        .arg("--window-style")
+        .arg(&style)
+        .arg("--cast")
+        .arg(&input)
+        .stdout()
+    };
+    let title_only = render(" ");
+    assert!(title_only.contains(">QWXYZ</text>"), "{title_only}");
+    assert!(
+        !title_only.contains("font-family: Fixture Mono;"),
+        "{title_only}"
+    );
+    assert!(render("A").contains("font-family: Fixture Mono;"));
 }

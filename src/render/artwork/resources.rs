@@ -7,8 +7,6 @@ use crate::{
     render::{DrawingOptions, Padding},
 };
 
-pub(super) mod paths;
-
 /// Returns the document with its ids given a prefix unique to it, so that documents placed in the
 /// same page, such as dark and light variants, do not refer to each other's elements.
 pub(crate) fn resolve_ids(doc: &str) -> String {
@@ -57,7 +55,11 @@ pub(super) fn fnv1a(data: &[u8]) -> u64 {
 /// replaced by `replacement`, borrowed if there is none.
 ///
 /// Every text written into the document goes through it, so that the document stays well-formed.
-pub(super) fn xml_text<'a>(text: &'a str, what: &str, replacement: &str) -> Cow<'a, str> {
+pub(in crate::render) fn xml_text<'a>(
+    text: &'a str,
+    what: &str,
+    replacement: &str,
+) -> Cow<'a, str> {
     if text.chars().all(is_xml_char) {
         return Cow::Borrowed(text);
     }

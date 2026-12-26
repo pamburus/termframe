@@ -150,3 +150,17 @@ fn test_font_file_format() {
     assert_eq!(format(b"abcd"), None);
     assert_eq!(format(b"abc"), None);
 }
+
+#[test]
+fn prepared_font_coverage_has_a_debug_representation() {
+    let chars = super::CharSetFn::new(|ch| ch == 'A');
+    assert_eq!(format!("{chars:?}"), "CharSetFn");
+}
+
+#[test]
+fn explicit_config_weight_remains_numeric() {
+    use crate::{Convert, config};
+
+    let weight: super::FontWeight = config::FontWeight::Fixed(575).convert();
+    assert_eq!(weight, super::FontWeight::Fixed(575));
+}

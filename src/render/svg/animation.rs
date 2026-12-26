@@ -14,18 +14,24 @@ use indexmap::IndexSet;
 use svgkit::{Document, Node, node::element};
 
 // local imports
-use super::{
-    Layers, SharedDefinitions, SvgRenderer, WindowLayers,
-    font::collect_font_faces,
-    resources::{background_opacity, id, paths::share_paths, resolve_ids},
-};
+use super::{Layers, SharedDefinitions, WindowLayers, font::collect_font_faces, warn_unresolved};
 use crate::{
+    Convert,
     animation::{Capture, CapturedPlayback, Playback},
-    render,
+    render::{
+        self,
+        artwork::{
+            Composer,
+            resources::{background_opacity, id, resolve_ids},
+        },
+    },
 };
 
 // sub-modules
 mod crossfade;
+mod paths;
+
+use paths::share_paths;
 
 /// Timing of an animation.
 pub struct Timing {
@@ -64,14 +70,18 @@ pub fn render_paint_playback(
     let mut artwork = SharedArtwork::default();
     let mut window = None;
     let mut backgrounds = crossfade.then(|| Vec::with_capacity(captured.len()));
-    let renderer = SvgRenderer::from(options);
+    let composer = Composer::new(options, crate::font::match_style_first);
     for (index, frame) in captured.iter().enumerate() {
-        let painter = renderer.bind_screen(frame.screen());
+        let screen = frame.screen();
+        let background = screen.background.convert();
+        let foreground = screen.foreground.convert();
         if let Some(backgrounds) = &mut backgrounds {
-            backgrounds.push(painter.background);
+            backgrounds.push(background);
         }
         let class = frame_scope(index);
-        let layers = painter.render_layers(Some(&class), Some(&mut artwork))?;
+        let (layers, unresolved) =
+            composer.layers(screen.surface, &background, &foreground, Some(&mut artwork))?;
+        warn_unresolved(unresolved);
         used_faces.extend(layers.font_faces.iter().copied());
         // Crossfading frames share one window, so only the first one needs it.
         let frame_window = if crossfade && window.is_some() {
@@ -81,21 +91,22 @@ pub fn render_paint_playback(
             // so each background variant gets its own window definitions.
             let ids = format!(
                 "anim-window-{}-",
-                painter
-                    .background
-                    .to_css_hex()
-                    .to_string()
-                    .trim_start_matches('#')
+                background.to_css_hex().to_string().trim_start_matches('#')
             );
-            painter.render_window(layers.screen.size(), &ids)
+            composer.window(&background, layers.screen.size(), &ids)
+        };
+        let layers = Layers {
+            style: super::palette::stylesheet(Some(&class), layers.palette)?,
+            screen: layers.screen,
+            font_faces: layers.font_faces,
         };
         frames.push(artwork.frame(layers, frame_window, crossfade, &mut window));
     }
 
     let background = backgrounds.map(|colors| {
-        crossfade::Background::new(colors, background_opacity(&renderer.options.drawing))
+        crossfade::Background::new(colors, background_opacity(&composer.options.drawing))
     });
-    let faces = collect_font_faces(&renderer.options.font, used_faces)?;
+    let faces = collect_font_faces(&composer.options.font, used_faces)?;
     let mut definitions = artwork.finish();
     let mut documents: Vec<_> = frames.iter_mut().map(|frame| &mut frame.document).collect();
     share_paths(&mut documents, &mut definitions);

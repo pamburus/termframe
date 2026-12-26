@@ -1,13 +1,17 @@
-use super::window::{
+use super::*;
+use crate::Convert;
+use crate::render::artwork::window::{
     calculate_available_width_for_centered_text, estimate_char_width, make_buttons,
     trim_text_to_width,
 };
-use super::*;
 use crate::{
     config::winstyle::{
         LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape, WindowButtonsPosition,
     },
-    render::{DrawingOptions, FontFace, FontWeight, Theme},
+    render::{
+        FontFace, FontWeight, Theme,
+        tests::{Sample, test_drawing},
+    },
 };
 use csscolorparser::Color;
 use std::rc::Rc;
@@ -30,42 +34,6 @@ use crate::{
     },
     render::{FontMetrics, FontOptions, FontWeights},
 };
-
-pub(super) trait Sample {
-    fn sample() -> Self;
-}
-
-impl Sample for PaintOptions {
-    fn sample() -> Self {
-        PaintOptions {
-            drawing: test_drawing(),
-            font: FontOptions {
-                family: vec!["Monospace".to_string()],
-                size: 12.0,
-                metrics: FontMetrics {
-                    width: 0.6,
-                    ascender: 0.8,
-                    descender: -0.2,
-                },
-                faces: vec![],
-                weights: FontWeights {
-                    normal: FontWeight::Normal,
-                    bold: FontWeight::Bold,
-                    faint: FontWeight::Normal,
-                },
-            },
-            theme: Rc::new(Theme {
-                bg: Color::from_rgba8(255, 255, 255, 255),
-                fg: Color::from_rgba8(0, 0, 0, 255),
-                bright_fg: None,
-                palette: Default::default(),
-            }),
-            window: WindowStyleConfig::default().window,
-            title: Some("Sample Title".to_string()),
-            mode: Mode::Light,
-        }
-    }
-}
 
 #[test]
 fn test_estimate_char_width_narrow_chars() {
@@ -554,7 +522,7 @@ fn test_make_window_integration_with_title() {
     let window = SvgRenderer::from(options)
         .render_window((200.0, 150.0), "")
         .unwrap();
-    let result = window.around(screen);
+    let (result, _) = window.around(screen);
 
     // Verify the result contains SVG content
     let svg_str = result.to_string();
@@ -640,7 +608,7 @@ fn test_make_window_integration_no_title() {
     let window = SvgRenderer::from(options)
         .render_window((200.0, 150.0), "")
         .unwrap();
-    let result = window.around(screen);
+    let (result, _) = window.around(screen);
     let svg_str = result.to_string();
     assert!(!svg_str.is_empty());
 }
@@ -954,7 +922,7 @@ fn test_render_drops_characters_xml_does_not_allow() {
         style: None,
         format: None,
         url: format!("mono{bad}space.ttf"),
-        chars: Rc::new(crate::render::CharSetFn(|_| true)),
+        chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
         metrics_match: true,
     }];
     options.window.title.font.family = vec![format!("Sans{bad}serif")];
@@ -1093,7 +1061,7 @@ fn test_render_keeps_cells_of_dropped_characters() {
         style: None,
         format: None,
         url: "monospace.ttf".into(),
-        chars: Rc::new(crate::render::CharSetFn(|_| true)),
+        chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
         metrics_match: true,
     }];
 
@@ -1762,29 +1730,6 @@ fn test_static_svg_keeps_palette_and_font_face_together() {
     assert!(style.contains("@font-face {"));
     assert!(style.contains("url(https://example.org/demo.terminal.woff2)"));
     assert!(!style.contains("anim-frame-"));
-}
-
-pub(super) fn test_drawing() -> DrawingOptions {
-    DrawingOptions {
-        padding: PaddingOption::Symmetric {
-            horizontal: 0.8.into(),
-            vertical: 0.6.into(),
-        }
-        .resolve(),
-        line_height: 1.2.into(),
-        faint_opacity: 0.5.into(),
-        background_opacity: 1.0.into(),
-        bold_is_bright: false,
-        builtin_glyphs: true,
-        stroke: Some(0.025.into()),
-        precision: 3,
-        var_palette: false,
-        window: crate::render::WindowOptions {
-            enabled: true,
-            shadow: true,
-            margin: None,
-        },
-    }
 }
 
 #[test]

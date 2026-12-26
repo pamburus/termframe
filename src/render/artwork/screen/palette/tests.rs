@@ -1,6 +1,6 @@
-use super::super::super::tests::Sample;
 use super::*;
 use crate::render::PaintOptions;
+use crate::render::tests::Sample;
 use crate::theme::Palette;
 
 #[test]
@@ -54,7 +54,7 @@ fn test_palette_builder_template_with_var_palette() {
 
     let var = |id: ColorStyleId, hex: &str| (id.name().to_string(), hex.to_string());
     assert_eq!(
-        builder.template("test").vars,
+        builder.variables(),
         vec![
             var(ColorStyleId::DefaultBackground, "#111111"),
             var(ColorStyleId::DefaultForeground, "#222222"),

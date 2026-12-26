@@ -19,7 +19,7 @@ fn builtin_glyphs_help_has_a_short_summary_and_long_details() {
         .unwrap()
         .0;
     assert!(
-        details.contains("supported geometric symbols as SVG"),
+        details.contains("supported geometric symbols as shapes"),
         "{details}"
     );
     assert!(
@@ -114,4 +114,30 @@ fn help_accepts_a_forwarded_argument_with_an_unpaired_surrogate() {
     ];
     let output = Termframe::new(args).stdout();
     assert!(output.contains("Usage:"));
+}
+
+#[test]
+fn output_help_groups_formats_and_explains_density() {
+    let help = Termframe::new(["-h"]).stdout();
+    assert_eq!(help, Termframe::new(["--help"]).stdout());
+    let output = help.split_once("Output Options:").unwrap().1;
+    let (general, formats) = output.split_once("SVG Options:").unwrap();
+    let (svg, png) = formats.split_once("PNG Options:").unwrap();
+    assert!(
+        general.contains("--format <FORMAT>")
+            && general.contains("--output")
+            && general.contains(".png")
+    );
+    assert!(
+        svg.contains("--embed-fonts")
+            && svg.contains("--subset-fonts")
+            && svg.contains("--var-palette")
+    );
+    for (flag, default) in [("--scale", "2"), ("--base-dpi", "72")] {
+        let line = png.lines().find(|line| line.contains(flag)).unwrap();
+        assert!(line.ends_with(&format!("[default: {default}]")), "{line}");
+    }
+    let long = Termframe::new(["--help=long"]).stdout();
+    assert!(long.contains("144 DPI"));
+    assert!(long.contains(".png"));
 }

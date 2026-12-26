@@ -1,8 +1,8 @@
 # 📸 termframe [![Build Status][ci-img]][ci] [![Coverage Status][cov-img]][cov] [![Release][release-img]][release]
 
-SVG screenshots and animations for your terminal.
+SVG and PNG screenshots and animated SVGs for your terminal.
 
-termframe renders command output as SVG screenshots and replays asciicast v2 or v3 recordings as animated SVGs. On Unix, it can also capture a live terminal session using asciinema 3 and export it as an animated SVG.
+termframe renders command output as SVG or PNG screenshots and replays asciicast v2 or v3 recordings as animated SVGs. On Unix, it can also capture a live terminal session using asciinema 3 and export it as an animated SVG.
 
 ## Key features
 
@@ -91,6 +91,47 @@ Prebuilt binaries are available for x86-64 and ARM64 on Linux (GNU and musl), ma
     ```sh
     echo "Hello, World" | termframe -o hello.svg
     ```
+
+* Save a still terminal screen as a PNG
+
+    ```sh
+    printf 'Hello, World\n' | termframe -o hello.png
+    ```
+
+    A `.png` extension selects PNG. Other filenames and standard output default
+    to SVG. Use `-f` or `--format` to override the filename or pipe a PNG to
+    another program. Animations require SVG.
+
+    ```sh
+    printf 'Hello, World\n' | termframe -f png > hello.png
+    ```
+
+    `--scale` multiplies pixel width, height and resolution. The defaults
+    `--scale 2` and `--base-dpi 72` produce a 144 DPI PNG. Changing only
+    `--base-dpi` affects the resolution metadata and leaves the pixels unchanged.
+
+    PNG exports replace regular output files atomically and require permission to
+    create and replace entries in the destination directory. Keep that directory
+    and the destination entry's type stable until the export finishes.
+    A replacement carries forward the existing Unix mode bits. On Windows, exporting
+    over a read-only destination can fail and leave the existing file in place.
+    Ownership and access control lists follow the rules for newly created files.
+    On Windows, staged images also inherit directory permissions. Use a private
+    destination directory for sensitive screenshots.
+    Open handles and other hard links continue to refer to the previous file.
+    A process killed during publication can leave a `.termframe-*` staging directory.
+    Once the export process has exited, that directory can be removed.
+
+    PNG and SVG output use the same terminal artwork and configured fonts.
+    PNG export runs in-process and requires no browser runtime.
+    For consistent glyph coverage, set the preferred family order in
+    `font.family` for terminal text and in the window style's
+    `window.title.font.family` for the title. A `[[fonts]]` entry can
+    declare a `fallback` with its own `family` and `files`. Termframe
+    inserts that family after its parent unless it already has an
+    explicit position in the stack. When the stack includes a generic family
+    such as `monospace` or `sans-serif`, PNG export can also use installed
+    color and outline fonts for glyphs the stack could not render.
 
 * Use auto-sizing to determine optimal dimensions based on command output
 

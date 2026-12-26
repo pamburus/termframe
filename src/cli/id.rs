@@ -3,6 +3,7 @@
 
 pub(super) const ARGS: &str = "args";
 pub(super) const BACKGROUND_OPACITY: &str = "background-opacity";
+pub(super) const BASE_DPI: &str = "base-dpi";
 pub(super) const BOLD_FONT_WEIGHT: &str = "bold-font-weight";
 pub(super) const BOLD_IS_BRIGHT: &str = "bold-is-bright";
 pub(super) const BUILTIN_GLYPHS: &str = "builtin-glyphs";
@@ -17,6 +18,7 @@ pub(super) const FAINT_OPACITY: &str = "faint-opacity";
 pub(super) const FONT_FAMILY: &str = "font-family";
 pub(super) const FONT_SIZE: &str = "font-size";
 pub(super) const FONT_WEIGHT: &str = "font-weight";
+pub(super) const FORMAT: &str = "format";
 pub(super) const FPS: &str = "fps";
 pub(super) const HEIGHT: &str = "height";
 pub(super) const LINE_HEIGHT: &str = "line-height";
@@ -27,6 +29,7 @@ pub(super) const MAX_IDLE: &str = "max-idle";
 pub(super) const MODE: &str = "mode";
 pub(super) const OUTPUT: &str = "output";
 pub(super) const PADDING: &str = "padding";
+pub(super) const SCALE: &str = "scale";
 pub(super) const SHOW_COMMAND: &str = "show-command";
 pub(super) const START_AT: &str = "start-at";
 pub(super) const SUBSET_FONTS: &str = "subset-fonts";

@@ -8,3 +8,6 @@
 *.profraw
 
 /tools/tasks/target
+
+# Temporary output stages
+.termframe-*/

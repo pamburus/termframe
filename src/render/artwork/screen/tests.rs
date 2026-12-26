@@ -1,5 +1,5 @@
-use super::super::tests::Sample;
 use super::*;
+use crate::render::tests::Sample;
 use termwiz::surface::Change;
 
 #[test]
@@ -76,13 +76,13 @@ fn paints_wide_text_and_underline_styles() {
 
     let mut options = PaintOptions::sample();
     options.font.weights.normal = FontWeight::Fixed(450);
-    let layers = paint(
+    let (layers, _) = paint(
         &options,
         &options.theme.bg,
         &options.theme.fg,
         &surface,
         None,
-        None,
+        crate::font::find_matching_font,
     )
     .unwrap();
     let svg = layers.screen.into_svg(true, None).to_string();
@@ -106,13 +106,13 @@ fn paints_background_with_an_inner_contour() {
         Change::Text("b\r\nccc".into()),
     ]);
     let options = PaintOptions::sample();
-    let layers = paint(
+    let (layers, _) = paint(
         &options,
         &options.theme.bg,
         &options.theme.fg,
         &surface,
         None,
-        None,
+        crate::font::find_matching_font,
     )
     .unwrap();
     let svg = layers.screen.into_svg(true, None).to_string();
@@ -127,6 +127,7 @@ fn paints_mixed_glyphs_with_fallback_faces() {
     let mut surface = Surface::new(8, 2);
     surface.add_change(Change::Text("a\u{301}界─zXz\r\na\u{301}界─zXz".into()));
     let mut options = PaintOptions::sample();
+    options.font.family = vec!["primary".into(), "fallback".into()];
     options.font.faces = [("primary", false, true), ("fallback", true, false)]
         .into_iter()
         .map(|(family, fallback, metrics_match)| FontFace {
@@ -142,13 +143,13 @@ fn paints_mixed_glyphs_with_fallback_faces() {
         })
         .collect();
 
-    let layers = paint(
+    let (layers, _) = paint(
         &options,
         &options.theme.bg,
         &options.theme.fg,
         &surface,
         None,
-        None,
+        crate::font::find_matching_font,
     )
     .unwrap();
     assert_eq!(layers.font_faces, HashSet::from([0, 1]));
@@ -182,4 +183,85 @@ fn paints_mixed_glyphs_with_fallback_faces() {
     assert_eq!(svg.matches("a\u{301}").count(), 2, "{svg}");
     assert!(!svg.contains('─'), "{svg}");
     assert!(svg.contains("<path"), "{svg}");
+}
+
+#[test]
+fn keeps_cell_length_when_an_installed_family_can_precede_the_configured_match() {
+    let mut surface = Surface::new(5, 1);
+    surface.add_change(Change::Text("iWiW".into()));
+    let mut options = PaintOptions::sample();
+    options.font.family = vec!["Installed Primary".into(), "Fixture Mono".into()];
+    options.font.faces.push(crate::font::FontFace {
+        family: "Fixture Mono".into(),
+        weight: FontWeight::Normal,
+        style: None,
+        url: String::new(),
+        format: None,
+        chars: std::rc::Rc::new(HashSet::from(['i', 'W'])),
+        metrics_match: true,
+    });
+    let (layers, _) = paint(
+        &options,
+        &options.theme.bg,
+        &options.theme.fg,
+        &surface,
+        None,
+        crate::font::find_matching_font,
+    )
+    .unwrap();
+    let svg = layers.screen.into_svg(true, None).to_string();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let run = document
+        .descendants()
+        .find(|node| node.attribute("textLength").is_some())
+        .unwrap();
+    assert_eq!(
+        run.attribute("textLength"),
+        Some(format!("{}em", 4.0 * options.font.metrics.width).as_str())
+    );
+    assert!(
+        run.descendants()
+            .any(|node| node.is_text() && node.text() == Some("iWiW"))
+    );
+}
+
+#[test]
+fn a_cell_with_split_font_coverage_has_its_own_grid_extent() {
+    use crate::render::FontFace;
+    use std::rc::Rc;
+
+    let mut surface = Surface::new(3, 1);
+    surface.add_change(Change::Text("بب\u{64e}ب".into()));
+    let mut options = PaintOptions::sample();
+    for chars in [HashSet::from(['ب']), HashSet::from(['\u{64e}'])] {
+        options.font.faces.push(FontFace {
+            family: options.font.family[0].clone(),
+            weight: FontWeight::Normal,
+            style: None,
+            url: String::new(),
+            format: None,
+            chars: Rc::new(chars),
+            metrics_match: true,
+        });
+    }
+    let (layers, _) = paint(
+        &options,
+        &options.theme.bg,
+        &options.theme.fg,
+        &surface,
+        None,
+        crate::font::find_matching_font,
+    )
+    .unwrap();
+    let svg = layers.screen.into_svg(true, None).to_string();
+    let document = roxmltree::Document::parse(&svg).unwrap();
+    let spans = document
+        .descendants()
+        .filter(|node| node.has_tag_name("tspan"))
+        .collect::<Vec<_>>();
+    assert_eq!(spans.len(), 3);
+    assert_eq!(spans[1].text(), Some("ب\u{64e}"));
+    assert_eq!(spans[1].attribute("textLength"), Some("0.6em"));
+    assert_eq!(spans[0].parent(), spans[1].parent());
+    assert_eq!(spans[1].parent(), spans[2].parent());
 }

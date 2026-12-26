@@ -315,7 +315,7 @@ jobs:
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-edit@0.13.13
+          tool: cargo-edit@0.13.14
 
       - name: Test dependency repair
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'

@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+body { margin: 0; }
+main { max-width: 82rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+header { border-bottom: 1px solid GrayText; padding-bottom: 1rem; margin-bottom: 1.5rem; }
+h1 { font-size: clamp(2rem, 6vw, 4rem); margin: .3em 0 0; letter-spacing: -.05em; }
+a { color: LinkText; }
+.controls, nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+label { display: grid; gap: .35rem; }
+input, select, button { font: inherit; padding: .45rem .65rem; }
+button:enabled { cursor: pointer; }
+#grid, #selected { display: grid; gap: 1rem; }
+#grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+#selected { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#comparison { margin-bottom: 1.5rem; }
+article { border: 1px solid GrayText; border-radius: .6rem; padding: .7rem; min-width: 0; }
+.preview { display: grid; gap: .5rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; }
+article > button + button { margin-top: .55rem; }
+img { display: block; width: 100%; height: auto; }
+article img { aspect-ratio: 3 / 1; object-fit: contain; }
+nav { margin-top: 1.5rem; align-items: center; }
+dialog { width: min(42rem, 85vw); max-height: 85vh; border: 1px solid GrayText; border-radius: .6rem; }
+dialog::backdrop { background: rgb(0 0 0 / .65); }
+dialog label { margin: 1rem 0 .5rem; }
+[hidden] { display: none; }

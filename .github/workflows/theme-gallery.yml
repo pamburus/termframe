@@ -1,0 +1,113 @@
+name: Theme gallery
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to build (blank uses the latest release)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: theme-gallery
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.head_branch == github.event.repository.default_branch ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged &&
+       github.event.pull_request.base.ref == github.event.repository.default_branch &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'release-merge/v'))
+    runs-on: ubuntu-26.04
+    outputs:
+      release-ref: ${{ steps.release.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          args=()
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            args+=("$REQUESTED_TAG")
+          fi
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName,isDraft \
+            --jq 'select(.isDraft == false) | .tagName' -- "${args[@]}")
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "::error::Expected a published termframe version tag"
+            exit 1
+          fi
+          echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Export the release from trusted history
+        env:
+          RELEASE_REF: ${{ steps.release.outputs.ref }}
+        shell: bash
+        run: |
+          commit=$(git rev-parse --verify "${RELEASE_REF}^{commit}")
+          if ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "::error::The published release must be merged into the default branch before building the gallery."
+            exit 1
+          fi
+          mkdir release-source
+          git archive "$commit" | tar -x -C release-source
+
+      - name: Check the gallery and release export
+        run: |
+          node build/theme-gallery/test-gallery.mjs
+          python3 build/theme-gallery/test-export.py
+          python3 build/theme-gallery/test-preview-urls.py
+
+      - name: Build termframe once
+        working-directory: release-source
+        run: cargo build --release --locked --bin termframe
+
+      - name: Render gallery
+        run: python3 build/theme-gallery/generate.py release-source/target/release/termframe "$RUNNER_TEMP/gallery"
+
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ${{ runner.temp }}/gallery
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the release is still current
+        if: inputs.tag == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT_REF: ${{ needs.build.outputs.release-ref }}
+        run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [[ "$BUILT_REF" != "refs/tags/$latest" ]]; then
+            echo "::error::A newer release is current. Rebuild the gallery for the latest release."
+            exit 1
+          fi
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment

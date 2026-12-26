@@ -5,6 +5,9 @@ on:
     - cron: "00 16 * * FRI" # Every Friday at 16:00 UTC
   workflow_dispatch:
 
+concurrency:
+  group: update-themes
+
 permissions:
   contents: write
   pull-requests: write
@@ -108,15 +111,8 @@ jobs:
             themes
           delete-branch: true
 
-      - name: Enable auto-merge
-        id: enable-auto-merge
-        if: steps.create-pr.outputs.pull-request-number
-        run: |
-          gh pr merge --auto -ds ${{ steps.create-pr.outputs.pull-request-number }}
-        env:
-          GH_TOKEN: ${{ steps.generate-automerge-token.outputs.token }}
-
       - name: List the changed themes in the pull request
+        id: publish-summary
         if: steps.create-pr.outputs.pull-request-number
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
@@ -124,5 +120,21 @@ jobs:
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
         run: |
           git fetch --no-tags origin "${HEAD_SHA:?}"
-          scripts/theme-changes.py summary --base "${HEAD_SHA:?}^" --head "${HEAD_SHA:?}" --repo "${GITHUB_REPOSITORY:?}" >"${RUNNER_TEMP:?}/pr-body.md"
+          scripts/theme-changes.py summary --base "${HEAD_SHA:?}^" --head "${HEAD_SHA:?}" --repo "${GITHUB_REPOSITORY:?}" --pr-number "${PR_NUMBER:?}" >"${RUNNER_TEMP:?}/pr-body.md"
+          live_head=$(gh pr view "${PR_NUMBER:?}" --json headRefOid --jq .headRefOid)
+          if [[ "$live_head" != "$HEAD_SHA" ]]; then
+            echo "Skipping theme summary because PR #${PR_NUMBER} no longer has head ${HEAD_SHA}."
+            exit 0
+          fi
           gh pr edit "${PR_NUMBER:?}" --body-file "${RUNNER_TEMP:?}/pr-body.md"
+          echo "head_sha=${HEAD_SHA}" >>"${GITHUB_OUTPUT:?}"
+
+      - name: Enable auto-merge
+        id: enable-auto-merge
+        if: steps.publish-summary.outputs.head_sha
+        run: |
+          gh pr merge --auto -ds --match-head-commit "${PUBLISHED_HEAD_SHA:?}" "${PR_NUMBER:?}"
+        env:
+          GH_TOKEN: ${{ steps.generate-automerge-token.outputs.token }}
+          PUBLISHED_HEAD_SHA: ${{ steps.publish-summary.outputs.head_sha }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}

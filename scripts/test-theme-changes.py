@@ -20,20 +20,23 @@ summary = script["summary"]
 run_main = script["main"]
 
 REPO = "owner/repo"
-BASE = "b" * 40
+PR_NUMBER = 1113
+DIFF_URL = "https://github.com/owner/repo/pull/1113/changes"
 HEAD = "h" * 40
 
 
 class FakeGit:
     """Stands in for `subprocess.run`, answering git commands from a table and recording them."""
 
-    def __init__(self, outputs: dict[str, str]) -> None:
+    def __init__(self, outputs: dict[str | tuple[str, ...], str]) -> None:
         self.outputs = outputs
         self.commands: list[list[str]] = []
 
-    def __call__(self, args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:  # noqa: ANN401 # stands in for subprocess.run, whose options vary
+    def __call__(self, args: list[str], **_: Any) -> subprocess.CompletedProcess[bytes]:  # noqa: ANN401 # stands in for subprocess.run, whose options vary
         self.commands.append(args)
-        return subprocess.CompletedProcess(args, 0, stdout=self.outputs[args[1]])
+        key = tuple(args[1:])
+        output = self.outputs[key] if key in self.outputs else self.outputs[args[1]]
+        return subprocess.CompletedProcess(args, 0, stdout=output.encode("utf-8"))
 
 
 def name_status(*entries: tuple[str, str]) -> str:
@@ -98,57 +101,56 @@ class Summary(TestCase):
     """The pull request body."""
 
     def test_links(self) -> None:
-        """Added and updated themes link to their files at head, deleted ones at base, with quoted paths."""
-        body = summary(Changes(["New (Dark)"], ["Old+1"], ["🇺🇸 Gone"]), REPO, BASE, HEAD)
+        """All theme links use the raw path in the pull request diff."""
+        body = summary(Changes(["Knurl Enamel Dark"], ["Old+1"], ["🇺🇸 Gone"]), REPO, PR_NUMBER)
         self.assertEqual(
             body,
             "Updates the bundled themes to the latest versions from"
             " [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes).\n"
             "\n"
+            f"[View the full pull request diff]({DIFF_URL}).\n"
+            "\n"
             "Some themes were deleted upstream, so this update bumps the minor version.\n"
             "\n"
             "### Added (1)\n"
             "\n"
-            f"* [New (Dark)](https://github.com/owner/repo/blob/{HEAD}/assets/themes/New%20%28Dark%29.toml)\n"
+            f"* [Knurl Enamel Dark]({DIFF_URL}#diff-9a2e64a00b8c8e1f25e3e8e385fe2dc28f4a2c1bd90ce6d5e88efc80ccead1ab)\n"
             "\n"
             "### Updated (1)\n"
             "\n"
-            f"* [Old+1](https://github.com/owner/repo/blob/{HEAD}/assets/themes/Old%2B1.toml)\n"
+            f"* [Old+1]({DIFF_URL}#diff-432e0f9fc2838c2bdea06be90f944aa8e85bc5cc75424b22bd7212bc2c60e02e)\n"
             "\n"
             "### Deleted (1)\n"
             "\n"
-            f"* [🇺🇸 Gone](https://github.com/owner/repo/blob/{BASE}/assets/themes/%F0%9F%87%BA%F0%9F%87%B8%20Gone.toml)\n",
+            f"* [🇺🇸 Gone]({DIFF_URL}#diff-620c087a2897ebe1877508eda3ff745888d11bfa5550d4e3d371114ac24edf15)\n",
         )
 
     def test_empty_groups(self) -> None:
         """Each group is shown even when it is empty, and without deletions there is no note on the version."""
-        body = summary(Changes(updated=["Theme"]), REPO, BASE, HEAD)
+        body = summary(Changes(updated=["Theme"]), REPO, PR_NUMBER)
         self.assertNotIn("minor version", body)
         self.assertIn("### Added (0)\n\nNone.\n", body)
         self.assertTrue(body.endswith("### Deleted (0)\n\nNone.\n"))
 
-    def test_too_long_for_links(self) -> None:
-        """A body too long with links lists the names without links."""
-        names = [f"Theme {i:04}" for i in range(600)]
-        body = summary(Changes(added=names), REPO, BASE, HEAD)
-        self.assertNotIn("https://github.com/owner", body)
-        self.assertIn("* Theme 0599\n", body)
-        self.assertLessEqual(len(body), script["BODY_LIMIT"])
-
-    def test_too_long_for_names(self) -> None:
-        """A body too long even without links shortens the lists, saying how many themes are left out."""
+    def test_too_long_for_all_themes(self) -> None:
+        """An oversized body shortens the lists and preserves its remaining links."""
         names = [f"Theme {i:05}" for i in range(6000)]
-        body = summary(Changes(added=names, deleted=names[:10]), REPO, BASE, HEAD)
+        changes = Changes(added=names, deleted=names[:10])
+        body = summary(changes, REPO, PR_NUMBER)
         self.assertLessEqual(len(body), script["BODY_LIMIT"])
-        self.assertIn("### Added (6000)\n\n* Theme 00000\n", body)
+        self.assertIn(f"[View the full pull request diff]({DIFF_URL}).", body)
+        self.assertIn(f"### Added (6000)\n\n* [Theme 00000]({DIFF_URL}#diff-", body)
         self.assertRegex(body, r"\* … and \d+ more\n\n### Updated")
-        self.assertIn("* Theme 00009\n", body.split("### Deleted")[1])
+        self.assertIn(f"* [Theme 00009]({DIFF_URL}#diff-", body.split("### Deleted")[1])
+        added_section = body.split("### Added")[1].split("### Updated")[0]
+        shown = added_section.count("#diff-")
+        self.assertGreater(len(script["render"](changes, DIFF_URL, shown + 1)), script["BODY_LIMIT"])
 
 
 class Main(TestCase):
     """The command line."""
 
-    def run_main(self, outputs: dict[str, str], *args: str) -> tuple[str, FakeGit]:
+    def run_main(self, outputs: dict[str | tuple[str, ...], str], *args: str) -> tuple[str, FakeGit]:
         """Run the script with a fake git and return its output and the fake."""
         git = FakeGit(outputs)
         with patch("subprocess.run", git), patch("sys.argv", ["theme-changes.py", *args]), patch("builtins.print") as print_:
@@ -162,12 +164,24 @@ class Main(TestCase):
         self.assertEqual(git.commands[0][-4:], ["--no-renames", "HEAD", "--", "assets/themes"])
 
     def test_summary(self) -> None:
-        """`summary` resolves the revisions to commits, so that the links do not change when branches move."""
-        outputs = {"rev-parse": f"{HEAD}\n", "diff": name_status(("A", "assets/themes/New.toml"))}
-        output, git = self.run_main(outputs, "summary", "--base", "main", "--head", "topic", "--repo", REPO)
+        """`summary` resolves the revisions to commits, and links to the requested pull request."""
+        base = "b" * 40
+        diff = ("diff", "-z", "--name-status", "--no-renames", base, HEAD, "--", "assets/themes")
+        outputs = {
+            ("rev-parse", "--verify", "main^{commit}"): f"{base}\n",
+            ("rev-parse", "--verify", "topic^{commit}"): f"{HEAD}\n",
+            diff: name_status(("A", "assets/themes/New.toml")),
+        }
+        output, git = self.run_main(
+            outputs, "summary", "--base", "main", "--head", "topic", "--repo", REPO, "--pr-number", "1114",
+        )
         self.assertEqual(git.commands[0], ["git", "rev-parse", "--verify", "main^{commit}"])
         self.assertEqual(git.commands[1], ["git", "rev-parse", "--verify", "topic^{commit}"])
-        self.assertIn(f"* [New](https://github.com/owner/repo/blob/{HEAD}/assets/themes/New.toml)\n", output)
+        self.assertIn(
+            "* [New](https://github.com/owner/repo/pull/1114/changes"
+            "#diff-b144300a8ed8d70063797c675b65d1ee52f95205bd78e0f78a87966175166f40)\n",
+            output,
+        )
 
 
 if __name__ == "__main__":

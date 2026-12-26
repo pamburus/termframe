@@ -11,10 +11,52 @@ import sys
 from tempfile import TemporaryDirectory
 
 
+def check_python_lint(runner, root):
+    # Keep Git writes in the fixture and ignore user-wide exclusion rules.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", XDG_CONFIG_HOME=str(root))
+    subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+
+    def lint(diagnostic=None):
+        result = subprocess.run(
+            [runner, "lint-python"], cwd=root, env=env, capture_output=True, text=True
+        )
+        output = result.stdout + result.stderr
+        if diagnostic is None:
+            assert result.returncode == 0, output
+        else:
+            assert result.returncode != 0 and diagnostic in output, output
+        return output
+
+    lint("no Python scripts")
+    script = root / "build/ci/sample script.py"
+    script.parent.mkdir(parents=True)
+    invalid = b"import os\nprint(missing_name)\n"
+    script.write_bytes(invalid)
+    lint("F821")
+    assert script.read_bytes() == invalid
+    script.write_text("print('ok')")
+    other = root / "scripts/sample.py"
+    other.parent.mkdir()
+    other.write_text("print(missing_name)")
+    subprocess.run(["git", "add", "scripts", "build"], cwd=root, env=env, check=True)
+    assert "scripts/sample.py" in lint("F821")
+    other.write_text("print('ok')")
+    (root / ".gitignore").write_text("ignored.py\n")
+    (root / "scripts/ignored.py").write_bytes(invalid)
+    lint()
+    assert not (root / ".ruff_cache").exists()
+    script.unlink()
+    lint("E902")
+
+
 def main(runner):
     # CI runs this fixture on Linux. Windows uses the native recipe smoke check.
     if os.name == "nt":
         return
+
+    with TemporaryDirectory() as directory:
+        check_python_lint(runner, Path(directory))
 
     with TemporaryDirectory() as directory:
         root = Path(directory)

@@ -35,6 +35,7 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
         "check-architecture" => check::architecture::check_architecture(),
         "check-platform-implementations" => check::architecture::check_platform_implementations(),
         "clippy" => lint::clippy(args),
+        "lint-python" => lint::python(),
         "lint-markdown" => lint::markdown(),
         "check-generated-schemas" => check::schema::check_generated(),
         "check-tombi" => fmt::toml::check_tombi(),

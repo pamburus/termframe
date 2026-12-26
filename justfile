@@ -13,6 +13,10 @@ export ARCH_LINT_VERSION := arch-lint-version
 markdownlint-version := "0.24.2"
 export MARKDOWNLINT_VERSION := markdownlint-version
 
+# renovate: datasource=pypi depName=ruff
+ruff-version := "0.17.8"
+export RUFF_VERSION := ruff-version
+
 [private]
 default:
     @list
@@ -88,7 +92,11 @@ clippy *ARGS:
 lint-all: lint lint-portable
 
 [doc('Run platform-neutral lint checks')]
-lint-portable: fmt-check-rust lint-toml lint-markdown
+lint-portable: fmt-check-rust lint-toml lint-markdown lint-python
+
+[doc('Check repository scripts with Ruff')]
+lint-python:
+    @lint-python
 
 [doc('Validate TOML')]
 lint-toml: check-tombi check-taplo

@@ -306,6 +306,10 @@ jobs:
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: just check-assets
 
+      - name: Lint the repository scripts
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
+        run: just lint-python
+
       # In a required job, so that a failing script test blocks merging
       - name: Test the repository scripts
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'

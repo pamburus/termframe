@@ -256,10 +256,22 @@ CI checks that the published schemas match the generated ones.
 
 ## User guide
 
+Run `python3 build/theme-gallery/test-publishing.py` with `act` and `yq`
+to replay the Pages triggers locally without deploying.
+
+GitHub Pages publishes after a successful Release run on the default branch
+or after its release merge-back PR merges. For a documentation fix between
+releases, run the workflow from main and leave the tag blank to use the
+latest published release for the gallery.
+
+```sh
+gh workflow run theme-gallery.yml --ref main
+```
+
 Edit the Markdown chapters in [doc/guide](doc/guide/SUMMARY.md). With
 [mdBook 0.5.4](https://github.com/rust-lang/mdBook/releases/tag/v0.5.4),
 run `mdbook serve doc` for a live preview or `mdbook build doc` to write
-the static site to `target/guide`. The theme gallery workflow publishes
+the static site to `target/guide`. The GitHub Pages workflow publishes
 the guide from main at `/termframe/` and the release gallery at
 `/termframe/themes/`. Keep redirects for existing chapter URLs in `doc/book.toml`.
 

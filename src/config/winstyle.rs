@@ -229,9 +229,42 @@ pub struct WindowButton {
     pub stroke_width: Option<Number>,
     /// Blurred ellipses drawn in order over the fill within the button's shape, for shading,
     /// the same in both modes or separate ones for the dark and the light mode.
+    #[serde(default, deserialize_with = "deserialize_overlay")]
     pub overlay: Option<Selective<Layers<BlurredEllipse>>>,
     pub shadow: Option<WindowButtonShadow>,
     pub icon: Option<WindowButtonIcon>,
+}
+
+// Validate after the untagged mode and layer choices so serde preserves the error.
+fn deserialize_overlay<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Selective<Layers<BlurredEllipse>>>, D::Error> {
+    let overlay = Option::<Selective<Layers<BlurredEllipse>>>::deserialize(deserializer)?;
+    let validate = |layers: &Layers<BlurredEllipse>, name: &str| {
+        for (index, layer) in layers.0.iter().enumerate() {
+            for (i, pair) in layer.radial_opacity.windows(2).enumerate() {
+                if pair[1][0].get() < pair[0][0].get() {
+                    return Err(serde::de::Error::custom(format!(
+                        "{name} layer {} radial-opacity pair {} decreases from {}% to {}%",
+                        index + 1,
+                        i + 2,
+                        pair[0][0].get(),
+                        pair[1][0].get()
+                    )));
+                }
+            }
+        }
+        Ok::<_, D::Error>(())
+    };
+    match &overlay {
+        Some(Selective::Uniform(layers)) => validate(layers, "overlay")?,
+        Some(Selective::Adaptive { light, dark }) => {
+            validate(light, "overlay.light")?;
+            validate(dark, "overlay.dark")?;
+        }
+        None => {}
+    }
+    Ok(overlay)
 }
 
 /// One item or a list of items drawn in order.
@@ -369,6 +402,10 @@ pub struct BlurredEllipse {
     pub ellipse: Ellipse,
     #[schemars(with = "super::schema::HexColor<true>")]
     pub color: Color,
+    /// Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.
+    /// Opacity multiplies the color's alpha. An empty list leaves the color uniform.
+    #[serde(default)]
+    pub radial_opacity: Vec<[Percentage; 2]>,
     /// Width of the outline in points, or none for a filled ellipse.
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub width: Option<Number>,
@@ -376,6 +413,29 @@ pub struct BlurredEllipse {
     #[schemars(extend("minimum" = 0))]
     #[serde(default)]
     pub blur: Number,
+}
+
+/// A whole percentage from 0 to 100.
+#[derive(Debug, Deserialize, Clone, Copy, schemars::JsonSchema)]
+#[serde(try_from = "u8")]
+#[schemars(extend("maximum" = 100))]
+pub struct Percentage(u8);
+
+impl Percentage {
+    pub fn get(self) -> u8 {
+        self.0
+    }
+}
+
+impl TryFrom<u8> for Percentage {
+    type Error = &'static str;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        if value > 100 {
+            return Err("percentage exceeds 100");
+        }
+        Ok(Self(value))
+    }
 }
 
 /// Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.

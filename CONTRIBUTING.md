@@ -32,6 +32,7 @@ through `--config -`.
 | `just fmt-check-rust` | Latest installed nightly rustfmt, latest nightly in CI | Workspace Rust sources | Subsecond | Blocking on Linux. Rust maintainers |
 | `just check-tombi` | Tombi from the pinned setup action in CI | Repository TOML files configured by `tombi.toml`, including asset schemas | Subsecond with cached schemas | Errors block on Linux, lint warnings are advisory. Config maintainers |
 | `just check-taplo` | Taplo from the pinned setup action in CI | TOML syntax and schemas configured in `.taplo.toml` | A few seconds | Blocking on Linux. Config maintainers |
+| `just lint-python` | Ruff pinned in `justfile` via uv | Python scripts and tests under `scripts/` and `build/` | Subsecond with cached Ruff | Blocking on Linux. Tooling maintainers |
 | `just lint-markdown` | npm version pinned in `justfile` | Root Markdown, matching the previous CI scan, with `.markdownlint.json` | Seconds after npm setup | Blocking on Linux. Docs maintainers |
 | `just check-schema` | Workspace generator and `Cargo.lock` | Published schemas | Rust build on a cold cache | Blocking on Linux. Config maintainers |
 | `just check-assets` | Workspace build and `Cargo.lock` | Tracked generated assets | Rust build on a cold cache | Blocking on Linux. Asset maintainers |
@@ -42,6 +43,22 @@ Install Rust via rustup, just, and Node.js 22 or newer with npm. Install Tombi a
 The test matrix still builds and tests each host. Rust artifacts use the existing Rust cache keyed by toolchain and Cargo inputs. The Tombi action manages its schema cache. CI caches npm downloads by platform and lint recipe/configuration. Nix uses its separate store cache. `just ci` runs the local checks on the current host. Run the Nix command separately for flake parity.
 
 Keep experimental rules advisory until clean and failing fixtures demonstrate the expected exit status and actionable diagnostics. Review the baseline before changing a rule to blocking and record accepted debt by rule and path in a removal issue. Record cold and warm timings with the same toolchain and fixture. For tool upgrades, run the same fixtures on both versions and restore the previous pin to verify rollback. Keep TOML formatting rollout under #946 and expanded asset checks under #927.
+
+### Python script checks
+
+Run `just lint-python` with uv on PATH. It checks tracked and new
+non-ignored Python files with Pyflakes (`F`) and reports unreadable inputs
+(`E902`). Ruff ignores ambient configuration and writes no fixes or lint
+cache. The check leaves inline interpreter requirements unchanged.
+
+Ruff 0.17.8 found no blocking diagnostics across 24 files, including tests
+that load modules dynamically. On Apple silicon with the task runner built,
+the recipe took 1.39 seconds with an empty uv cache and 0.20 seconds warm.
+Sampling `B,S6,BLE,TRY` on the same files before adding the lint fixture
+gave 2 bugbear, 97 subprocess and 34 exception diagnostics. For example,
+S607 flags deliberate PATH lookup of Git in the PR classifier. Keep these
+rules advisory pending individual review. Run `just test-scripts` to check
+the clean case, undefined names, missing files and empty input.
 
 ### Pull request CI inputs
 

@@ -46,3 +46,37 @@ pub(crate) fn markdown() -> Result<()> {
     );
     Ok(())
 }
+
+pub(crate) fn python() -> Result<()> {
+    let version = env::var("RUFF_VERSION").context("missing Ruff version")?;
+    let files = Command::new("git")
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--deduplicate",
+            "--",
+            "scripts/*.py",
+            "build/*.py",
+        ])
+        .read_stdout()?;
+    ensure!(!files.is_empty(), "no Python scripts to lint");
+    Command::new("uv")
+        .args(["run", "--no-project", "--with"])
+        .arg(format!("ruff=={version}"))
+        .args([
+            "--",
+            "ruff",
+            "check",
+            "--isolated",
+            "--no-cache",
+            "--no-fix",
+            "--select",
+            "F,E902",
+            "--",
+        ])
+        .args(files.split_terminator('\0'))
+        .run()
+}

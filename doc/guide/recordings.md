@@ -1,5 +1,17 @@
 # Animated recordings
 
+## Convert a recording
+
+Use an asciicast v2 or v3 file from asciinema or termsvg. Conversion works without installing a recorder.
+
+```sh
+termframe --cast session.cast -o demo.svg
+```
+
+Open **demo.svg** directly in a browser to select text. Playback loops without JavaScript. The reduced-motion rule shows the last frame in supporting viewers. Embedded images may behave differently.
+
+No recording handy? [Generate a wave with Python](sample.md).
+
 ## Record live
 
 On Unix, install asciinema 3 and start a session. Type `exit` or press Ctrl+D to save the animation.

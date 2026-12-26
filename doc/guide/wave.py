@@ -1,4 +1,4 @@
-"""Generate the README recording. See doc/guide/sample.md for the rendering command."""
+"""Generate a four-second asciicast recording. Run python3 wave.py > dusk.cast."""
 
 import json
 from math import sin, tau

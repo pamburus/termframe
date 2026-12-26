@@ -1,14 +1,28 @@
 # Animate a wave with Python
 
-Recreate the four-second color wave from the [termframe README](https://github.com/pamburus/termframe#readme). Python generates the terminal recording. Termframe renders it as a looping SVG.
+Generate a four-second loop with Python 3 and [termframe](install.md). Each of the 40 frames draws a colored wave above an ANSI palette and text samples.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="dusk-dark.svg" />
+  <img src="dusk-light.svg" alt="A colorful wave above terminal palettes and text styles" />
+</picture>
 
 ## Generate the recording
 
-Run the [sample script](https://github.com/pamburus/termframe/blob/main/scripts/readme-demo.py) from the repository root. It writes 40 frames of colored block characters in asciicast format.
+[Download wave.py](wave.py) or copy the source below. Run it in the folder where you saved it.
 
 ```sh
-python3 scripts/readme-demo.py > dusk.cast
+python3 wave.py > dusk.cast
 ```
+
+<details>
+<summary>Python source</summary>
+
+```python
+{{#include wave.py}}
+```
+
+</details>
 
 ## Render the animation
 

@@ -1,4 +1,4 @@
-# ![termframe](doc/banner.svg)
+# ![termframe](doc/guide/banner.svg)
 
 <!-- markdownlint-disable MD033 -->
 <p align="center">
@@ -15,12 +15,12 @@
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="doc/sample-dark.svg" />
     <source media="(prefers-reduced-motion: reduce)" srcset="doc/sample-light.svg" />
-    <source media="(prefers-color-scheme: dark)" srcset="doc/dusk-dark.svg" />
-    <img width="742" alt="Terminal sample with a truecolor gradient, ANSI and xterm palettes and styled text" src="doc/dusk-light.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="doc/guide/dusk-dark.svg" />
+    <img width="742" alt="Terminal sample with a truecolor gradient, ANSI and xterm palettes and styled text" src="doc/guide/dusk-light.svg" />
   </picture>
 </p>
 
-[Install](#installation) · [Take a screenshot](#screenshots) · [Animate](#animated-recordings) · [Customize](#appearance) · [Guide](https://pamburus.github.io/termframe/guide/) · [Theme gallery](https://pamburus.github.io/termframe/)
+[Install](#installation) · [Take a screenshot](#screenshots) · [Animate](#animated-recordings) · [Customize](#appearance) · [Guide](https://pamburus.github.io/termframe/) · [Theme gallery](https://pamburus.github.io/termframe/themes/)
 
 ## Installation
 
@@ -45,31 +45,7 @@ scoop bucket add pamburus https://github.com/pamburus/scoop-bucket.git
 scoop install termframe
 ```
 
-<details>
-<summary>More options · Linux ARM64, Cargo Binstall and source builds</summary>
-
-**Linux ARM64** · Prebuilt binary
-
-```sh
-url=https://github.com/pamburus/termframe/releases/latest/download
-curl -fsSL "$url/termframe-linux-arm64-musl.tar.gz" | tar xz termframe
-sudo install -m 755 termframe /usr/local/bin/
-```
-
-**[Cargo Binstall](https://github.com/cargo-bins/cargo-binstall)** picks a prebuilt binary for Linux, macOS or Windows (x86-64 and ARM64). Replace VERSION with the [release number][release] without the leading v.
-
-```sh
-cargo binstall --git https://github.com/pamburus/termframe.git \
-  --version VERSION --strategies crate-meta-data termframe
-```
-
-**Build from source** · Cargo
-
-```sh
-cargo install --locked --git https://github.com/pamburus/termframe.git
-```
-
-</details>
+[All installation options](https://pamburus.github.io/termframe/install.html) · [Linux ARM64](https://pamburus.github.io/termframe/install.html#arm64) · [Cargo](https://pamburus.github.io/termframe/install.html#build-from-source)
 
 ## Screenshots
 
@@ -92,7 +68,7 @@ termframe -W auto -H auto -o files.svg -- ls -la
 termframe -W 80..120 -H auto -o log.png -- git log --oneline -10
 ```
 
-[Terminal sizing](https://pamburus.github.io/termframe/guide/screenshots.html#terminal-size) · [PNG scale, DPI and stdout](https://pamburus.github.io/termframe/guide/screenshots.html#png-export)
+[Terminal sizing](https://pamburus.github.io/termframe/screenshots.html#terminal-size) · [PNG scale, DPI and stdout](https://pamburus.github.io/termframe/screenshots.html#png-export)
 
 ## Animated recordings
 
@@ -115,20 +91,11 @@ termframe --cast session.cast --start-at 5 --max-idle 1 \
   --fps 10 --crossfade 0.5 -o demo.svg
 ```
 
-| Control | Effect |
-| --- | --- |
-| `--start-at` | Start at this second with the screen already populated. |
-| `--max-idle` | Limit pauses and hold the last frame for this many seconds. |
-| `--fps` | Sample this many times per second. Lower it for smaller files. |
-| `--crossfade` | Blend for part of each frame interval, from 0 (off) to 1 (full). |
-
-The SVG loops without JavaScript. Text stays selectable when opened directly. The SVG includes a reduced-motion rule that shows the last frame. Support varies when embedded.
-
-[Recreate the README animation with Python](https://pamburus.github.io/termframe/guide/sample.html) · [Recording tips and limits](https://pamburus.github.io/termframe/guide/recordings.html#recording-tips)
+[Recreate the README animation with Python](https://pamburus.github.io/termframe/sample.html) · [Recording tips and limits](https://pamburus.github.io/termframe/recordings.html#recording-tips)
 
 ## Appearance
 
-[Browse themes](https://pamburus.github.io/termframe/) or list them locally. Try a compact window with a custom title.
+[Browse themes](https://pamburus.github.io/termframe/themes/) or list them locally. Try a compact window with a custom title.
 
 ```sh
 termframe --list-themes
@@ -136,18 +103,11 @@ termframe --theme one-double --mode dark --window-style compact \
   --title "Recent commits" -o history.svg -- git log --oneline -5
 ```
 
-| To change | Try |
-| --- | --- |
-| Window | `--window false` or `--window-style macos-sequoia` |
-| Spacing | `--padding 1 --line-height 1.4` |
-| Type | `--font-family "JetBrains Mono" --font-size 16` |
-| Offline SVG fonts | `--embed-fonts --subset-fonts` |
-
-ANSI styles include **bold**, faint, *italic*, underline, ~~strikethrough~~ and reverse video. Colors range from the 16 ANSI colors through the xterm 256 palette to 24-bit RGB.
+[Themes, fonts and windows](https://pamburus.github.io/termframe/appearance.html)
 
 ## Configuration
 
-**Save a preset** as `docs.toml`. Only include the settings you want to change.
+Save a preset as `docs.toml` and reuse it across commands.
 
 ```toml
 mode = "light"
@@ -155,25 +115,17 @@ mode = "light"
 [terminal]
 width = 96
 height = "auto"
-
-[animation]
-fps = 10
-max-idle = 2
 ```
 
 ```sh
 termframe --config docs.toml -o help.svg -- termframe --help
 ```
 
-[Config locations and precedence](https://pamburus.github.io/termframe/guide/configuration.html) · [Built-in defaults](assets/config.toml) · [Custom themes and windows](https://pamburus.github.io/termframe/guide/appearance.html)
+[Configuration files](https://pamburus.github.io/termframe/configuration.html)
 
 ## Command reference
 
-```sh
-termframe --help=long
-termframe --man-page
-termframe --shell-completions zsh
-```
+[Find options, generate a manual page or set up shell completions](https://pamburus.github.io/termframe/commands.html)
 
 <details>
 <summary>View the full help screenshot</summary>

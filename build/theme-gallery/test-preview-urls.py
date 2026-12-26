@@ -42,6 +42,8 @@ elif '--list-themes=light' not in args:
     guide = root / "guide"
     (guide / "css").mkdir(parents=True)
     (guide / "index.html").write_text("Guide")
+    (guide / "guide").mkdir()
+    (guide / "guide/index.html").write_text("Redirect")
     (guide / "css/variables-123.css").write_text(".light {}")
     (guide / "ayu-light-456.css").write_text(".ayu-light {}")
 
@@ -60,7 +62,10 @@ elif '--list-themes=light' not in args:
             [sys.executable, generator, binary, root / site, "--guide", guide],
             env=dict(os.environ, THEMES=themes, PALETTE=palette), check=True,
         )
-        assert (root / site / "guide/index.html").read_text() == "Guide"
+        assert (root / site / "index.html").read_text() == "Guide"
+        assert (root / site / "guide/index.html").read_text() == "Redirect"
+        assert (root / site / "themes/index.html").is_file()
+        assert (root / site / "gallery.js").is_file()
         assert (root / site / "palette.css").read_text() == ".light {}\n.ayu-light {}"
         catalog = json.loads((root / site / 'catalog.json').read_text())
         return {theme['name']: theme['images']['dark'] for theme in catalog['themes']}

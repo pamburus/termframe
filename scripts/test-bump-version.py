@@ -8,6 +8,8 @@
 import json
 import runpy
 import subprocess
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from typing import Any
 from unittest import TestCase, main
@@ -141,6 +143,35 @@ class Main(TestCase):
         with self.assertRaises(SystemExit) as exit_:
             self.bump("1.0.0-rc.1", "patch")
         self.assertRegex(str(exit_.exception.code), "^error: cannot bump 1.0.0-rc.1")
+        self.assertEqual(self.commands, [["cargo", "metadata", "--no-deps", "--format-version", "1"]])
+
+    def test_metadata_failure(self) -> None:
+        """Cargo failures exit with a diagnostic before any write."""
+        command = ["cargo", "metadata", "--no-deps", "--format-version", "1"]
+        for failure, message in [
+            (subprocess.CalledProcessError(101, command), "error: cargo metadata failed with exit code 101"),
+            (FileNotFoundError("not found"), "error: cannot run cargo metadata: not found"),
+        ]:
+            with self.subTest(failure=failure), patch("subprocess.run", side_effect=failure) as run:
+                with (
+                    patch("sys.argv", ["bump-version.py", "patch"]),
+                    redirect_stderr(StringIO()) as stderr,
+                    self.assertRaises(SystemExit) as exit_,
+                ):
+                    bump()
+                self.assertNotIn("Traceback (most recent call last)", stderr.getvalue())
+                self.assertEqual(exit_.exception.code, message)
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[0], command)
+                if isinstance(failure, subprocess.CalledProcessError):
+                    self.assertIs(run.call_args.kwargs.get("check"), True)
+
+    def test_invalid_package_version(self) -> None:
+        """Invalid SemVer from Cargo exits with an error and writes nothing."""
+        with redirect_stderr(StringIO()) as stderr, self.assertRaises(SystemExit) as exit_:
+            self.bump("next", "patch")
+        self.assertNotIn("Traceback (most recent call last)", stderr.getvalue())
+        self.assertEqual(exit_.exception.code, "error: invalid termframe version in cargo metadata: 'next'")
         self.assertEqual(self.commands, [["cargo", "metadata", "--no-deps", "--format-version", "1"]])
 
     def test_missing_package(self) -> None:

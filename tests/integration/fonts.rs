@@ -72,10 +72,19 @@ fn font_glyphs_replace_builtin_glyphs() {
 
 #[test]
 fn embedded_fonts_are_subset() {
+    assert_variable_subset(LOCAL_FONT);
+}
+
+#[test]
+fn embedded_variable_subset_keeps_legacy_cmap_and_long_gvar_offsets() {
+    assert_variable_subset("assets/test/input/fonts/TestVariableLegacy.ttf");
+}
+
+fn assert_variable_subset(fixture: &str) {
     let dir = tempfile::tempdir().unwrap();
-    let config = local_font_config(dir.path(), &repo_file(LOCAL_FONT));
+    let config = local_font_config(dir.path(), &repo_file(fixture));
     let input = dir.path().join("input.txt");
-    std::fs::write(&input, "A").unwrap();
+    std::fs::write(&input, "A\x1b[1mA\x1b[0m").unwrap();
     let svg = Termframe::new([
         "--embed-fonts",
         "true",
@@ -94,6 +103,19 @@ fn embedded_fonts_are_subset() {
     let mut font = file.font().unwrap();
     assert!(font.has_char('A'));
     assert!(!font.has_char('Q'));
+
+    assert!(svg.contains("font-weight: 100 800"));
+    assert!(svg.contains(r#"font-weight="bold""#));
+    let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
+    let glyph = face.glyph_index('A').unwrap();
+    let weight = ttf_parser::Tag::from_bytes(b"wght");
+    face.set_variation(weight, 400.0).unwrap();
+    let regular = face.glyph_bounding_box(glyph).unwrap();
+    face.set_variation(weight, 700.0).unwrap();
+    let bold = face.glyph_bounding_box(glyph).unwrap();
+    assert_eq!((regular.x_min, regular.x_max), (100, 500));
+    // avar maps weight 700 to half the maximum outline delta.
+    assert_eq!((bold.x_min, bold.x_max), (80, 520));
 }
 
 #[test]

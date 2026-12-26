@@ -18,6 +18,7 @@ use crate::fontformat::FontFormat;
 
 mod download;
 mod prepare;
+mod variable;
 
 pub use download::CachedDownloader;
 pub use prepare::prepare;
@@ -247,6 +248,16 @@ impl Font<'_> {
     where
         C: IntoIterator<Item = char>,
     {
+        if self.inner.font_table_provider.has_table(tag::FVAR)
+            && self.inner.font_table_provider.has_table(tag::GLYF)
+        {
+            let mappings = chars
+                .into_iter()
+                .filter_map(|ch| self.glyph_index(ch).map(|gid| (ch, gid)))
+                .collect::<Vec<_>>();
+            return variable::subset(&self.inner.font_table_provider, &mappings);
+        }
+
         let mut glyphs = std::collections::BTreeSet::new();
         glyphs.insert(0);
 

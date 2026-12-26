@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.12.1"
+version = "0.12.2-alpha.1"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal output SVG screenshot tool"
@@ -108,6 +108,8 @@ schemars = "1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
+sigilbuzz = "0.24"
+sigilbuzz-subset = "0.14"
 shell-escape = "0.1"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }
@@ -121,11 +123,13 @@ unicode-width = "0.2"
 ureq-proto = "0.7"
 url = "2"
 wild = "2"
+write-fonts = "0.56"
 yaml-peg = "1"
 
 [dev-dependencies]
 jsonschema = { version = "0.66", default-features = false }
 roxmltree = "0.21"
+ttf-parser = "0.25"
 
 [build-dependencies]
 anyhow = "1"

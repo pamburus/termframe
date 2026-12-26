@@ -40,15 +40,23 @@ elif '--list-themes=light' not in args:
     assert not (root / "legacy").exists()
 
     guide = root / "guide"
-    (guide / "css").mkdir(parents=True)
+    (guide / "themes").mkdir(parents=True)
     (guide / "index.html").write_text("Guide")
     (guide / "guide").mkdir()
     (guide / "guide/index.html").write_text("Redirect")
-    (guide / "css/variables-123.css").write_text(".light {}")
-    (guide / "ayu-light-456.css").write_text(".ayu-light {}")
-
+    chapter = guide / "themes/index.html"
+    for content in (None, ""):
+        if content is not None:
+            chapter.write_text(content)
+        output = root / "incomplete"
+        result = subprocess.run(
+            [sys.executable, generator, binary, output, "--guide", guide], capture_output=True,
+        )
+        assert result.returncode != 0 and b"rebuild the guide" in result.stderr
+        assert not output.exists()
+    chapter.write_text("Chapter")
     alias = root / "alias"
-    alias.symlink_to(guide / "css", target_is_directory=True)
+    alias.symlink_to(guide / "themes", target_is_directory=True)
     for parent in (guide, alias):
         nested = parent / "site"
         result = subprocess.run(
@@ -64,9 +72,7 @@ elif '--list-themes=light' not in args:
         )
         assert (root / site / "index.html").read_text() == "Guide"
         assert (root / site / "guide/index.html").read_text() == "Redirect"
-        assert (root / site / "themes/index.html").is_file()
-        assert (root / site / "gallery.js").is_file()
-        assert (root / site / "palette.css").read_text() == ".light {}\n.ayu-light {}"
+        assert (root / site / "themes/index.html").read_text() == "Chapter"
         catalog = json.loads((root / site / 'catalog.json').read_text())
         return {theme['name']: theme['images']['dark'] for theme in catalog['themes']}
 

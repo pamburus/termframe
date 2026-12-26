@@ -4,9 +4,9 @@ version = "0.13.0"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal screenshots in SVG and PNG, and animated SVGs"
-license = "MIT"
 repository = "https://github.com/pamburus/termframe"
-keywords = ["cli", "screenshot", "svg", "png", "terminal"]
+license = "MIT"
+keywords = ["cli", "png", "screenshot", "svg", "terminal"]
 categories = ["command-line-utilities"]
 build = "build/build.rs"
 default-run = "termframe"
@@ -44,19 +44,6 @@ pkg-fmt = "zip"
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-windows-arm64.zip"
 pkg-fmt = "zip"
 
-[workspace]
-resolver = "2"
-members = [".", "tools/generate-schemas", "tools/tidy-themes"]
-default-members = ["."]
-exclude = ["tools/tasks"]
-
-[workspace.lints.clippy]
-dbg_macro = "warn"
-allow_attributes_without_reason = "warn"
-
-[lints]
-workspace = true
-
 [lib]
 name = "termframe"
 path = "src/lib.rs"
@@ -73,9 +60,9 @@ base64 = "0.23"
 bitvec = "1.0.1"
 cacache = "13"
 clap = { version = "4", features = ["derive", "env", "string", "wrap_help"] }
-clap-settings-derive = "0.1.0"
 clap_complete = "4"
 clap_mangen = "0.3"
+clap-settings-derive = "0.1.0"
 config = { version = "0.15", features = ["json", "toml", "yaml"] }
 csscolorparser = { version = "0.9", features = ["serde"] }
 dark-light = "3"
@@ -83,15 +70,12 @@ derive_more = { version = "2", default-features = false, features = ["deref", "d
 dirs = "7"
 dirs-sys = "0.5"
 enumset = "1"
-enumset-ext = { version = "0.1.0", features = [
-    "clap",
-    "serde",
-] }
+enumset-ext = { version = "0.1.0", features = ["clap", "serde"] }
 enumset-serde = "0.1.0"
-finl_unicode = "1.5"
-fontdb = "0.24.0"
 env_logger = "0.11"
 exponential-backoff = "2"
+finl_unicode = "1.5"
+fontdb = "0.24.0"
 harfrust = "0.16.2"
 hex = "0.4"
 http = "1"
@@ -111,9 +95,9 @@ schemars = "1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 serde_plain = "1"
+shell-escape = "0.1"
 sigilbuzz = "0.24"
 sigilbuzz-subset = "0.14"
-shell-escape = "0.1"
 skrifa = "0.50.0"
 strsim = "0.11"
 strum = { version = "0.28", features = ["derive"] }
@@ -146,24 +130,37 @@ sha2 = "0.11"
 tidy-themes = { path = "tools/tidy-themes" }
 ureq-proto = "0.7"
 
-[target.'cfg(unix)'.dependencies]
+[target."cfg(not(windows))".dependencies]
+ureq = "3.5.2"
+
+[target."cfg(not(windows))".build-dependencies]
+ureq = "3.5.2"
+
+[target."cfg(unix)".dependencies]
 nix = { version = "0.32", features = ["fs", "poll", "signal", "term"] }
 scopeguard = "1"
 signal-hook = "0.4"
 
-[target.'cfg(not(windows))'.dependencies]
-ureq = "3.5.2"
-
-[target.'cfg(not(windows))'.build-dependencies]
-ureq = "3.5.2"
-
 # Use native-tls on all Windows platforms to avoid ring/clang requirement
 # (especially important for ARM64, but simpler to use everywhere on Windows)
 # Use rustls (default) on all other platforms
-[target.'cfg(windows)'.dependencies]
+[target."cfg(windows)".dependencies]
 known-folders = "1"
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
 windows-sys = { version = "0.101.0", features = ["Win32_System_Threading"] }
 
-[target.'cfg(windows)'.build-dependencies]
+[target."cfg(windows)".build-dependencies]
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls", "platform-verifier"] }
+
+[lints]
+workspace = true
+
+[workspace]
+resolver = "2"
+members = [".", "tools/generate-schemas", "tools/tidy-themes"]
+exclude = ["tools/tasks"]
+default-members = ["."]
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"

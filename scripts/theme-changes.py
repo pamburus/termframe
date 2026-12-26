@@ -8,15 +8,15 @@
 `level` prints the level of the change for `just bump`: `minor` when themes are deleted, otherwise `patch`. Themes
 follow no compatibility guarantees, see CONTRIBUTING.md, but a deleted theme still leads to a new minor version.
 
-`summary` prints a Markdown pull request body with a list of themes for each kind of change, each linked to its file:
-added and updated themes at the head revision, deleted ones at the base revision.
+`summary` prints a Markdown pull request body with a list of themes for each kind of change, each linked to its file
+in the pull request diff.
 """
 
 import argparse
 import subprocess
 from dataclasses import dataclass, field
+from hashlib import sha256
 from pathlib import PurePosixPath
-from urllib.parse import quote
 
 THEMES_DIR = "assets/themes"
 UPSTREAM = "https://github.com/mbadolato/iTerm2-Color-Schemes"
@@ -35,7 +35,7 @@ class Changes:
 
 def git(*args: str) -> str:
     """Run git and return its output."""
-    return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+    return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
 
 
 def theme_changes(*revisions: str) -> Changes:
@@ -58,29 +58,30 @@ def level(changes: Changes) -> str:
     return "minor" if changes.deleted else "patch"
 
 
-def theme_url(repo: str, revision: str, name: str) -> str:
-    """Return the URL of a theme file at a revision."""
-    return f"https://github.com/{repo}/blob/{revision}/{quote(f'{THEMES_DIR}/{name}.toml')}"
+def theme_url(diff_url: str, name: str) -> str:
+    """Return the URL of a theme file in the pull request diff."""
+    path = f"{THEMES_DIR}/{name}.toml"
+    return f"{diff_url}#diff-{sha256(path.encode('utf-8')).hexdigest()}"
 
 
-def render(changes: Changes, repo: str | None, base: str, head: str, limit: int | None) -> str:
-    """Render the pull request body.
-
-    With `repo`, each theme links to its file: added and updated ones at head, deleted ones at base. With `limit`, each
-    list shows at most that many themes.
-    """
-    lines = [f"Updates the bundled themes to the latest versions from [iTerm2-Color-Schemes]({UPSTREAM})."]
+def render(changes: Changes, diff_url: str, limit: int) -> str:
+    """Render the pull request body, limiting the themes in each list."""
+    lines = [
+        f"Updates the bundled themes to the latest versions from [iTerm2-Color-Schemes]({UPSTREAM}).",
+        "",
+        f"[View the full pull request diff]({diff_url}).",
+    ]
     if level(changes) == "minor":
         lines += ["", "Some themes were deleted upstream, so this update bumps the minor version."]
-    for title, names, revision in [
-        ("Added", changes.added, head),
-        ("Updated", changes.updated, head),
-        ("Deleted", changes.deleted, base),
+    for title, names in [
+        ("Added", changes.added),
+        ("Updated", changes.updated),
+        ("Deleted", changes.deleted),
     ]:
         lines += ["", f"### {title} ({len(names)})", ""]
-        shown = names if limit is None else names[:limit]
+        shown = names[:limit]
         for name in shown:
-            lines.append(f"* [{name}]({theme_url(repo, revision, name)})" if repo else f"* {name}")
+            lines.append(f"* [{name}]({theme_url(diff_url, name)})")
         if len(shown) < len(names):
             lines.append(f"* … and {len(names) - len(shown)} more")
         if not names:
@@ -88,17 +89,23 @@ def render(changes: Changes, repo: str | None, base: str, head: str, limit: int 
     return "\n".join(lines) + "\n"
 
 
-def summary(changes: Changes, repo: str, base: str, head: str) -> str:
-    """Render the pull request body, dropping links and then shortening the lists until it fits GitHub's limit."""
-    body = render(changes, repo, base, head, None)
+def summary(changes: Changes, repo: str, pr_number: int) -> str:
+    """Render the largest per-group list limit that fits the pull request body."""
+    diff_url = f"https://github.com/{repo}/pull/{pr_number}/changes"
+    longest = max(len(changes.added), len(changes.updated), len(changes.deleted))
+    body = render(changes, diff_url, longest)
     if len(body) <= BODY_LIMIT:
         return body
-    longest = max(len(changes.added), len(changes.updated), len(changes.deleted))
-    for limit in [None, *range(longest - 1, -1, -1)]:
-        body = render(changes, None, base, head, limit)
-        if len(body) <= BODY_LIMIT:
-            return body
-    return body
+
+    # Each additional entry costs more than it can save in the omission notice.
+    low, high = 0, longest - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if len(render(changes, diff_url, middle)) <= BODY_LIMIT:
+            low = middle
+        else:
+            high = middle - 1
+    return render(changes, diff_url, low)
 
 
 def main() -> None:
@@ -111,6 +118,7 @@ def main() -> None:
     summary_parser.add_argument("--base", required=True, help="revision before the change")
     summary_parser.add_argument("--head", required=True, help="revision after the change")
     summary_parser.add_argument("--repo", required=True, help="GitHub repository as OWNER/NAME")
+    summary_parser.add_argument("--pr-number", required=True, type=int, help="GitHub pull request number")
     args = parser.parse_args()
 
     if args.command == "level":
@@ -118,7 +126,7 @@ def main() -> None:
     else:
         base = git("rev-parse", "--verify", f"{args.base}^{{commit}}").strip()
         head = git("rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
-        print(summary(theme_changes(base, head), args.repo, base, head), end="")
+        print(summary(theme_changes(base, head), args.repo, args.pr_number), end="")
 
 
 if __name__ == "__main__":

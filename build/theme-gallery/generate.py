@@ -1,4 +1,4 @@
-"""Build a static catalog using an already-built termframe release binary."""
+"""Assemble a static catalog and guide using a termframe release binary and mdBook output."""
 
 import argparse
 from hashlib import sha256
@@ -81,9 +81,17 @@ def generate(binary, output, config_home):
     (output / "catalog.json").write_text(
         json.dumps(dict(version=version, themes=themes), ensure_ascii=False), encoding="utf-8",
     )
-    for filename in ("index.html", "gallery.js", "gallery.css"):
+    for filename in ("index.html", "gallery.js", "gallery.css", "site-theme.js"):
         shutil.copyfile(Path(__file__).with_name(filename), output / filename)
     print(f"{version}: {len(themes)} themes, {sum(len(t['images']) for t in themes)} SVGs, {size:,} SVG bytes")
+
+
+def include_guide(guide, site):
+    # mdBook fingerprints the stylesheets. Require exactly one copy of each.
+    variables, = guide.glob("css/variables-*.css")
+    ayu_light, = guide.glob("ayu-light-*.css")
+    shutil.copytree(guide, site / "guide")
+    (site / "palette.css").write_bytes(variables.read_bytes() + b"\n" + ayu_light.read_bytes())
 
 
 def terminate(signum, _frame):
@@ -95,12 +103,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, help="a new output directory")
+    parser.add_argument("--guide", required=True, type=Path, help="built mdBook directory")
     args = parser.parse_args()
     if os.name != "posix":
         parser.error("the gallery generator requires Unix configuration isolation")
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         parser.error(f"output already exists: {output}")
+    # Staging inside the guide would make copytree copy its own destination.
+    if output.parent.resolve().is_relative_to(args.guide.resolve()):
+        parser.error("output must be outside the guide directory")
     import fcntl
 
     signal.signal(signal.SIGTERM, terminate)
@@ -110,6 +122,7 @@ if __name__ == "__main__":
     ):
         site = Path(staging) / "site"
         site.mkdir()
+        include_guide(args.guide, site)
         generate(args.binary.resolve(), site, Path(config_home))
         # Serialize publication by generators sharing this parent. Closing the
         # descriptor releases the lock even if the process is terminated.

@@ -1,0 +1,28 @@
+# Configuration files
+
+[Browse the built-in settings](https://github.com/pamburus/termframe/blob/main/assets/config.toml)
+
+Use TOML, YAML or JSON. For example, save `config.toml` in the user folder.
+
+| Platform | System folder | User folder |
+| --- | --- | --- |
+| macOS and Linux | `/etc/termframe/` | `~/.config/termframe/` |
+| Windows | `%PROGRAMDATA%\termframe\` | `%USERPROFILE%\AppData\Roaming\termframe\` |
+
+Later files override only the settings they contain.
+
+1. System configuration
+2. User configuration
+3. File named by `TERMFRAME_CONFIG` or, if supplied, files named by repeated `--config` options in order
+4. Environment variables for individual settings
+5. Command-line settings
+
+A dash or empty configuration path clears all preceding locations, including the defaults.
+
+```sh
+# Built-in defaults only
+termframe --config - -o default.svg -- ls
+
+# Start with the built-ins and layer two files
+termframe --config - --config base.toml --config docs.toml -o docs.svg -- ls
+```

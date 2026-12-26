@@ -1,0 +1,48 @@
+/* Echo the sunset in the README without changing the reader's theme. */
+:root {
+    --content-max-width: 800px;
+    --mono-font: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+body, .menu-title, .sidebar {
+    font-family: system-ui, sans-serif;
+}
+main {
+    line-height: 1.65;
+    padding-bottom: 3rem;
+}
+main h1 {
+    font-size: clamp(3.2rem, 5vw, 4.6rem);
+    line-height: 1.1;
+    letter-spacing: -.045em;
+    margin: 1em 0 .65em;
+}
+main h1::before {
+    content: "";
+    display: block;
+    width: 6rem;
+    height: .5rem;
+    border-radius: 1rem;
+    margin-bottom: 2rem;
+    background: linear-gradient(90deg, #41d9c9, #50a7ff, #a172f5, #f9659b, #ffb157);
+}
+main h2 {
+    margin: 1.8em 0 .6em;
+    letter-spacing: -.025em;
+}
+main pre > code {
+    padding: 1.2em;
+    border-radius: .7em;
+}
+main table {
+    display: block;
+    overflow-x: auto;
+    margin: 1.5em 0;
+    font-size: .94em;
+}
+main th, main td {
+    text-align: left;
+    padding: .55em .85em;
+}
+.sidebar .chapter li a.active {
+    font-weight: 700;
+}

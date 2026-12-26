@@ -1,6 +1,16 @@
 name: Theme gallery
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/theme-gallery.yml
+      - doc/guide/**
+      - doc/book.toml
+      - doc/guide.css
+      - doc/ayu-light.css
+      - build/theme-gallery/**
+      - doc/theme/**
   workflow_run:
     workflows: [Release]
     types: [completed]
@@ -17,11 +27,13 @@ permissions:
 
 concurrency:
   group: theme-gallery
-  cancel-in-progress: false
+  # An unrelated PR closure must not replace a pending guide build.
+  queue: max
 
 jobs:
   build:
     if: >-
+      github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.head_branch == github.event.repository.default_branch ||
       (github.event_name == 'pull_request' &&
@@ -31,9 +43,11 @@ jobs:
        startsWith(github.event.pull_request.head.ref, 'release-merge/v'))
     runs-on: ubuntu-26.04
     outputs:
+      guide-sha: ${{ steps.source.outputs.commit }}
       release-ref: ${{ steps.release.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: source
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -80,8 +94,25 @@ jobs:
         working-directory: release-source
         run: cargo build --release --locked --bin termframe
 
-      - name: Render gallery
-        run: python3 build/theme-gallery/generate.py release-source/target/release/termframe "$RUNNER_TEMP/gallery"
+      - name: Build the guide alongside the gallery
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o mdbook.tar.gz https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz
+          echo '3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  mdbook.tar.gz' | sha256sum --check
+          tar xzf mdbook.tar.gz mdbook
+          ./mdbook build "$GITHUB_WORKSPACE/doc" --dest-dir "$RUNNER_TEMP/guide"
+
+      - name: Assemble gallery and guide
+        run: |
+          python3 build/theme-gallery/generate.py release-source/target/release/termframe \
+            "$RUNNER_TEMP/gallery" --guide "$RUNNER_TEMP/guide"
+
+      - name: Check the assembled Pages site
+        working-directory: ${{ runner.temp }}/gallery
+        run: |
+          for file in index.html catalog.json gallery.js gallery.css palette.css site-theme.js guide/index.html guide/sample.html; do
+            test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
+          done
 
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
@@ -98,6 +129,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the guide is still current
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          GUIDE_SHA: ${{ needs.build.outputs.guide-sha }}
+        run: |
+          workflow=.github/workflows/theme-gallery.yml
+          if ! git diff --quiet "${WORKFLOW_SHA:?}" HEAD -- "$workflow" ||
+             ! git diff --quiet "${GUIDE_SHA:?}" HEAD -- "$workflow" doc/guide doc/book.toml doc/guide.css doc/ayu-light.css doc/theme build/theme-gallery; then
+            echo "::error::Guide inputs changed. Rebuild the Pages site before deploying."
+            exit 1
+          fi
+
       - name: Check the release is still current
         if: inputs.tag == ''
         env:

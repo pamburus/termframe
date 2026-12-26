@@ -36,7 +36,7 @@ Object.defineProperty(globalThis, "navigator", {value: {clipboard: {writeText: a
 await import("data:text/javascript;base64," + fs.readFileSync(new URL("./gallery.js", import.meta.url)).toString("base64"));
 assert.equal(grid().length, 24);
 assert.equal(grid()[0].children[0].children[0].loading, "lazy");
-const name = () => grid()[0].children[0].children[1].textContent;
+const name = () => grid()[0].children[1].textContent;
 const first = name();
 get("next").events.click();
 assert.notEqual(name(), first);
@@ -47,7 +47,7 @@ assert.equal(name(), "Élan d'Or");
 for (const mode of ["light", "dark"]) {
   get("mode").value = mode;
   get("mode").events.change();
-  grid()[0].children[1].events.click();
+  grid()[0].children.at(-1).events.click();
   grid()[0].children[0].events.click();
   assert.equal(get("preview").open, true);
   assert.equal(get("preview-image").src, mode + ".svg");
@@ -60,7 +60,7 @@ assert.equal(get("selected").children.length, 2);
 get("search").value = "Theme 0";
 get("search").events.input();
 assert.equal(grid().length, 1);
-assert.equal(grid()[0].children[1].disabled, true);
+assert.equal(grid()[0].children.at(-1).disabled, true);
 for (const method of ["resolve", "reject"]) {
   let complete;
   navigator.clipboard.writeText = () => new Promise((resolve, reject) => {
@@ -82,8 +82,8 @@ assert.equal(get("copy-status").textContent, "Copy the selected argument.");
 const previewButton = grid()[0].children[0];
 previewButton.children[0].onerror();
 assert.equal(previewButton.children[0].hidden, true);
-assert.equal(previewButton.children[2].hidden, false);
-assert.match(previewButton.children[2].textContent, /Reload the gallery/);
+assert.equal(previewButton.children[1].hidden, false);
+assert.match(previewButton.children[1].textContent, /Reload the gallery/);
 get("preview-image").onerror();
 assert.equal(get("preview-image").hidden, true);
 assert.equal(get("preview-status").hidden, false);
@@ -92,3 +92,56 @@ previewButton.events.click();
 assert.equal(get("preview-image").hidden, false);
 assert.equal(get("preview-status").hidden, true);
 console.log("Gallery interaction, missing previews, POSIX quoting and clipboard races passed (DOM fixture)");
+
+// The site's palette is independent of the terminal preview filter.
+const picker = get("site-theme");
+const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+assert.match(html, /<script\b[^>]*\ssrc\s*=\s*["']site-theme\.js["']/);
+const menu = html.match(/<select\s+id="site-theme"\s*>([\s\S]*?)<\/select>/)[1];
+picker.options = Array.from(menu.matchAll(/<option\s+value="([^"]*)"/g), ([, value]) => ({value}));
+assert.deepEqual(picker.options.map(option => option.value).sort(), ["", "ayu", "ayu-light", "coal", "light", "navy", "rust"]);
+const system = new Element();
+system.matches = true;
+globalThis.matchMedia = query => {
+  assert.match(query, /^\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/);
+  return system;
+};
+globalThis.window = new Element();
+document.documentElement = new Element();
+const storage = new Map([["mdbook-theme", "ayu-light"]]);
+globalThis.localStorage = {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key),
+};
+const previewMode = get("mode").value;
+await import("data:text/javascript;base64," + fs.readFileSync(new URL("./site-theme.js", import.meta.url)).toString("base64"));
+const theme = () => document.documentElement.className;
+assert.equal(theme(), "js ayu-light");
+picker.value = "rust";
+picker.events.change();
+assert.equal(storage.get("mdbook-theme"), "rust");
+system.matches = false;
+system.events.change();
+assert.equal(theme(), "js rust");
+picker.value = "";
+picker.events.change();
+assert.equal(storage.has("mdbook-theme"), false);
+assert.equal(theme(), "js light");
+system.matches = true;
+system.events.change();
+assert.equal(theme(), "js ayu");
+storage.set("mdbook-theme", "coal");
+window.events.storage({key: "mdbook-theme"});
+assert.equal(theme(), "js coal");
+storage.set("mdbook-theme", "unknown");
+window.events.pageshow();
+assert.equal(theme(), "js ayu");
+Object.defineProperty(globalThis, "localStorage", {get() { throw new Error("Storage blocked"); }});
+picker.value = "navy";
+picker.events.change();
+assert.equal(theme(), "js navy");
+window.events.pageshow();
+assert.equal(theme(), "js navy");
+assert.equal(get("mode").value, previewMode);
+console.log("Gallery theme selection, Auto, saved guide preference and storage fallback passed");

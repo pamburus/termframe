@@ -254,6 +254,14 @@ After changing a configuration field or constraint, run
 `cargo run --locked -p generate-schemas` and commit the refreshed schemas.
 CI checks that the published schemas match the generated ones.
 
+## User guide
+
+Edit the Markdown chapters in [doc/guide](doc/guide/SUMMARY.md). With
+[mdBook 0.5.4](https://github.com/rust-lang/mdBook/releases/tag/v0.5.4),
+run `mdbook serve doc` for a live preview or `mdbook build doc` to write
+the static site to `target/guide`. The theme gallery workflow publishes
+the guide from main under `/termframe/guide/` alongside the release gallery.
+
 ## Help screenshots
 
 The README shows the output of `termframe --help` as screenshots in `doc/help-dark.svg` and `doc/help-light.svg`. A change that affects the help output, such as adding, removing or renaming a command-line option or changing its help text, must regenerate them with `just help` and commit the updated files in the same pull request.

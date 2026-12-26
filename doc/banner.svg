@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 202" width="960" height="202" role="img" aria-label="termframe">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".25">
+      <stop stop-color="#123957"/><stop offset=".48" stop-color="#20204b"/><stop offset=".8" stop-color="#693b80"/><stop offset="1" stop-color="#ff897a"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffef99"/><stop offset=".5" stop-color="#ff9472"/><stop offset="1" stop-color="#fa4889"/>
+    </linearGradient>
+    <linearGradient id="water">
+      <stop stop-color="#232453"/><stop offset=".68" stop-color="#b4549c"/><stop offset=".79" stop-color="#ffae83"/><stop offset=".95" stop-color="#614986"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-5 12 3-1-6 11 4-1-7 12 8-2v6h6v-6l8 2-7-12 4 1-6-11 3 1z"/>
+    <path id="star" d="M0-6L1-1 5 0 1 1 0 6-1 1-5 0-1-1Z"/>
+    <path id="e" d="M28 32H0Q0 16 14 16T28 32M0 32Q0 51 15 51Q22 51 27 47"/>
+    <path id="r" d="M0 17V50M0 32Q3 15 20 17"/>
+    <path id="m" d="M0 17V50M0 28C0 12 24 12 24 28V50M24 28C24 12 48 12 48 28V50"/>
+  </defs>
+  <!-- Open sky -->
+  <path fill="url(#sky)" d="M27 138L66 93 52 95 119 55 95 56 221 33 200 30 413 23 373 17 655 23 632 17 757 26 830 17 811 25 894 42 874 44 924 89 913 133 812 161 595 171 224 168Z"/>
+  <g fill="#ffe4c2">
+    <use xlink:href="#star" x="148" y="61"/><use xlink:href="#star" x="401" y="44"/>
+    <use xlink:href="#star" x="604" y="70"/><use xlink:href="#star" x="850" y="47"/>
+    <circle cx="255" cy="50" r="1.6"/><circle cx="282" cy="41" r="1"/><circle cx="534" cy="54" r="1.6"/>
+    <circle cx="479" cy="38" r="1"/><circle cx="617" cy="41" r="1.2"/><circle cx="657" cy="59" r="2"/>
+    <circle cx="819" cy="40" r="1.3"/><circle cx="586" cy="95" r="1.2"/>
+  </g>
+  <path fill="url(#sun)" d="M690 77a63 63 0 0 1 126 0ZM690 79h126l-1 9H691ZM692 91h122l-3 9H695ZM697 104h112l-6 9H703ZM708 118h90l-12 9h-66Z"/>
+  <path fill="#fc9c91" d="M578 91l68-5 22 3 52 2zm185-26 68-5 44 5zM636 77l31-3 11 3z"/>
+  <!-- Ridges and lake -->
+  <path fill="#754686" d="M520 147l100-48 17 6 27-12 45 23 29 6 41-17 10 3 54-32 54 70Z"/>
+  <path fill="#423574" d="M465 150l125-32 33-20 43 21 18-2 49 23 40-10 57-39 12 3 40-29 48 73Z"/>
+  <path fill="#bc6298" d="M623 98l43 21 18-2 49 23-51-17-12 3zm259-33-40 29-12-3-57 39 56-28 10 2z"/>
+  <path fill="#242351" d="M360 154l153-21 35 5 62-21 20 6 12-2 70 22 85-4 67-34 21 1 40-19 18 50-55 24Z"/>
+  <path fill="url(#water)" d="M492 144h417l-81 22 18 3-142 9 34 4-176-2 31-5-99-11Z"/>
+  <path fill="#ffcc95" d="M688 145h130l-71 3zm36 6h66l-39 3zm-19 6h69l-44 2zm40 6h41l-34 2zm-28 6h40l-26 2z"/>
+  <g fill="#121934">
+    <path d="M5 151l73-30 75 20 107-6 104 13 75-13 98 11 143 7-112 6 75 5-146 5 32 5-283-4 48 6-174-16 17 5zm794 7 72-23 49-18 34 23-81 21 13-6z"/>
+    <use xlink:href="#pine" transform="translate(83 69) scale(1.9)"/>
+    <use xlink:href="#pine" transform="translate(54 89) scale(1.5)"/>
+    <use xlink:href="#pine" transform="translate(108 107)"/>
+    <use xlink:href="#pine" transform="translate(32 116) scale(.8)"/>
+    <use xlink:href="#pine" transform="translate(917 56) scale(2.2)"/>
+    <use xlink:href="#pine" transform="translate(886 87) scale(1.5)"/>
+    <use xlink:href="#pine" transform="translate(938 102)"/>
+    <use xlink:href="#pine" transform="translate(867 114) scale(.8)"/>
+  </g>
+  <!-- Lettering -->
+  <g fill="none" stroke="#fff5e9" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" transform="translate(221 64)">
+    <path stroke="#62ebd1" d="M-78 15l20 17-20 17m29 1h23"/>
+    <path d="M8 5v33q0 15 16 12M0 18h23"/>
+    <use xlink:href="#e" x="37"/><use xlink:href="#r" x="80"/><use xlink:href="#m" x="112"/>
+    <path d="M182 50V15q0-17 17-14m-25 18h23"/>
+    <use xlink:href="#r" x="211"/>
+    <path d="M270 17v33m0-17c0-23-30-23-30 0s30 23 30 0"/>
+    <use xlink:href="#m" x="286"/><use xlink:href="#e" x="349"/>
+  </g>
+</svg>

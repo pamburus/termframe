@@ -51,7 +51,7 @@ function card(theme, mode, comparing) {
   loadPreviewImage(image, theme.images[mode], imageStatus);
   const name = document.createElement("span");
   name.textContent = comparing ? `${theme.name} · ${mode}` : theme.name;
-  preview.append(image, name, imageStatus);
+  preview.append(image, imageStatus);
 
   const key = theme.images[mode];
   const toggle = document.createElement("button");
@@ -67,7 +67,7 @@ function card(theme, mode, comparing) {
     (restored || search).focus();
   });
   toggle.dataset.key = key;
-  article.append(preview, toggle);
+  article.append(preview, name, toggle);
   return article;
 }
 

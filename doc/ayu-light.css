@@ -1,0 +1,50 @@
+/* Based on assets/themes/Ayu Light.toml, with darker accents for text. */
+.ayu-light {
+    --color-scheme: light;
+    --bg: #f8f9fa;
+    --fg: #5c6166;
+    --sidebar-bg: #f0f2f4;
+    --sidebar-fg: var(--fg);
+    --sidebar-non-existant: #828b93;
+    --sidebar-active: var(--links);
+    --sidebar-spacer: #dce1e5;
+    --sidebar-header-border-color: #eca944;
+    --scrollbar: #89929b;
+    --icons: #686868;
+    --icons-hover: #252a30;
+    --links: #096eaa;
+    --inline-code-color: #8052a5;
+    --theme-popup-bg: var(--bg);
+    --theme-popup-border: #c8cdd2;
+    --theme-hover: #ffedcc;
+    --quote-bg: #ebf3fa;
+    --quote-border: #3199e1;
+    --warning-border: #eca944;
+    --table-border-color: #dce1e5;
+    --table-header-bg: #e7ebee;
+    --table-alternate-bg: #f2f4f6;
+    --searchbar-border-color: #89929b;
+    --searchbar-bg: white;
+    --searchbar-fg: var(--fg);
+    --searchbar-shadow-color: #dce1e5;
+    --searchresults-header-fg: var(--fg);
+    --searchresults-border-color: #89929b;
+    --searchresults-li-bg: var(--quote-bg);
+    --search-mark-bg: #ffdc94;
+    --copy-button-filter: invert(40%);
+    --copy-button-filter-hover: invert(20%);
+    --footnote-highlight: #eca944;
+    --overlay-bg: rgba(92, 97, 102, .25);
+    --blockquote-note-color: var(--links);
+    --blockquote-tip-color: #277652;
+    --blockquote-important-color: var(--inline-code-color);
+    --blockquote-warning-color: #955600;
+    --blockquote-caution-color: #b73f45;
+}
+.ayu-light main pre code {
+    background: #eef1f4;
+    color: #40464d;
+}
+.ayu-light .hljs-string { color: #44741d; }
+.ayu-light .hljs-built_in, .ayu-light .hljs-number { color: #8052a5; }
+.ayu-light .hljs-keyword, .ayu-light .hljs-attr { color: #955600; }

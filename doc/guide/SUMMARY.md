@@ -15,6 +15,7 @@
 
 - [Configuration](configuration.md)
 - [Themes and windows](appearance.md)
+- [Bundled themes](themes/index.md)
 
 # Reference
 

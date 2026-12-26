@@ -1933,3 +1933,45 @@ fn renders_each_borrowed_screen_without_changing_surface_defaults() {
     assert_eq!(render_surface_layers(&renderer), default_layers);
     assert_eq!(renderer.render_document(&surface).unwrap(), defaults);
 }
+
+#[test]
+fn button_reflections_share_a_radial_gradient() {
+    let options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        overlay = [
+            { ellipse = { cy = 1, rx = 8, ry = 9 }, color = "#abcdef", radial-opacity = [[87, 0], [96, 100]] },
+            { ellipse = { cy = -1, rx = 8, ry = 9 }, color = "#abcdef", radial-opacity = [[87, 0], [96, 100]] },
+        ]
+        "##,
+    );
+    let svg = buttons_svg(&options);
+    assert_eq!(svg.matches("<radialGradient ").count(), 1);
+    assert!(svg.contains(r##"<stop offset="87%" stop-color="#abcdef" stop-opacity="0"/>"##));
+    assert!(svg.contains(r##"<stop offset="96%" stop-color="#abcdef"/>"##));
+    let fills = url_ids(&svg, "fill");
+    assert_eq!(fills.len(), 2);
+    assert_eq!(fills[0], fills[1]);
+    assert!(!svg.contains("<filter"));
+}
+
+#[test]
+fn radial_outline_multiplies_stop_opacity_by_color_alpha() {
+    let options = overlay_options(
+        r##"
+        [[window.buttons.items]]
+        offset = 10
+        [window.buttons.items.overlay]
+        ellipse = { rx = 8, ry = 9 }
+        width = 1
+        color = "#abcdef33"
+        radial-opacity = [[0, 0], [100, 50]]
+        "##,
+    );
+    let svg = buttons_svg(&options);
+    let strokes = url_ids(&svg, "stroke");
+    assert_eq!(strokes.len(), 1);
+    assert!(svg.contains(&format!(r#"<radialGradient id="{}">"#, strokes[0])));
+    assert!(svg.contains(r##"<stop offset="100%" stop-color="#abcdef" stop-opacity="0.1"/>"##));
+}

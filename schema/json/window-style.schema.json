@@ -32,6 +32,18 @@
         "ellipse": {
           "$ref": "#/definitions/Ellipse"
         },
+        "radial-opacity": {
+          "description": "Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.\nOpacity multiplies the color's alpha. An empty list leaves the color uniform.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Percentage"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          }
+        },
         "width": {
           "description": "Width of the outline in points, or none for a filled ellipse.",
           "anyOf": [
@@ -201,6 +213,13 @@
           "$ref": "#/definitions/Padding"
         }
       ]
+    },
+    "Percentage": {
+      "description": "A whole percentage from 0 to 100.",
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 100,
+      "minimum": 0
     },
     "Selective": {
       "description": "Value that can be either uniform or adaptive based on the mode.",

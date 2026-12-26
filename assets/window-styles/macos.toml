@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/pamburus/termframe/v0.12.2/schema/json/window-style.schema.json
+#:schema ../../schema/json/window-style.schema.json
 
 # Terminal window on macOS 27.
 # For the frame of macOS 11 Big Sur through macOS 15 Sequoia, use the `macos-sequoia` style.
@@ -45,20 +45,20 @@ size = 7
 
 [[window.buttons.items]]
 offset = 16
-fill = { dark = "#f6594e", light = "#fa6c62" }
+fill = { dark = "#f54e46", light = "#fc6d63" }
 
 [window.buttons.items.overlay]
-# Bright rims along the top and the bottom edges, and soft glows inside them
+# The two reflections share one gradient, even when the SVG is embedded at small sizes.
 dark = [
-    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#fffffc" },
-    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#fffffc" },
-    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#fc9e9466" },
-    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#f4d5c413" },
+    { ellipse = { cy = 4, rx = 5.35, ry = 5.45 }, color = "#ef6961", radial-opacity = [[40, 100], [100, 0]] },
+    { ellipse = { cy = -8, rx = 15, ry = 5.9 }, color = "#fb6a5c", radial-opacity = [[0, 100], [100, 0]] },
+    { ellipse = { cy = 1.4, rx = 8.2, ry = 8.6 }, color = "#fffdf9", radial-opacity = [[87, 0], [90, 40], [96, 70]] },
+    { ellipse = { cy = -1.4, rx = 8.2, ry = 8.6 }, color = "#fffdf9", radial-opacity = [[87, 0], [90, 40], [96, 70]] },
 ]
 # Darker edges, strongest at the sides, and a soft glow toward the bottom
 light = [
-    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#c30303e7" },
-    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#f1d7d773" },
+    { ellipse = { cy = 4.1, rx = 11, ry = 7.5 }, color = "#f58e87", radial-opacity = [[22, 100], [100, 0]] },
+    { ellipse = { rx = 7, ry = 7.9 }, color = "#c10000", radial-opacity = [[87, 0], [90, 19], [97, 100]] },
 ]
 
 [window.buttons.items.shadow]
@@ -69,20 +69,20 @@ spread = -1.5
 
 [[window.buttons.items]]
 offset = 39
-fill = { dark = "#fcbe02", light = "#febe17" }
+fill = { dark = "#fcb300", light = "#fcba27" }
 
 [window.buttons.items.overlay]
-# Bright rims along the top and the bottom edges, and soft glows inside them
+# The two reflections share one gradient, even when the SVG is embedded at small sizes.
 dark = [
-    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#fefeb8fe" },
-    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#fdfdbcfe" },
-    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#fdfc307f" },
-    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#f7f74725" },
+    { ellipse = { cy = 4, rx = 5.35, ry = 5.45 }, color = "#fece2e", radial-opacity = [[40, 100], [100, 0]] },
+    { ellipse = { cy = -8, rx = 15, ry = 5.9 }, color = "#fdb800", radial-opacity = [[0, 100], [100, 0]] },
+    { ellipse = { cy = 1.4, rx = 8.2, ry = 8.6 }, color = "#f9ff91", radial-opacity = [[87, 0], [89, 46], [94, 77]] },
+    { ellipse = { cy = -1.4, rx = 8.2, ry = 8.6 }, color = "#f9ff91", radial-opacity = [[87, 0], [89, 46], [94, 77]] },
 ]
 # Darker edges, strongest at the sides, and a soft glow toward the bottom
 light = [
-    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#a21203fd" },
-    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#fcfade71" },
+    { ellipse = { cy = 4.1, rx = 11, ry = 7.5 }, color = "#ffd949", radial-opacity = [[22, 100], [100, 0]] },
+    { ellipse = { rx = 7, ry = 7.9 }, color = "#970000", radial-opacity = [[87, 0], [90, 19], [97, 92]] },
 ]
 
 [window.buttons.items.shadow]
@@ -93,20 +93,20 @@ spread = -1.5
 
 [[window.buttons.items]]
 offset = 62
-fill = { dark = "#1fbd09", light = "#70d141" }
+fill = { dark = "#00bb00", light = "#63ce2c" }
 
 [window.buttons.items.overlay]
-# Bright rims along the top and the bottom edges, and soft glows inside them
+# The two reflections share one gradient, even when the SVG is embedded at small sizes.
 dark = [
-    { ellipse = { cy = 2.2, rx = 9, ry = 9.1 }, width = 1, blur = 0.23, color = "#ddfec6fe" },
-    { ellipse = { cy = -1.75, rx = 8.6, ry = 8.6 }, width = 1, blur = 0.33, color = "#dcfec0fc" },
-    { ellipse = { cy = 5.2, rx = 7.3, ry = 2.3 }, blur = 2, color = "#5cfc4972" },
-    { ellipse = { cy = -6.9, rx = 12, ry = 2.8 }, blur = 1.16, color = "#5df75027" },
+    { ellipse = { cy = 4, rx = 5.35, ry = 5.45 }, color = "#4ec538", radial-opacity = [[40, 100], [100, 0]] },
+    { ellipse = { cy = -8, rx = 15, ry = 5.9 }, color = "#6bca39", radial-opacity = [[0, 100], [100, 0]] },
+    { ellipse = { cy = 1.4, rx = 8.2, ry = 8.6 }, color = "#cbffac", radial-opacity = [[87, 0], [89, 46], [94, 77]] },
+    { ellipse = { cy = -1.4, rx = 8.2, ry = 8.6 }, color = "#cbffac", radial-opacity = [[87, 0], [89, 46], [94, 77]] },
 ]
 # Darker edges, strongest at the sides, and a soft glow toward the bottom
 light = [
-    { ellipse = { rx = 6.9, ry = 7.4 }, width = 0.8, blur = 0.38, color = "#054f04e9" },
-    { ellipse = { cy = 4.1, rx = 6.9, ry = 3.8 }, blur = 2.57, color = "#faeafa7c" },
+    { ellipse = { cy = 4.1, rx = 11, ry = 7.5 }, color = "#a5df87", radial-opacity = [[22, 100], [100, 0]] },
+    { ellipse = { rx = 7, ry = 7.9 }, color = "#005000", radial-opacity = [[87, 0], [90, 19], [97, 95]] },
 ]
 
 [window.buttons.items.shadow]

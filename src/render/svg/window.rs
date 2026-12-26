@@ -757,6 +757,36 @@ fn append_button_shape<N: svgkit::Node + Clone>(
     }
 }
 
+/// Object bounding box coordinates let different ellipses share one gradient.
+fn ellipse_paint(
+    cfg: &BlurredEllipse,
+    shared: &mut SharedNames,
+    group: &mut element::Group,
+) -> String {
+    if cfg.radial_opacity.is_empty() {
+        return cfg.color.to_css_hex().to_string();
+    }
+
+    let color = Color {
+        a: 1.0,
+        ..cfg.color
+    }
+    .to_css_hex()
+    .to_string();
+    let mut gradient = element::RadialGradient::new();
+    for [offset, opacity] in &cfg.radial_opacity {
+        let mut stop = element::Stop::new()
+            .set("offset", format!("{}%", offset.get()))
+            .set("stop-color", color.as_str());
+        let alpha = cfg.color.a * f32::from(opacity.get()) / 100.0;
+        if alpha < 1.0 {
+            stop.assign("stop-opacity", alpha);
+        }
+        gradient.append(stop);
+    }
+    url(&append_shared("g", gradient, shared, group))
+}
+
 /// Returns a blurred ellipse placed relative to the center of `bounds` `[left, top, right, bottom]`,
 /// and appends its filter to `group` unless `shared` says it is there already.
 ///
@@ -778,7 +808,7 @@ fn blurred_ellipse(
         log::warn!("leaving out a button overlay ellipse with radii {radii:?} rounded to zero");
         return None;
     }
-    let color = cfg.color.to_css_hex().to_string();
+    let color = ellipse_paint(cfg, shared, group);
 
     let node = element::Ellipse::new()
         .set("cx", cx)

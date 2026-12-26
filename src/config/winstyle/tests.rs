@@ -147,3 +147,79 @@ fn window_border_schema_rejects_unknown_settings() {
     border["gapp"] = serde_json::json!(1);
     assert!(!validator.is_valid(&border));
 }
+
+#[test]
+fn radial_opacity_requires_pairs_of_percentages() {
+    use serde_json::json;
+
+    let schema = serde_json::to_value(schemars::schema_for!(BlurredEllipse)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    for (stops, valid) in [
+        (json!([[0, 100], [100, 0]]), true),
+        (json!([[101, 0]]), false),
+        (json!([[0, 101]]), false),
+        (json!([[50]]), false),
+    ] {
+        let overlay = json!({
+            "ellipse": {"rx": 1, "ry": 1}, "color": "#ffffff", "radial-opacity": stops
+        });
+        assert_eq!(validator.is_valid(&overlay), valid, "{overlay}");
+        assert_eq!(
+            serde_json::from_value::<BlurredEllipse>(overlay).is_ok(),
+            valid
+        );
+    }
+}
+
+#[test]
+fn button_overlay_offsets_may_repeat_but_must_not_decrease() {
+    use serde_json::json;
+
+    let valid = json!({
+        "ellipse": {"rx": 1, "ry": 1}, "color": "#ffffff",
+        "radial-opacity": [[0, 0], [80, 100], [80, 0]]
+    });
+    let mut invalid = valid.clone();
+    invalid["radial-opacity"] = json!([[80, 100], [20, 0], [10, 0]]);
+    let button =
+        |overlay| serde_json::from_value::<WindowButton>(json!({"offset": 0, "overlay": overlay}));
+    assert!(button(json!(null)).unwrap().overlay.is_none());
+    assert!(button(valid.clone()).is_ok());
+    for (overlay, location) in [
+        (invalid.clone(), "overlay layer 1"),
+        (
+            json!({"light": [valid, invalid], "dark": valid}),
+            "overlay.light layer 2",
+        ),
+        (
+            json!({"light": valid, "dark": invalid}),
+            "overlay.dark layer 1",
+        ),
+    ] {
+        let error = button(overlay).unwrap_err().to_string();
+        assert!(error.contains(location), "{error}");
+        assert!(
+            error.contains("radial-opacity pair 2 decreases from 80% to 20%"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn toml_overlay_reports_a_late_decrease() {
+    let error = toml::from_str::<WindowButton>(
+        r##"
+        offset = 10
+        [overlay]
+        ellipse = { rx = 8, ry = 9 }
+        color = "#abcdef"
+        radial-opacity = [[0, 100], [80, 100], [20, 0]]
+        "##,
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .message()
+            .contains("overlay layer 1 radial-opacity pair 3 decreases from 80% to 20%")
+    );
+}

@@ -604,7 +604,8 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
     let mut options = test_render_options();
     options.drawing.window.enabled = true;
     options.crossfade = 0.1;
-    options.window.header.border.as_mut().unwrap().width = 4.0.into();
+    // Existing styles omit inset and center the stroke on the terminal boundary.
+    options.window.header.border = Some(toml::from_str("width = 4\ncolor = '#000000'").unwrap());
 
     let svg = render(&capture, &options, test_font()).unwrap();
     let document = roxmltree::Document::parse(&svg).unwrap();

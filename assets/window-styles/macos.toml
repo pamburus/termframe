@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/pamburus/termframe/v0.13.0/schema/json/window-style.schema.json
+#:schema ../../schema/json/window-style.schema.json
 
 # Terminal window on macOS 27.
 # For the frame of macOS 11 Big Sur through macOS 15 Sequoia, use the `macos-sequoia` style.
@@ -18,7 +18,7 @@ colors = { outer = { dark = "#000000ee", light = "#00000033" }, inner = "#ffffff
 [window.header]
 height = 32
 color = { dark = "#2a2a2d", light = "#ffffff" }
-border = { width = 0.5, color = { dark = "#00000066", light = "#0000001a" } }
+border = { width = 0.5, inset = true, color = { dark = "#ffffff08", light = "#0000001a" } }
 
 [window.title.color]
 dark = "#9f9fa1"

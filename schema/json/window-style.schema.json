@@ -607,6 +607,11 @@
         "color": {
           "$ref": "#/definitions/Selective"
         },
+        "inset": {
+          "description": "Draw the border inside the header instead of centering it on the bottom edge.",
+          "type": "boolean",
+          "default": false
+        },
         "width": {
           "$ref": "#/definitions/Number"
         }

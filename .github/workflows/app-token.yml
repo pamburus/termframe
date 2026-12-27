@@ -2,24 +2,58 @@ name: app-token
 
 # The release and the scheduled update workflows create GitHub App tokens, and they never run on pull requests.
 # This checks the token action on the pull requests that can change it, so that a broken update fails here first.
-# It is not a required check, because other pull requests do not run it. Renovate merges updates of the token
-# action itself only once every check has passed (see renovate.json).
 on:
   pull_request:
     branches: [main, release/**]
-    paths: [.github/workflows/**]
 
 permissions: {}
 
 jobs:
+  detect:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.paths.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect workflow changes
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --quiet --merge-base "$BASE" "$HEAD_SHA" -- .github/workflows/; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
   # Pull requests run unreviewed action updates, so this uses the key of a read-only app,
   # in a job of its own that runs no other action that could read the key.
   # Forks receive no secrets and skip this check.
-  check:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  app-token:
+    needs: detect
+    # A failed dependency would otherwise skip this required check.
+    if: >-
+      !cancelled() && github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.detect.result != 'success' || needs.detect.outputs.changed != 'false')
     runs-on: ubuntu-26.04
 
     steps:
+      - name: Fail if workflow changes could not be determined
+        if: needs.detect.result != 'success' || needs.detect.outputs.changed != 'true'
+        run: exit 1
+
       - name: Generate GitHub App Token
         id: generate-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0

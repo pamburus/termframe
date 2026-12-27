@@ -46,6 +46,20 @@ once in the final `BREAKING CHANGE:` trailer. For a new default frame, use the f
 BREAKING CHANGE: Use `--window-style macos-sequoia` to keep the previous look.
 ```
 
+## Preview the release notes
+
+Run `just changes` to preview the Markdown for the next release.
+Use `just changes v0.12.0` to start from a specific tag. To replay a
+historical release with the current rules, run `just changes v0.12.0..v0.13.0`.
+Both tags must exist locally. The preview excludes commits reachable
+from the first tag and stops at the second, without changing your checkout.
+
+Both the preview and release workflow use `git-cliff --context` to classify commits
+and collect GitHub metadata. The [Python script](../../build/ci/release-notes.py)
+groups related changes and passes their titles, authors and PR numbers
+to `git-cliff --offline --from-context -` over standard input. The
+[template](../../cliff.toml) uses these extra fields to render Markdown.
+
 ## Edit the published notes
 
 The [release workflow](../../.github/workflows/release.yml) overwrites draft
@@ -56,9 +70,10 @@ the commits in the release range and edit the published body.
    [generator](../../cliff.toml) uses an `add` prefix for Added. It puts
    the animated SVG feature and refactors under Changed. Move the feature
    to Added and refactors to Other.
-2. Combine related entries manually. The generator ignores `Release-with:`
-   and `Regressed-by:`. Check the [regression assessment](fixes.md) before
-   folding repairs into the original headline.
+2. Combine `Release-with:` entries manually. The Python script
+   follows `Regressed-by:` chains and credits repairs on each introducing
+   entry. Check warnings against the [regression assessment](fixes.md).
+   Fixes with unresolved or previously shipped causes stay visible.
 3. The generator omits commit bodies and trailers. Copy the contents of
    each `Release notes:` block without the delimiters. Put migration advice
    from `BREAKING CHANGE:` in a separate paragraph after any details.

@@ -60,6 +60,10 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
         "bump" => release::version::bump(args),
         "version" => release::version::show_version(),
         "previous-tag" => release::version::show_previous_tag(),
+        "validate-regressions" => python::script(
+            "build/ci/release-notes.py",
+            &["--validate".into(), arg(0)?.into()],
+        ),
         "changes" => release::notes::changes(arg(0)?),
         "test" => test::nextest(args),
         "test-docs" => test::doctests(),

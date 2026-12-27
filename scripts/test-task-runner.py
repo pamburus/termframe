@@ -3,6 +3,7 @@
 # ///
 """Exercise recipe subprocess boundaries with tools provided by a fixture."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -57,9 +58,16 @@ def check_python_lint(runner, root):
 
 def main(runner):
     public = set(subprocess.check_output(["just", "--summary"], text=True).split())
+    recipes = json.loads(subprocess.check_output(["just", "--dump", "--dump-format", "json"]))["recipes"]
+    private = {name for name, recipe in recipes.items() if recipe["private"]}
+    private_guides = {}
     for guide in (Path("CONTRIBUTING.md"), *Path("doc/guidelines").glob("*.md")):
         documented = set(re.findall(r"`just ([a-z][a-z-]*)", guide.read_text(encoding="utf-8")))
-        assert documented <= public, (guide, documented - public)
+        for name in documented - public:
+            assert guide != Path("CONTRIBUTING.md") and name in private, (guide, name)
+            assert name not in private_guides, (name, private_guides[name], guide)
+            private_guides[name] = guide
+    assert private_guides.get("validate-regressions") == Path("doc/guidelines/fixes.md")
 
     # CI runs this fixture on Linux. Windows uses the native recipe smoke check.
     if os.name == "nt":

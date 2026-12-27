@@ -6,7 +6,7 @@ needed. Use the `ast-grep` binary name to avoid collisions with other `sg`
 commands.
 
 ```sh
-python3 -B build/test-layout/test_check.py
+python3 -B build/test-layout/test-check.py
 python3 build/test-layout/check.py
 ```
 

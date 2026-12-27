@@ -1,4 +1,4 @@
-use super::version::{previous_tag, version};
+use super::version::version;
 use crate::command::CommandExt;
 use anyhow::{Context, Result};
 use std::{
@@ -7,21 +7,12 @@ use std::{
 };
 
 pub(crate) fn changes(since: &str) -> Result<()> {
-    let since = if since == "auto" {
-        previous_tag()?
-    } else {
-        since.to_owned()
-    };
-    anyhow::ensure!(!since.is_empty(), "no previous release tag");
     let token = Command::new("gh").args(["auth", "token"]).read_stdout()?;
-    let markdown = Command::new("git-cliff")
+    let markdown = Command::new("uv")
+        .args(["run", "--script", "build/ci/release-notes.py"])
         .env("GITHUB_REPO", "pamburus/termframe")
         .env("GITHUB_TOKEN", token.trim_end())
-        .args([
-            "--tag",
-            &format!("v{}", version()?),
-            &format!("{since}..HEAD"),
-        ])
+        .args([since, &format!("v{}", version()?)])
         .read_stdout()?;
     let mut bat = Command::new("bat")
         .args(["-l", "md", "--paging=never"])

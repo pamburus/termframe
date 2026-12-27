@@ -6,16 +6,15 @@ pub mod screenshot;
 
 use std::io::{self, Write};
 
-use crate::{error::Result, output::Output};
+use crate::error::Result;
 
 // A write or flush failure can still leave partial output.
-fn render_to_output(output: &Output, render: impl FnOnce() -> Result<String>) -> Result<()> {
+fn render_to_output(
+    open: impl FnOnce() -> io::Result<Box<dyn Write>>,
+    render: impl FnOnce() -> Result<String>,
+) -> Result<()> {
     let document = render()?;
-    Ok(write_document(output, &document)?)
-}
-
-fn write_document(output: &Output, document: &str) -> io::Result<()> {
-    write_bytes(output.open()?, document.as_bytes())
+    Ok(write_bytes(open()?, document.as_bytes())?)
 }
 
 fn write_bytes(mut output: impl Write, document: &[u8]) -> io::Result<()> {

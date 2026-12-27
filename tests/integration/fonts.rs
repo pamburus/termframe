@@ -259,18 +259,26 @@ fn invalid_font_does_not_truncate_animation_destination() {
     std::fs::write(&invalid, b"invalid font data").unwrap();
     let config = local_font_config(dir.path(), &invalid);
     let destination = dir.path().join("output.svg");
-    std::fs::write(&destination, b"existing output").unwrap();
+    for existing in [false, true] {
+        if existing {
+            std::fs::write(&destination, b"existing output").unwrap();
+        }
 
-    let error = Termframe::new(["--font-family", "Fixture Mono", "--config"])
-        .arg(config)
-        .arg("--cast")
-        .arg(repo_file("assets/test/input/cast/basic.cast"))
-        .arg("-o")
-        .arg(&destination)
-        .error();
-    assert!(error.contains("failed to parse font"), "{error}");
-    assert!(error.contains("invalid.ttf"), "{error}");
-    assert_eq!(std::fs::read(destination).unwrap(), b"existing output");
+        let error = Termframe::new(["--font-family", "Fixture Mono", "--config"])
+            .arg(&config)
+            .arg("--cast")
+            .arg(repo_file("assets/test/input/cast/basic.cast"))
+            .arg("-o")
+            .arg(&destination)
+            .error();
+        assert!(error.contains("failed to parse font"), "{error}");
+        assert!(error.contains("invalid.ttf"), "{error}");
+        if existing {
+            assert_eq!(std::fs::read(&destination).unwrap(), b"existing output");
+        } else {
+            assert!(!destination.try_exists().unwrap());
+        }
+    }
 }
 
 #[test]

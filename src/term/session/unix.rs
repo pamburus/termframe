@@ -16,32 +16,36 @@ use portable_pty::{Child, CommandBuilder, ExitStatus, MasterPty, PtyPair, SlaveP
 use super::{PtyIo, StartedPty};
 
 pub(super) fn start(pair: PtyPair, cmd: CommandBuilder) -> Result<StartedPty> {
-    let shutdown = Shutdown::default();
     let fd = nonblocking(pair.master.as_ref())?;
-    let PtyIo {
-        child,
-        input,
-        writer,
-    } = PtyIo::start(&pair, cmd)?;
-    let input = Box::new(Reader::new(
-        input,
-        pair.slave,
-        pair.master,
-        shutdown.clone(),
-    ));
-    let writer = Box::new(Writer {
-        output: writer,
-        fd,
-        shutdown: shutdown.clone(),
-    });
-    Ok(StartedPty {
+    let io = PtyIo::start(&pair, cmd)?;
+    Ok(assemble(
+        io,
+        |input, shutdown| Box::new(Reader::new(input, pair.slave, pair.master, shutdown)),
+        move || {
+            let mut fds = [PollFd::new(fd.as_fd(), PollFlags::POLLOUT)];
+            poll(&mut fds, 10u16)
+        },
+    ))
+}
+
+fn assemble(
+    io: PtyIo,
+    reader: impl FnOnce(Box<dyn Read + Send>, Shutdown) -> Box<dyn Read + Send>,
+    poll: impl FnMut() -> nix::Result<i32> + Send + 'static,
+) -> StartedPty {
+    let shutdown = Shutdown::default();
+    StartedPty {
         io: PtyIo {
-            child,
-            input,
-            writer,
+            child: io.child,
+            input: reader(io.input, shutdown.clone()),
+            writer: Box::new(Writer {
+                output: io.writer,
+                poll,
+                shutdown: shutdown.clone(),
+            }),
         },
         release: Release(shutdown),
-    })
+    }
 }
 
 pub(super) struct Release(Shutdown);
@@ -78,13 +82,13 @@ fn master_fd(master: &dyn MasterPty) -> io::Result<BorrowedFd<'_>> {
 /// The master duplicates share nonblocking status. Wait for write capacity on
 /// the response worker, preserving partial writes and avoiding a stranded
 /// worker when the slave remains open after shutdown.
-struct Writer {
+struct Writer<P> {
     output: Box<dyn Write + Send>,
-    fd: OwnedFd,
+    poll: P,
     shutdown: Shutdown,
 }
 
-impl Write for Writer {
+impl<P: FnMut() -> nix::Result<i32>> Write for Writer<P> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         write_when_ready(
             || self.output.write(bytes),
@@ -93,10 +97,7 @@ impl Write for Writer {
                     .get()
                     .is_some_and(|start| start.elapsed() >= DRAIN_LIMIT)
             },
-            || {
-                let mut fds = [PollFd::new(self.fd.as_fd(), PollFlags::POLLOUT)];
-                poll(&mut fds, 10u16)
-            },
+            &mut self.poll,
         )
     }
 

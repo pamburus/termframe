@@ -165,3 +165,21 @@ exit 1"#,
     assert!(released.exists(), "descendant did not acknowledge release");
     assert!(screen.contains("final output"), "{screen:?}");
 }
+
+#[test]
+fn response_writer_resumes_after_a_full_input_queue() {
+    let mut terminal = Terminal::new(Options::default());
+    let mut command = CommandBuilder::new("sh");
+    // Send more cursor queries than the raw input queue can hold replies
+    // for, then consume all six bytes of each reply before exiting.
+    command.args([
+        "-c",
+        r#"stty raw -echo || exit 1
+awk 'BEGIN { for (i = 0; i < 8192; i++) printf "\033[6n" }'
+[ "$(head -c 49152 | wc -c)" -eq 49152 ] && printf done"#,
+    ]);
+    terminal
+        .run(command, Some(Duration::from_secs(10)))
+        .unwrap();
+    assert!(terminal.surface().screen_chars_to_string().contains("done"));
+}

@@ -1,3 +1,5 @@
+mod destination;
+
 use tiny_skia::Pixmap;
 
 use crate::support::termframe::{Termframe, repo_file};

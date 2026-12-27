@@ -179,6 +179,39 @@ fn still_svg_reports_a_destination_open_failure() {
 }
 
 #[test]
+fn bundled_window_styles_render_in_both_modes() {
+    use roxmltree::Document;
+
+    let mut styles: Vec<_> = std::fs::read_dir(repo_file("assets/window-styles"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "toml"))
+        .collect();
+    styles.sort();
+    assert!(!styles.is_empty());
+
+    for path in styles {
+        let style = path.file_stem().unwrap().to_str().unwrap();
+        for mode in ["dark", "light"] {
+            let svg = Termframe::new(["--window-style", style, "--mode", mode])
+                .stdin_file("assets/test/input/sample.ansi")
+                .stdout();
+            let document =
+                Document::parse(&svg).unwrap_or_else(|error| panic!("{style} {mode}: {error}"));
+            let root = document.root_element();
+            assert!(
+                root.has_tag_name(("http://www.w3.org/2000/svg", "svg")),
+                "{style} {mode}"
+            );
+            assert!(
+                root.descendants().any(|node| node.has_tag_name("tspan")),
+                "{style} {mode}"
+            );
+        }
+    }
+}
+
+#[test]
 fn golden_outputs_match() {
     let dir = tempfile::tempdir().unwrap();
     let mut failed = Vec::new();

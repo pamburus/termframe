@@ -4,11 +4,11 @@ This directory contains development tools for the termframe project.
 
 ## bump-version.py
 
-The [uv](https://docs.astral.sh/uv/) script behind `just bump`; see [Versioning](../CONTRIBUTING.md#versioning) for its rules and `--help` for its usage. Its tests are in [`test-bump-version.py`](test-bump-version.py), run by `just test-scripts`.
+The [uv](https://docs.astral.sh/uv/) script behind `just bump`; see [Versioning](../doc/guidelines/versioning.md) for its rules and `--help` for its usage. Its tests are in [`test-bump-version.py`](test-bump-version.py), run by `just test-scripts`.
 
 ## dependency-version.py
 
-Renovate and security updates run this script to bump the version when the normal or build dependencies of termframe change. Renovate records the update type in the branch prefix. Security fixes use the resolved versions. CI checks both Cargo files against the same base and [versioning rules](../CONTRIBUTING.md#dependency-updates).
+Renovate and security updates run this script to bump the version when the normal or build dependencies of termframe change. Renovate records the update type in the branch prefix. Security fixes use the resolved versions. CI checks both Cargo files against the same base and [versioning rules](../doc/guidelines/versioning.md#dependency-updates).
 
 ## theme-changes.py
 
@@ -59,7 +59,7 @@ The script generates a comprehensive report with three main sections:
 
 ### Example Output
 
-```
+```text
 📝 CHANGED RANGES (by file)
 src/app.rs: 8 23 143 225 257-258 (5 lines)
 src/model.rs: 479 576-579 601-603 (7 lines)

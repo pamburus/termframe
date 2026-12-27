@@ -1,5 +1,11 @@
 # Advisory release-note classification
 
+Follow the [contributor conventions](guidelines/commits.md)
+for new subjects and regression evidence. This advisory prediction uses
+the historical `add` prefix rule. A capability noun phrase can still
+trigger a warning. The section predictor ignores the commit body and trailers.
+Laya uses the PR description when evaluating Changed entries.
+
 On PR open, reopen, edit, and synchronization, the workflow reads current PR
 metadata and the repository's squash title setting. It checks out the target
 repository's trusted workflow commit with read-only permissions. Fork PR metadata goes

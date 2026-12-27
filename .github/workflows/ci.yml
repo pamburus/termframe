@@ -275,7 +275,7 @@ jobs:
           test -f .markdownlint.json
           version=$(just --evaluate markdownlint-version)
           status=0
-          output=$(npm exec --prefer-offline --yes --package="markdownlint-cli2@${version:?}" -- markdownlint-cli2 '*.{md,markdown}') || status=$?
+          output=$(npm exec --prefer-offline --yes --package="markdownlint-cli2@${version:?}" -- markdownlint-cli2 '*.{md,markdown}' 'doc/guidelines/*.md') || status=$?
           printf '%s\n' "$output"
           if (( status != 0 )); then
             exit "$status"

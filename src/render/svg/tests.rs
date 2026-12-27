@@ -1293,10 +1293,23 @@ fn test_make_buttons_overlay_per_mode() {
     options.mode = Mode::Dark;
     let dark = buttons_svg(&options);
     assert_eq!(dark.matches("<ellipse ").count(), 1, "{dark}");
-    assert!(dark.contains(r##"fill="#0000ff""##), "{dark}");
+    let filters = url_ids(&dark, "filter");
+    assert_eq!(filters.len(), 1, "{dark}");
+    assert_eq!(
+        element_attr_text(&dark, "ellipse", r##"fill="#0000ff""##, "filter"),
+        format!("url(#{})", filters[0]),
+    );
+    let marker = format!(r#" id="{}""#, filters[0]);
+    assert!(
+        dark.split("<filter").skip(1).any(|rest| {
+            let (attrs, body) = rest.split_once('>').unwrap();
+            attrs.contains(&marker) && body.starts_with("\n<feGaussianBlur stdDeviation=\"1\"/>")
+        }),
+        "{dark}"
+    );
 
     // Different blurs get different ids, so both modes can be in one document.
-    assert_ne!(url_ids(&light, "filter"), url_ids(&dark, "filter"));
+    assert_ne!(url_ids(&light, "filter"), filters);
     // The same shape gets the same clip in both modes.
     assert_eq!(url_ids(&light, "clip-path"), url_ids(&dark, "clip-path"));
 }

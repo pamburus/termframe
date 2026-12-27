@@ -15,6 +15,7 @@ fn fonts_are_listed() {
 #[test]
 fn unconfigured_font_uses_generic_metrics() {
     let (svg, errors) = Termframe::new(["--mode", "dark", "--font-family", "Unconfigured Font"])
+        .env("TERMFRAME_DEBUG_LOG", "warn")
         .stdin_file("assets/test/input/sample.ansi")
         .success();
     assert!(svg.contains(r#"font-family="Unconfigured Font""#), "{svg}");
@@ -33,6 +34,7 @@ fn unconfigured_font_uses_metrics_of_fallback_font() {
         "Fixture Mono",
         "--config",
     ])
+    .env("TERMFRAME_DEBUG_LOG", "warn")
     .arg(config)
     .stdin_file("assets/test/input/sample.ansi")
     .success();
@@ -376,6 +378,7 @@ fn generic_family_discovers_installed_color_emoji() {
         "1",
         "-o",
     ])
+    .env("TERMFRAME_DEBUG_LOG", "warn")
     .arg(&output)
     .stdin_file(&input)
     .success();
@@ -809,6 +812,7 @@ fn png_warns_once_for_each_missing_terminal_or_title_glyph() {
         "Fixture Mono",
         "--config",
     ])
+    .env("TERMFRAME_DEBUG_LOG", "warn")
     .arg(config)
     .arg("--window-style")
     .arg(style)

@@ -13,7 +13,7 @@ fn geometric_symbols_use_builtin_paths_by_default() {
         .stdin_file(&input)
         .success();
     assert!(!stderr.contains("font not found"), "{stderr}");
-    assert!(svg.contains(r#"font-family="JetBrains Mono,"#), "{svg}");
+    assert!(svg.contains(r#"font-family="Test Font,"#), "{svg}");
     assert_eq!(
         svg.matches(") scale(").count(),
         SYMBOLS.chars().count(),
@@ -212,6 +212,17 @@ fn bundled_window_styles_render_in_both_modes() {
 }
 
 #[test]
+fn still_svg_links_fonts_by_default() {
+    let svg = Termframe::new(["--mode", "dark"])
+        .stdin_file("assets/test/input/sample.ansi")
+        .stdout();
+    let font =
+        url::Url::from_file_path(repo_file("assets/test/input/fonts/TestRegular.woff2")).unwrap();
+    assert!(svg.contains(&format!("src: url({font})")));
+    assert!(!svg.contains("data:font/"));
+}
+
+#[test]
 fn golden_outputs_match() {
     let dir = tempfile::tempdir().unwrap();
     let mut failed = Vec::new();
@@ -231,9 +242,17 @@ fn golden_outputs_match() {
                 .unwrap()
                 .replace("\r\n", "\n");
             let output = dir.path().join(format!("{mode}-{name}.svg"));
-            let stdout = Termframe::new(["--mode", mode, "-o", output.to_str().unwrap()])
-                .stdin_file(input)
-                .stdout();
+            // Linked file URLs would put the checkout path into the SVG and its ID hash.
+            let stdout = Termframe::new([
+                "--mode",
+                mode,
+                "--embed-fonts",
+                "true",
+                "-o",
+                output.to_str().unwrap(),
+            ])
+            .stdin_file(input)
+            .stdout();
             assert!(stdout.is_empty(), "{mode}/{name} is also written to stdout");
             let actual = std::fs::read_to_string(&output).unwrap();
             if let Some(difference) = first_difference(&expected, &actual) {
@@ -540,7 +559,7 @@ fn png_staging_works_with_a_read_only_umask() {
     let output = command
         .args([
             "-c",
-            "umask 0222; printf sample | exec \"$1\" --config - -o \"$2\"",
+            "umask 0222; printf sample | exec \"$1\" --config - --config assets/test/input/fonts/offline.toml -o \"$2\"",
             "sh",
         ])
         .arg(env!("CARGO_BIN_EXE_termframe"))

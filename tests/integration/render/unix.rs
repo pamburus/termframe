@@ -55,9 +55,18 @@ fn command_runs_in_the_current_directory() {
     let dir = tempfile::tempdir().unwrap();
     let dir = dir.path().canonicalize().unwrap();
     let name = dir.file_name().unwrap().to_str().unwrap().to_owned();
-    let output = Termframe::new(["--mode", "dark", "-W", "200", "--", "pwd"])
-        .current_dir(&dir)
-        .stdout();
+    let output = Termframe::new([
+        "--mode",
+        "dark",
+        "-W",
+        "200",
+        "--font-family",
+        "monospace",
+        "--",
+        "pwd",
+    ])
+    .current_dir(&dir)
+    .stdout();
     assert!(output.contains(&name), "{output}");
 }
 

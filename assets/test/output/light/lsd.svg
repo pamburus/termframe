@@ -1,75 +1,75 @@
 <svg height="499.2" width="659.2" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="507.2" id="tfa17bac4e-shadow" width="667.2" x="-36" y="-24">
+<filter filterUnits="userSpaceOnUse" height="507.2" id="tf7ece72af-shadow" width="667.2" x="-36" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#00000066" filter="url(#tfa17bac4e-shadow)" height="435.2" rx="16" ry="16" width="595.2" x="0" y="12"/>
+<rect fill="#00000066" filter="url(#tf7ece72af-shadow)" height="435.2" rx="16" ry="16" width="595.2" x="0" y="12"/>
 <rect fill="#fafafa" height="435.2" rx="16" ry="16" width="595.2"/>
-<clipPath id="tfa17bac4e-header">
+<clipPath id="tf7ece72af-header">
 <rect height="32" width="595.2"/>
 </clipPath>
-<rect clip-path="url(#tfa17bac4e-header)" fill="#ffffff" height="64" rx="16" ry="16" width="595.2"/>
+<rect clip-path="url(#tf7ece72af-header)" fill="#ffffff" height="64" rx="16" ry="16" width="595.2"/>
 <line stroke="#0000001a" stroke-width="0.5" x1="0" x2="595.2" y1="32" y2="32"/>
 <g>
-<filter height="134%" id="tfa17bac4e-blur-22b69353" width="134%" x="-17%" y="-17%">
+<filter height="134%" id="tf7ece72af-blur-22b69353" width="134%" x="-17%" y="-17%">
 <feGaussianBlur stdDeviation="0.6"/>
 </filter>
-<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tfa17bac4e-blur-22b69353)" r="5.5"/>
-<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tfa17bac4e-blur-22b69353)" r="5.5"/>
-<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tfa17bac4e-blur-22b69353)" r="5.5"/>
+<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tf7ece72af-blur-22b69353)" r="5.5"/>
+<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tf7ece72af-blur-22b69353)" r="5.5"/>
+<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tf7ece72af-blur-22b69353)" r="5.5"/>
 <circle cx="16" cy="16" fill="#fc6d63" r="7"/>
-<clipPath id="tfa17bac4e-clip-06cab632">
+<clipPath id="tf7ece72af-clip-06cab632">
 <circle cx="16" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tfa17bac4e-g-efd0848a">
+<radialGradient id="tf7ece72af-g-efd0848a">
 <stop offset="22%" stop-color="#f58e87"/>
 <stop offset="100%" stop-color="#f58e87" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tfa17bac4e-g-f28dbedc">
+<radialGradient id="tf7ece72af-g-f28dbedc">
 <stop offset="87%" stop-color="#c10000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#c10000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#c10000"/>
 </radialGradient>
-<g clip-path="url(#tfa17bac4e-clip-06cab632)">
-<ellipse cx="16" cy="20.1" fill="url(#tfa17bac4e-g-efd0848a)" rx="11" ry="7.5"/>
-<ellipse cx="16" cy="16" fill="url(#tfa17bac4e-g-f28dbedc)" rx="7" ry="7.9"/>
+<g clip-path="url(#tf7ece72af-clip-06cab632)">
+<ellipse cx="16" cy="20.1" fill="url(#tf7ece72af-g-efd0848a)" rx="11" ry="7.5"/>
+<ellipse cx="16" cy="16" fill="url(#tf7ece72af-g-f28dbedc)" rx="7" ry="7.9"/>
 </g>
 <circle cx="39" cy="16" fill="#fcba27" r="7"/>
-<clipPath id="tfa17bac4e-clip-b1523847">
+<clipPath id="tf7ece72af-clip-b1523847">
 <circle cx="39" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tfa17bac4e-g-a67da72c">
+<radialGradient id="tf7ece72af-g-a67da72c">
 <stop offset="22%" stop-color="#ffd949"/>
 <stop offset="100%" stop-color="#ffd949" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tfa17bac4e-g-24e5372c">
+<radialGradient id="tf7ece72af-g-24e5372c">
 <stop offset="87%" stop-color="#970000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#970000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#970000" stop-opacity="0.92"/>
 </radialGradient>
-<g clip-path="url(#tfa17bac4e-clip-b1523847)">
-<ellipse cx="39" cy="20.1" fill="url(#tfa17bac4e-g-a67da72c)" rx="11" ry="7.5"/>
-<ellipse cx="39" cy="16" fill="url(#tfa17bac4e-g-24e5372c)" rx="7" ry="7.9"/>
+<g clip-path="url(#tf7ece72af-clip-b1523847)">
+<ellipse cx="39" cy="20.1" fill="url(#tf7ece72af-g-a67da72c)" rx="11" ry="7.5"/>
+<ellipse cx="39" cy="16" fill="url(#tf7ece72af-g-24e5372c)" rx="7" ry="7.9"/>
 </g>
 <circle cx="62" cy="16" fill="#63ce2c" r="7"/>
-<clipPath id="tfa17bac4e-clip-326e2783">
+<clipPath id="tf7ece72af-clip-326e2783">
 <circle cx="62" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tfa17bac4e-g-783026ea">
+<radialGradient id="tf7ece72af-g-783026ea">
 <stop offset="22%" stop-color="#a5df87"/>
 <stop offset="100%" stop-color="#a5df87" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tfa17bac4e-g-23c43e26">
+<radialGradient id="tf7ece72af-g-23c43e26">
 <stop offset="87%" stop-color="#005000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#005000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#005000" stop-opacity="0.95"/>
 </radialGradient>
-<g clip-path="url(#tfa17bac4e-clip-326e2783)">
-<ellipse cx="62" cy="20.1" fill="url(#tfa17bac4e-g-783026ea)" rx="11" ry="7.5"/>
-<ellipse cx="62" cy="16" fill="url(#tfa17bac4e-g-23c43e26)" rx="7" ry="7.9"/>
+<g clip-path="url(#tf7ece72af-clip-326e2783)">
+<ellipse cx="62" cy="20.1" fill="url(#tf7ece72af-g-783026ea)" rx="11" ry="7.5"/>
+<ellipse cx="62" cy="16" fill="url(#tf7ece72af-g-23c43e26)" rx="7" ry="7.9"/>
 </g>
 </g>
-<svg class="terminal" font-family="JetBrains Mono, Fira Code, Source Code Pro, Cascadia Code, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace, Symbols Nerd Font Mono, Cascadia Mono" font-size="12" height="403.2" width="595.2" y="32">
+<svg class="terminal" font-family="Test Font, Test Symbols, monospace" font-size="12" height="403.2" width="595.2" y="32">
 <svg fill="#383a42" x="9.6" y="7.2">
 <g>
 <svg height="388.8" viewBox="0 0 48 32.4" width="576">
@@ -77,137 +77,137 @@
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="0">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">864</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:51:55 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">.</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="14.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">704</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d787">Sun </tspan><tspan fill="#00d787">Apr </tspan><tspan> </tspan><tspan fill="#00d787">6 </tspan><tspan fill="#00d787">02:53:23 </tspan><tspan fill="#00d787">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">..</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="28.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">544</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:43:22 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">.git</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="43.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">128</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">29 </tspan><tspan fill="#00af87">10:14:58 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">.github</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="57.6">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">96</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Mon </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">10 </tspan><tspan fill="#00af87">22:16:13 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">.vscode</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="72">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">224</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:52:05 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">assets</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="86.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">160</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:19:31 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">build</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="100.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">128</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:18:45 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">contrib</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="115.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">160</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:08:27 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">doc</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="129.6">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">96</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Apr </tspan><tspan> </tspan><tspan fill="#00af87">5 </tspan><tspan fill="#00af87">10:16:26 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">nix</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="144">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">96</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Apr </tspan><tspan> </tspan><tspan fill="#00af87">5 </tspan><tspan fill="#00af87">10:16:26 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">schema</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="158.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">128</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Apr </tspan><tspan> </tspan><tspan fill="#00af87">5 </tspan><tspan fill="#00af87">10:44:02 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">scripts</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="172.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">608</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:08:27 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">󱧼</tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">󱧼 </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">src</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="187.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">320</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:23:25 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">target</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="201.6">
 <text xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold">d</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#e45649">x</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">96</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sun </tspan><tspan fill="#00af87">Mar </tspan><tspan> </tspan><tspan fill="#00af87">9 </tspan><tspan fill="#00af87">22:46:23 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#0184bc" font-weight="bold"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#0184bc" font-weight="bold">templates</tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="216">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">10</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:19:15 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">.DS_Store </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="230.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">44</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sun </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">16 </tspan><tspan fill="#00af87">23:18:03 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">.gitignore </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="244.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">137</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Mon </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">24 </tspan><tspan fill="#00af87">22:55:27 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">.markdownlint.json </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="259.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">465</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Apr </tspan><tspan> </tspan><tspan fill="#00af87">5 </tspan><tspan fill="#00af87">10:17:00 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">.taplo.toml </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="273.6">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">66</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">29 </tspan><tspan fill="#00af87">10:14:58 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">askama.toml </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="288">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan>  </tspan><tspan fill="#ffffaf">99</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:08:27 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">Cargo.lock </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="302.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">1.8</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:08:27 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">Cargo.toml </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="316.8">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">2.4</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00d787">Sun </tspan><tspan fill="#00d787">Apr </tspan><tspan> </tspan><tspan fill="#00d787">6 </tspan><tspan fill="#00d787">12:21:42 </tspan><tspan fill="#00d787">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">flake.lock </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="331.2">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">826</tspan><tspan> </tspan><tspan fill="#ffffaf">B</tspan><tspan>  </tspan><tspan fill="#00af87">Sun </tspan><tspan fill="#00af87">Feb </tspan><tspan fill="#00af87">23 </tspan><tspan fill="#00af87">14:12:42 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">flake.nix </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="345.6">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">2.0</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00d700">Sun </tspan><tspan fill="#00d700">Apr </tspan><tspan> </tspan><tspan fill="#00d700">6 </tspan><tspan fill="#00d700">16:18:16 </tspan><tspan fill="#00d700">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">justfile </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="360">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">1.0</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00af87">Fri </tspan><tspan fill="#00af87">Mar </tspan><tspan fill="#00af87">28 </tspan><tspan fill="#00af87">22:16:17 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">LICENSE </tspan></text>
 </svg>
 <svg height="14.4" overflow="hidden" width="576" y="374.4">
 <text xml:space="preserve" y="0.96em"><tspan fill="#383a42">.</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#c18401">w</tspan><tspan fill="#8a8a8a">-</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan fill="#50a14f">r</tspan><tspan fill="#8a8a8a">--</tspan><tspan> </tspan><tspan fill="#ffffd7">pamburus</tspan><tspan> </tspan><tspan fill="#d7d7af">staff</tspan><tspan> </tspan><tspan fill="#ffffaf">7.1</tspan><tspan> </tspan><tspan fill="#ffffaf">KB</tspan><tspan> </tspan><tspan fill="#00af87">Sat </tspan><tspan fill="#00af87">Apr </tspan><tspan> </tspan><tspan fill="#00af87">5 </tspan><tspan fill="#00af87">10:44:02 </tspan><tspan fill="#00af87">2025</tspan><tspan> </tspan></text>
-<text textLength="0.6em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"></tspan></text>
+<text textLength="1.2em" x="34.8em" xml:space="preserve" y="0.96em"><tspan fill="#383a42"> </tspan></text>
 <text xml:space="preserve" y="0.96em"><tspan>                                                            </tspan><tspan fill="#383a42">README.md </tspan></text>
 </svg>
 </g>
@@ -218,52 +218,16 @@
 </g>
 <style>
 @font-face {
-	font-family: Symbols Nerd Font Mono;
+	font-family: Test Symbols;
 	font-weight: normal;
 	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s14.woff2) format('woff2');
+	src: url(data:font/woff2;base64,d09GMgABAAAAAARgAAoAAAAALKwAAAQQAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAgxAKs0iaLAE2AiQDhCgLhCgABCAFgR8HlVkbNR0jklHOZgBqnUBPjejwZwiJHSQjY0Vcc+4S3r3X++LR6ldWUIJ/aq18v/sI0BMKRQAJO2Qb4eMuNrXlAywX5EyIBh7+9+e5MX4wUgNDT8Qb/Dci2OZzgLhGSFkIQk7vh0Aapg1WhVQEAXHunnTVvhZv8SKgud0P00qoGFgVAY+NXd8kcpbw8PzhT/+45+9b24rGfIIZBrImSGBrgS6W7HsCCUeJFllWoIlGltsU9dj6osgd3+itYs2wbhNOGPc8BQhz77ZjpdJRFc+jU8Sh1XkeFtXVmNd5ShiPgZIUEYap8vx//P8CsYFrwTgnwykV9cLnprun3BdfUr9e+nrF86AK3zKjP4NvlRuRG57zO+dM9p+kz0mBpE9JPYk/Eu8nNiuauCtxlxHqxNH7yHEyVKGKVyDw/ykk8P9rybQD0ZXYQhYC1wpFQDCuUCQ4GYWiwCktFA1OfaEYcHyFYsFNLxQH7qlC8eC+KJQAX1ILJcLXS4WS4OuVJUomMftvP5QCoFQAU9HdtY0hYhd2yvjxVv5mWvzCi52aOH9MnPed+E6I+/NA8aKbB8+fTCW2fIuyNgRwtnx4se43D/pqngEWA6/628deQzDDzDOvrwhhT9Ov7/wuAqViEQAGLopiEXEp4sA9FUkcepo0qyc/Z1FYNCKL1H7GkEDt0yTUktd+z2xu6N7cbf1xTz8L7LFPEX2cYoNZtlhnj14WWOKAdWbYxZD+3ZUKMrIKmwABQkSIkUhlyFEoUaFGgxYdegwYMWHGghUbdhw4ceH2BGEUJ2mWF2VVN20nyYqq6YZp2f0wTvOyOq7nB2EUJ2mWF2VVt9qdbq8/GI7G236c1x1iyk3blX4Ypzov67Yf53U/7/c/7/fjxcdPQJCQMBFRYuIkJElJk5ElJ09BkZIyFVVq6jQ0aWnT0aWnz8AIo8YYN8GkKabNMGuOeUMWLLJkmRWrrFlnwyZbttmxy559Dhxy5JgTp5w558IlV665ccudex488uSZF6+8eefDJ1+++fHLn38mpszMWViysmZjy86egyMngrMLVzfuHjy9ePvw1fDzh+1BQdV0k2G2WG12h9Pl9nh946+FAqCGCBPKuJBKG+vHJQJEmFDGhVTaWD8uCSDChDIupNLG+nHJABEmlHEhlTbWj0sBiDChjAuptLF+XCpAhAllXEiljfXj0gAiTCjjQiptrB+XDhBhQhkXUmlj/bgMgAgTyriQShvrx2UCRJhQxoVU2lg/LgsgwoQyLqTSxvpx2QARJpRxIZU21o/LAYgwoYwLqbSxflwuQIQJZVxIpY314/IDRJhQxoVU2lg/Lg8gwoQyLqTSxvq1m/x6Xd9xg1TRESMOM3GAlsSx3fExRO15dpd7jOMS3sq36jnKGwAAAA==) format('woff2');
 }
 @font-face {
-	font-family: Symbols Nerd Font Mono;
+	font-family: Test Font;
 	font-weight: normal;
 	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s10.woff2) format('woff2');
-}
-@font-face {
-	font-family: Symbols Nerd Font Mono;
-	font-weight: normal;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s09.woff2) format('woff2');
-}
-@font-face {
-	font-family: Symbols Nerd Font Mono;
-	font-weight: normal;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s08.woff2) format('woff2');
-}
-@font-face {
-	font-family: Symbols Nerd Font Mono;
-	font-weight: normal;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s05.woff2) format('woff2');
-}
-@font-face {
-	font-family: Symbols Nerd Font Mono;
-	font-weight: normal;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s04.woff2) format('woff2');
-}
-@font-face {
-	font-family: Symbols Nerd Font Mono;
-	font-weight: normal;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/SymbolsNerdFontMono/nf-s03.woff2) format('woff2');
-}
-@font-face {
-	font-family: JetBrains Mono;
-	font-weight: 100 800;
-	font-style: normal;
-	src: url(https://raw.githubusercontent.com/pamburus/fonts/refs/heads/main/JetBrainsMono/fonts/variable/JetBrainsMono%5Bwght%5D.woff2) format('woff2');
+	src: url(data:font/woff2;base64,d09GMgABAAAAAAJMAAoAAAAAERQAAAH9AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAARAqSMIlMATYCJAOBRguBRgAEIAWBFgeHbhszCwCsCmwik0L32I4OFvKGfpxZLv55keUwXwyCGmu7dy+GiGaiWCORxK1p6J46lZJI0JgO+YedFtm93hevHbIhTqzBcwukfnTpxic9wgsgIAIeG3NOImdKQByOG98awF3qnQe0Buj2sSyLEk8owOUhhYlEGHWBJpxguk2cSEkGYegfUnQvxDD/I0mCXvoIEhgrlwFq7yXRTiywHYFqIvr5BH3tzLgWgPt20i6KRQDt81jx59v/HgLhxCa9T9q0FxAmUKKcD6+8d6RvN7+20n4AqPNxPoDuRk+96Ul/JdfKyn8Gx18A4Lbn//wnsQ3+oR+IBACE+F7sfyDMU2z7ByDoGX3tPBXYPC0OQID7GXYz5pJFdiFNlvvlsVDFJGIC/UrK98VAKZ375QhWVO4LKi+H61/5nWSa5opr2hn3cmoPMUmzxw3HbHBJYPkvNsFgNGHSlGkzZufmLViy1DLLrbDSKqutsdY6622w0SabbbHVNtvtkEhlcqFUqTVanTdEE6GMC2mYlp2LtdkdzngyneWL5arebHf7w3g6X663/fF8vT8ut5e3j6+b6ZvTAwACgwgTyriQShvrwj/NABEmlHEhlTbWhX9aACJMKONCKm2sC/+0AkSYUMaFVNpYF/5pA4gwoYwLqbSxLvzTDhBhQhkXUmljg1cpJyt+pbQEAAAA) format('woff2');
 }
 </style>
 </svg>

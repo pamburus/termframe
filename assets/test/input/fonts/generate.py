@@ -19,7 +19,7 @@ DIRECTORY = Path(__file__).resolve().parent
 TIMESTAMP = 2082844800
 
 
-def make_font(name, weight, ascender, characters, *, bold=False, axis=None):
+def make_font(name, weight, ascender, characters, *, bold=False, axis=None, family="Test Font"):
     glyphs = {ord(char): f"uni{ord(char):04X}" for char in characters}
     order = [".notdef", *glyphs.values()]
     font = FontBuilder(1000, isTTF=True)
@@ -38,9 +38,9 @@ def make_font(name, weight, ascender, characters, *, bold=False, axis=None):
     font.setupHorizontalMetrics(dict.fromkeys(order, (600, 100)))
     font.setupHorizontalHeader(ascent=ascender, descent=-200)
     font.setupNameTable({
-        "familyName": "Test Font",
+        "familyName": family,
         "styleName": name,
-        "typographicFamily": "Test Font",
+        "typographicFamily": family,
         "typographicSubfamily": name,
     })
     font.setupOS2(usWeightClass=weight, fsSelection=32 if bold else 64)
@@ -69,6 +69,16 @@ class LongOffsetGvar(table__g_v_a_r):
 def main():
     with TemporaryDirectory(dir=DIRECTORY) as staging:
         staging = Path(staging)
+        characters = "".join(map(chr, range(32, 127))) + "•…"
+        regular = make_font("Regular", 400, 920, characters)
+        regular.flavor = "woff2"
+        regular.save(staging / "TestRegular.woff2")
+        # Braille and private-use icons exercise font fallback in the golden renders.
+        icons = {c for c in (DIRECTORY.parent / "lsd.ansi").read_text(encoding="utf-8") if ord(c) >= 0xE000}
+        symbols = "".join(map(chr, range(0x2800, 0x2900))) + "".join(sorted(icons))
+        fallback = make_font("Regular", 400, 920, symbols, family="Test Symbols")
+        fallback.flavor = "woff2"
+        fallback.save(staging / "TestSymbols.woff2")
         make_font("Bold", 700, 800, "0A", bold=True).save(staging / "TestBold.ttf")
         make_font("Medium", 500, 800, "0A").save(staging / "TestMedium.ttf")
         make_font("ItalicAxis", 400, 750, "0A", axis=("ital", 0, 0, 1, "Italic")).save(

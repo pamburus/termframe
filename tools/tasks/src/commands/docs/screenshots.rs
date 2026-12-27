@@ -45,6 +45,8 @@ fn screenshot(mode: &str, theme: Option<&str>, title: &str) -> Result<()> {
         .args([
             "run",
             "--no-project",
+            "--python",
+            ">=3.12",
             "python",
             "-c",
             "import sys; sys.stdout.buffer.write(sys.executable.encode('utf-8'))",

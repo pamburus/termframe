@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Check architecture rules and their diagnostic fixtures from the repository root."""
 
 from os import environ

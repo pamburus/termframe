@@ -108,7 +108,7 @@ fn run_batches(operation: &str, schema: Option<&Url>, files: &[String]) -> Resul
     let mut batch = Vec::new();
     let mut size = 0;
     let invoke = |paths: &[String]| {
-        let mut command = Command::new(tool);
+        let mut command = crate::tools::provision::toml(tool)?;
         if let Some(url) = schema {
             command
                 .env_remove("TAPLO_CONFIG")

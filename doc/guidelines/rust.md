@@ -48,14 +48,12 @@ call sites. Tests and review check the behavioral contract.
   The helper sets `TERMFRAME_CONFIG_DIR` to a nonexistent directory on all platforms so the user's themes and window styles can't override the bundled ones.
   To test custom themes or window styles, set `TERMFRAME_CONFIG_DIR` to a temporary configuration directory as in [the theme tests](../../tests/integration/themes.rs).
   Like `tests.rs` files, integration tests are excluded from coverage.
-* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result in dark and light mode with `assets/test/output/dark/*.svg` and `assets/test/output/light/*.svg`. They embed the local fonts so that checkout paths cannot affect the SVG. Regenerate the fixtures with `uv run --script assets/test/input/fonts/generate.py` after changing the generator or the icons in `lsd.ansi`.
+* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result in dark and light mode with `assets/test/output/dark/*.svg` and `assets/test/output/light/*.svg`. They embed the local fonts so that checkout paths cannot affect the SVG. Regenerate the fixtures with `just generate-fonts` after changing the generator or the icons in `lsd.ansi`.
 
 If golden tests fail because SVG styles contain carriage returns, run
-`git ls-files --eol templates` from the repository root. Older Windows
+`just template-eol` from the repository root. Older Windows
 checkouts can show `w/crlf` even with `attr/text eol=lf` because pulling
 the LF rule leaves unchanged templates on disk.
 
-Move the `templates` directory outside the checkout as a backup, then run
-`git restore --worktree -- templates` to recreate it from the index.
-Check that each template now shows `w/lf`, reapply any local edits from
-the backup with LF endings, and rerun `just test`.
+Save any edits, convert the affected templates to LF in your editor,
+then repeat `just template-eol` and check for `w/lf`. Rerun `just test`.

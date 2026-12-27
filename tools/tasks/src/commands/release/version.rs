@@ -1,4 +1,4 @@
-use crate::{command::CommandExt, python, tools::available};
+use crate::{command::CommandExt, python, tools::provision};
 use anyhow::{Context, Result};
 use std::{
     ffi::OsString,
@@ -46,14 +46,7 @@ pub(crate) fn bump(args: &[OsString]) -> Result<()> {
         .status()?
         .success()
     {
-        if !available("cargo-binstall") {
-            Command::new("cargo")
-                .args(["install", "cargo-binstall", "--locked"])
-                .run()?;
-        }
-        Command::new("cargo")
-            .args(["binstall", "cargo-edit", "--no-confirm"])
-            .run()?;
+        provision::binstall("cargo-edit")?;
     }
     python::script("scripts/bump-version.py", args)
 }

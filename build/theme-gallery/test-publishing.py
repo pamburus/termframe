@@ -1,4 +1,8 @@
-"""Replay the Pages build condition locally with yq and act, without deploying."""
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["ruamel.yaml==0.18.16"]
+# ///
+"""Replay the Pages build condition locally with act, without deploying."""
 
 import json
 import os
@@ -6,11 +10,13 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from ruamel.yaml import YAML
+
 if not __debug__:
     raise SystemExit("Run the Pages tests with Python assertions enabled.")
 
 workflow = Path(__file__).resolve().parents[2] / ".github/workflows/theme-gallery.yml"
-pages = json.loads(subprocess.check_output(["yq", "-o=json", "explode(.)", workflow]))
+pages = YAML(typ="safe").load(workflow)
 events = pages["on"]
 assert set(events) == {"workflow_dispatch", "workflow_run", "pull_request"}
 assert events["workflow_run"] == {"workflows": ["Release"], "types": ["completed"]}
@@ -32,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "jobs": {"build": {
             "if": pages["jobs"]["build"]["if"],
             "runs-on": "local",
-            "steps": [{"run": "echo PAGES-BUILD"}],
+            "steps": [{"shell": 'python "{0}"', "run": "print('PAGES-BUILD')"}],
         }},
     }))
 
@@ -40,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path = root / "event.json"
         path.write_text(json.dumps({"repository": {"default_branch": "main"}, **payload}))
         command = [
-            "act", event, "--workflows", str(fixture), "--eventpath", str(path),
+            os.environ.get("TERMFRAME_ACT", "act"), event, "--workflows", str(fixture), "--eventpath", str(path),
             "--platform=local=-self-hosted", "--container-daemon-socket", "-", "--no-cache-server",
             "--action-cache-path", str(root / "cache"),
         ]

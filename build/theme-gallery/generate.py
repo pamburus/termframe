@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Assemble a static catalog and guide using a termframe release binary and mdBook output."""
 
 import argparse
@@ -33,7 +37,7 @@ def generate(binary, output, config_home):
         key: value for key, value in os.environ.items()
         if not key.upper().startswith("TERMFRAME_")
     }
-    env.update(XDG_CONFIG_HOME=str(config_home), NO_COLOR="1", CLICOLOR_FORCE="0")
+    env.update(TERMFRAME_CONFIG_DIR=str(config_home), XDG_CONFIG_HOME=str(config_home), NO_COLOR="1", CLICOLOR_FORCE="0")
 
     def run(*args, sample=None):
         return subprocess.run(

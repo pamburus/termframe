@@ -1,11 +1,16 @@
 # Contributing to termframe
 
-Start with a GitHub issue. Keep each change in one PR based on the latest
-`main`. File unrelated problems separately.
+Start with a Git checkout, Cargo from rustup, just and uv. Run `just`
+to see the available tasks. See [development](doc/guidelines/development.md)
+for first-run downloads and platform limits.
+
+Start from the latest `main` and keep one GitHub issue per PR. Make your
+change, run `just fmt` for Rust and TOML, then run `just ci` and
+`just uncovered`. When the checks pass and no uncovered lines remain,
+[submit one commit](#submit-a-change) and open a PR linking the issue.
+File unrelated problems separately.
 
 ## Find the guide for your task
-
-Read the sections that apply to your change. Run `just` to list available commands.
 
 | I want to… | Start here |
 | --- | --- |
@@ -27,14 +32,11 @@ Read the sections that apply to your change. Run `just` to list available comman
 2. **Verify the change.** Run the relevant checks. Use `just ci` for the portable suite. Every changed line must be covered by tests. Run `just uncovered` before opening the PR. It must report nothing.
 3. **Prepare one commit.** Use the same [Conventional Commit subject](doc/guidelines/commits.md) for the commit, PR and squash. Keep it under 70 characters. Include `Refs: #N` in the commit footer.
 4. **Open the PR.** Explain the change, include `Closes #N` and provide a verification checklist with [evidence](#evidence). For fixes, include a [regression assessment](doc/guidelines/fixes.md) and identify any unreleased causes in the commit.
-5. **Update the same commit.** Amend and push with `git push --force-with-lease`. After rebasing, recheck the bump against `main`. Before merging, [check the squash body and trailers](doc/guidelines/commits.md#check-the-squash-message).
+5. **Update the same commit.** Amend and force-push with a lease. After rebasing, recheck the bump against `main`. Before merging, [check the squash body and trailers](doc/guidelines/commits.md#check-the-squash-message).
 
 ## Evidence
 
-Issues and pull requests include real output, not just a description of the expected result. For behavior that is visible in logs, run with debug logging enabled and include the relevant lines, before and after the change:
-
-```sh
-TERMFRAME_DEBUG_LOG=debug termframe ...
-```
+Use `just run-debug -- <args>` to reproduce behavior with debug logging.
+Include the relevant output before and after the change in the issue or PR.
 
 If some evidence cannot be collected, for example for a platform you have no access to, say so explicitly.

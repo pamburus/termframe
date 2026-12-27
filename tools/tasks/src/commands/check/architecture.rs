@@ -38,12 +38,7 @@ pub(crate) fn check_architecture() -> Result<()> {
         command.env("ARCH_LINT", exe);
     }
     command
-        .args([
-            "run",
-            "--no-project",
-            "python",
-            "build/architecture/check.py",
-        ])
+        .args(["run", "--script", "build/architecture/check.py"])
         .run()
 }
 

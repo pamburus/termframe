@@ -250,6 +250,10 @@ generate-schemas:
 generate-fonts:
     @generate-fonts
 
+[doc('Regenerate offline integration fonts and licenses from upstream')]
+generate-integration-fonts:
+    @generate-integration-fonts
+
 [doc('Inspect template line endings')]
 template-eol:
     @template-eol

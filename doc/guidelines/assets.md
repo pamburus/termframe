@@ -32,3 +32,16 @@ dispatch the theme gallery workflow from main with a blank tag.
 ## Help screenshots
 
 The README shows the output of `termframe --help` as screenshots in `doc/help-dark.svg` and `doc/help-light.svg`. A change that affects the help output, such as adding, removing or renaming a command-line option or changing its help text, must regenerate them with `just help` and commit the updated files in the same pull request.
+
+## Offline integration fonts
+
+Run `just generate-integration-fonts` when changing the font sources or the characters
+used by the golden screenshots. This recipe downloads pinned revisions and
+writes renamed WOFF2 subsets and their licenses to `assets/test/input/fonts`.
+FixtureText uses JetBrains Mono, FixtureBraille uses Cascadia Mono and the
+FixtureIcons files use Symbols Nerd Font Mono. Keep the synthetic fonts from
+`just generate-fonts` for tests of font internals.
+
+Run the recipe twice and check that the second run leaves the diff unchanged.
+Review all eight SVGs under `assets/test/output` after refreshing the goldens.
+The integration tests use the committed subsets without downloading fonts.

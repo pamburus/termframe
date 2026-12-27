@@ -48,7 +48,7 @@ call sites. Tests and review check the behavioral contract.
   The helper sets `TERMFRAME_CONFIG_DIR` to a nonexistent directory on all platforms so the user's themes and window styles can't override the bundled ones.
   To test custom themes or window styles, set `TERMFRAME_CONFIG_DIR` to a temporary configuration directory as in [the theme tests](../../tests/integration/themes.rs).
   Like `tests.rs` files, integration tests are excluded from coverage.
-* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result in dark and light mode with `assets/test/output/dark/*.svg` and `assets/test/output/light/*.svg`. They embed the local fonts so that checkout paths cannot affect the SVG. Regenerate the fixtures with `just generate-fonts` after changing the generator or the icons in `lsd.ansi`.
+* Golden tests render the inputs in `assets/test/input/*.ansi` and compare the result in dark and light mode with `assets/test/output/dark/*.svg` and `assets/test/output/light/*.svg`. They embed the local fonts so that checkout paths cannot affect the SVG. Regenerate the [offline font subsets](assets.md#offline-integration-fonts) with `just generate-integration-fonts` after changing the subset generator or the icons in `lsd.ansi`.
 
 If golden tests fail because SVG styles contain carriage returns, run
 `just template-eol` from the repository root. Older Windows

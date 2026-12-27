@@ -15,7 +15,7 @@ fn geometric_symbols_use_builtin_paths_by_default() {
         .stdin_file(&input)
         .success();
     assert!(!stderr.contains("font not found"), "{stderr}");
-    assert!(svg.contains(r#"font-family="Test Font,"#), "{svg}");
+    assert!(svg.contains(r#"font-family="FixtureText,"#), "{svg}");
     assert_eq!(
         svg.matches(") scale(").count(),
         SYMBOLS.chars().count(),
@@ -219,9 +219,42 @@ fn still_svg_links_fonts_by_default() {
         .stdin_file("assets/test/input/sample.ansi")
         .stdout();
     let font =
-        url::Url::from_file_path(repo_file("assets/test/input/fonts/TestRegular.woff2")).unwrap();
+        url::Url::from_file_path(repo_file("assets/test/input/fonts/FixtureText.woff2")).unwrap();
     assert!(svg.contains(&format!("src: url({font})")));
     assert!(!svg.contains("data:font/"));
+}
+
+#[test]
+fn offline_fonts_render_distinct_glyphs() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("glyph.txt");
+    // Compare pixels at the same cell origin so positioning cannot hide identical outlines.
+    let render = |ch: char| {
+        std::fs::write(&input, ch.to_string()).unwrap();
+        let output = Termframe::new([
+            "--window=false",
+            "--mode",
+            "dark",
+            "-W",
+            "2",
+            "-H",
+            "1",
+            "-f",
+            "png",
+        ])
+        .stdin_file(&input)
+        .run();
+        assert!(output.status.success(), "{output:?}");
+        Pixmap::decode_png(&output.stdout).unwrap().take()
+    };
+    let blank = render(' ');
+    let mut images = Vec::new();
+    for ch in "gYw01⠁⠃\u{e5fb}\u{f115}".chars() {
+        let pixels = render(ch);
+        assert!(pixels != blank, "blank glyph for {ch:?}");
+        assert!(!images.contains(&pixels), "duplicate glyph for {ch:?}");
+        images.push(pixels);
+    }
 }
 
 #[test]

@@ -272,3 +272,20 @@ fn settings_schema_guides_background_opacity_to_the_display_range() {
         assert_eq!(validator.is_valid(&settings), valid, "{settings}");
     }
 }
+
+#[test]
+fn user_directory_override_requires_only_an_absolute_path() {
+    use std::path::Path;
+
+    let absolute = Path::new(env!("CARGO_MANIFEST_DIR"));
+    assert_eq!(
+        super::select_user_dir(Some(absolute.into()), None).as_deref(),
+        Some(absolute)
+    );
+    for path in [None, Some("".into()), Some("relative".into())] {
+        assert_eq!(
+            super::select_user_dir(path, Some(absolute)).as_deref(),
+            Some(absolute)
+        );
+    }
+}

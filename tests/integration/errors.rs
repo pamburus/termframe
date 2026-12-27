@@ -77,3 +77,18 @@ fn unknown_theme_suggests_listing_available_themes() {
         "{error}"
     );
 }
+
+#[test]
+fn config_directory_selects_user_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("config.toml"),
+        r#"mode = "invalid-test-mode""#,
+    )
+    .unwrap();
+    let error = Termframe::with_default_config()
+        .env("TERMFRAME_CONFIG_DIR", dir.path())
+        .arg("--list-themes")
+        .error();
+    assert!(error.contains("invalid-test-mode"), "{error}");
+}

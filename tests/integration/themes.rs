@@ -44,3 +44,29 @@ fn window_styles_are_listed() {
     assert!(has_line(&output, "macos"), "{output}");
     assert!(has_line(&output, "macos-sequoia"), "{output}");
 }
+
+#[test]
+fn config_directory_selects_custom_themes_and_window_styles() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("termframe");
+    for (folder, asset, option) in [
+        ("themes", "One Double.toml", "--list-themes"),
+        ("window-styles", "macos.toml", "--list-window-styles"),
+    ] {
+        let assets = config.join(folder);
+        std::fs::create_dir_all(&assets).unwrap();
+        std::fs::copy(
+            crate::support::termframe::repo_file(format!("assets/{folder}/{asset}")),
+            assets.join("custom-example.toml"),
+        )
+        .unwrap();
+        let output = Termframe::new([option])
+            .env("TERMFRAME_CONFIG_DIR", &config)
+            .stdout();
+        assert!(has_line(&output, "custom-example"), "{folder}");
+        let isolated = Termframe::new([option])
+            .env("XDG_CONFIG_HOME", dir.path())
+            .stdout();
+        assert!(!has_line(&isolated, "custom-example"), "{folder}");
+    }
+}

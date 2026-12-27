@@ -58,6 +58,18 @@ pub fn app_dirs() -> Option<AppDirs> {
     AppDirs::new(APP_NAME)
 }
 
+fn user_config_dir(dirs: Option<&AppDirs>) -> Option<PathBuf> {
+    select_user_dir(
+        std::env::var_os("TERMFRAME_CONFIG_DIR").map(PathBuf::from),
+        dirs.map(|dirs| dirs.config_dir.as_path()),
+    )
+}
+
+fn select_user_dir(path: Option<PathBuf>, default: Option<&Path>) -> Option<PathBuf> {
+    path.filter(|path| path.is_absolute())
+        .or_else(|| default.map(Path::to_owned))
+}
+
 /// Settings structure containing various configuration options.
 #[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -481,13 +493,8 @@ impl Loader {
 
     /// Get user configuration sources.
     fn user(&self) -> impl Iterator<Item = Source> {
-        self.dirs
-            .as_ref()
-            .map(|dirs| {
-                SourceFile::new(Self::config(&dirs.config_dir))
-                    .required(false)
-                    .into()
-            })
+        user_config_dir(self.dirs.as_ref())
+            .map(|dir| SourceFile::new(Self::config(&dir)).required(false).into())
             .into_iter()
     }
 

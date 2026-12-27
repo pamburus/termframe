@@ -20,9 +20,8 @@ pub fn isolate_environment(mut apply: impl FnMut(OsString, Option<OsString>)) {
     apply("RUST_LOG_STYLE".into(), None);
     apply("CLICOLOR_FORCE".into(), None);
     // Themes and window styles in the user's configuration directory would replace the bundled ones.
-    // A directory that doesn't exist hides them on Unix; Windows doesn't take the directory from the environment.
     apply(
-        "XDG_CONFIG_HOME".into(),
+        "TERMFRAME_CONFIG_DIR".into(),
         Some(
             Path::new(env!("CARGO_TARGET_TMPDIR"))
                 .join("no-user-config")
@@ -42,12 +41,19 @@ impl Termframe {
     /// The `TERMFRAME_*` environment variables are removed, so settings in the environment of the tests do not apply,
     /// except `TERMFRAME_DEBUG_LOG*`, so its debug log can be turned on to see why a test fails.
     /// `RUST_LOG_STYLE` and `CLICOLOR_FORCE` are removed too, so the log has no color codes in it.
-    /// On Unix, the themes and window styles in the user's configuration directory are hidden as well.
+    /// The themes and window styles in the user's configuration directory are hidden as well.
     pub fn new<I, S>(args: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        let mut cmd = Self::with_default_config();
+        cmd.command.args(["--config", "-"]).args(args);
+        cmd
+    }
+
+    /// Keep the default search order to exercise user configuration discovery.
+    pub fn with_default_config() -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_termframe"));
         isolate_environment(|name, value| match value {
             Some(value) => {
@@ -57,10 +63,7 @@ impl Termframe {
                 command.env_remove(name);
             }
         });
-        command
-            .args(["--config", "-"])
-            .args(args)
-            .stdin(Stdio::null());
+        command.stdin(Stdio::null());
         Self { command }
     }
 

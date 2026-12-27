@@ -255,8 +255,8 @@ pub trait Load {
 
     /// Get the directory for custom assets.
     fn dir() -> PathBuf {
-        super::app_dirs()
-            .map(|app_dirs| app_dirs.config_dir.join(Self::dir_name()))
+        super::user_config_dir(super::app_dirs().as_ref())
+            .map(|dir| dir.join(Self::dir_name()))
             .unwrap_or_else(|| PathBuf::from("."))
     }
 

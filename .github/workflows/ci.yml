@@ -174,11 +174,11 @@ jobs:
         with:
           tool: cargo-deny@0.22.3
 
-      - name: Check dependency sources and bans
+      - name: Check dependency sources, bans and licenses
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: |
-          cargo deny --workspace --locked --all-features check sources bans
-          cargo deny --manifest-path tools/tasks/Cargo.toml --config deny.toml --workspace --locked --all-features check sources bans
+          cargo deny --workspace --locked --all-features check sources bans licenses -W rejected -W unlicensed
+          cargo deny --manifest-path tools/tasks/Cargo.toml --config deny.toml --workspace --locked --all-features check sources bans licenses -W rejected -W unlicensed
 
       - name: Install cargo-machete
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'

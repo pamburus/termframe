@@ -260,6 +260,26 @@ When the commit type calls for a higher level, such as `feat` for an update that
 
 Development dependencies aren't built into the program, so their updates bump nothing, like the tooling updates listed in [Changes that bump no version](#changes-that-bump-no-version).
 
+### Dependency review
+
+Keep termframe distributable under MIT and meet each dependency’s own
+terms. Linux CI checks both Cargo workspaces with cargo-deny. The license
+list in [deny.toml](deny.toml) covers common terms we accept automatically.
+Other expressions and missing licenses produce warnings for manual review.
+A passing check does not verify that distribution obligations are met.
+
+For a warning, follow the inclusion graph to see how the crate is used.
+Check shipped code and embedded build output separately from tools and
+test dependencies. For an OR expression, identify an acceptable option.
+For AND, check every required term. Record the choice and how to meet
+notice, attribution or source requirements in the dependency PR. If the
+terms are unclear, ask maintainers before adding the dependency or
+expanding the list.
+
+Duplicate versions also warn without failing CI. Prefer a compatible
+update when available. Upstream constraints can require multiple versions,
+so merging does not depend on eliminating duplicates.
+
 ### Bundled themes
 
 Bundled themes are an exception to these guarantees. They are taken from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) and kept in sync with it automatically, and themes are added, changed, renamed and removed there too often to treat each change as breaking. Any release can add, change, rename or remove a bundled theme; only the default theme, `one-double`, which this project maintains itself, is guaranteed to stay available.

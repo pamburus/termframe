@@ -103,7 +103,9 @@ fi
 if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
 """
         tools.update(tombi=toml_tool, taplo=toml_tool)
-        tools["npm"] = """if [ "${SCAN_MODE:-}" = empty ]; then
+        tools["npm"] = """
+printf '%s\\0' "$@" > "$ARGV"
+if [ "${SCAN_MODE:-}" = empty ]; then
   echo 'Linting: 0 files'
 else
   echo 'Linting: 1 file'
@@ -345,6 +347,9 @@ fi
         markdown = [runner, "lint-markdown", "lint-markdown"]
         scan_env = env | {"MARKDOWNLINT_VERSION": "0.24.2"}
         subprocess.run(markdown, cwd=checkout, env=scan_env, check=True)
+        forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
+        assert "*.{md,markdown}" in forwarded
+        assert "doc/guidelines/*.md" in forwarded
         for task in ("check-tombi", "check-taplo", "lint-markdown"):
             for mode, diagnostic in (
                 ("empty", b"did not report scanning any files"),

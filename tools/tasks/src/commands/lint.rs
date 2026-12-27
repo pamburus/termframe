@@ -29,7 +29,12 @@ pub(crate) fn markdown() -> Result<()> {
     let output = Command::new(if cfg!(windows) { "npm.cmd" } else { "npm" })
         .args(["exec", "--prefer-offline", "--yes"])
         .arg(format!("--package=markdownlint-cli2@{version}"))
-        .args(["--", "markdownlint-cli2", "*.{md,markdown}"])
+        .args([
+            "--",
+            "markdownlint-cli2",
+            "*.{md,markdown}",
+            "doc/guidelines/*.md",
+        ])
         .stderr(Stdio::inherit())
         .output()
         .context("start npm")?;

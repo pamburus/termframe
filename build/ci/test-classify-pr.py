@@ -87,6 +87,11 @@ class Classification(unittest.TestCase):
         (self.repo / "README.md").unlink()
         self.assertEqual(self.classify(self.commit()), DOCS)
 
+    def test_contributor_guides(self):
+        for guide in sorted((CLASSIFIER.parents[2] / "doc/guidelines").glob("*.md")):
+            self.write(f"doc/guidelines/{guide.name}")
+        self.assertEqual(self.classify(self.commit()), DOCS)
+
     def test_shared_inputs_and_mixed_diff(self):
         for path, kind in (
             ("src/lib.rs", "rust"),

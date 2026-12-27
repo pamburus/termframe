@@ -954,10 +954,10 @@ exec /bin/sleep 5
         r#"
 if [ "$BACKGROUND" = 1 ]; then
     set -m
-    "$TERMFRAME" --config - --record -o "$OUTPUT" &
+    "$TERMFRAME" --config - --font-family monospace --record -o "$OUTPUT" &
     wait "$!"
 else
-    "$TERMFRAME" --config - --record -o "$OUTPUT"
+    "$TERMFRAME" --config - --font-family monospace --record -o "$OUTPUT"
 fi
 printf '%s' "$?" > "$FINISHED"
 exec /bin/sleep 5

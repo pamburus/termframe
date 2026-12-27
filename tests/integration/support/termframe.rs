@@ -30,7 +30,7 @@ pub fn isolate_environment(mut apply: impl FnMut(OsString, Option<OsString>)) {
     );
 }
 
-/// A `termframe` command that uses only the bundled configuration and is isolated from the environment of the tests.
+/// A `termframe` command that uses the bundled configuration with local fonts and is isolated from the environment of the tests.
 pub struct Termframe {
     command: Command,
 }
@@ -48,7 +48,10 @@ impl Termframe {
         S: AsRef<OsStr>,
     {
         let mut cmd = Self::with_default_config();
-        cmd.command.args(["--config", "-"]).args(args);
+        cmd.command
+            .args(["--config", "-", "--config"])
+            .arg(repo_file("assets/test/input/fonts/offline.toml"))
+            .args(args);
         cmd
     }
 

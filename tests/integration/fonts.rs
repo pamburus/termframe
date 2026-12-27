@@ -8,7 +8,7 @@ use crate::support::termframe::{Termframe, has_line, repo_file};
 
 #[test]
 fn fonts_are_listed() {
-    let output = Termframe::new(["--list-fonts"]).stdout();
+    let output = Termframe::new(["--config", "-", "--list-fonts"]).stdout();
     assert!(has_line(&output, "JetBrains Mono"), "{output}");
 }
 

@@ -1,0 +1,10 @@
+[font]
+family = ["Test Font", "Test Symbols", "monospace"]
+
+[[fonts]]
+family = "Test Font"
+files = ["assets/test/input/fonts/TestRegular.woff2"]
+
+[[fonts]]
+family = "Test Symbols"
+files = ["assets/test/input/fonts/TestSymbols.woff2"]

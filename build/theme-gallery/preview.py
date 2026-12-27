@@ -27,6 +27,10 @@ def main(task):
         subprocess.run(["cargo", "install", "mdbook", "--locked", "--version", "0.5.4", "--root", root], check=True)
     if task == "preview":
         serve(book)
+    elif task == "test-guide":
+        env = os.environ.copy()
+        env["PATH"] = os.pathsep.join((str(book.parent.resolve()), env["PATH"]))
+        subprocess.run([sys.executable, Path(__file__).with_name("test-guide.py")], env=env, check=True)
     else:
         subprocess.run([book, "serve" if task == "guide" else "build", "doc"], check=True)
 

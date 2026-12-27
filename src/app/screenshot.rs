@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    fs::{self, File, Permissions},
+    fs::{self, Permissions},
     io::{self, BufRead},
     path::Path,
     time::Duration,
@@ -112,7 +112,7 @@ pub fn run_png(
         },
         |output, bytes| match output {
             Output::Stdout => Ok(super::write_bytes(output.open()?, bytes)?),
-            Output::File(path) => Ok(write_png(&path, |file| super::write_bytes(file, bytes))?),
+            Output::File(path) => Ok(write_png(&path, bytes)?),
         },
     )
 }
@@ -213,8 +213,34 @@ fn run_with<F>(
     publish(output, &bytes)
 }
 
-fn write_png(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    check_png_destination(path)?;
+fn write_png(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    publish_png(
+        || check_png_destination(path),
+        || stage_png(path),
+        bytes,
+        |(file, _directory), permissions| {
+            if let Some(permissions) = permissions {
+                file.as_file().set_permissions(permissions)?;
+            }
+            file.persist(path)?;
+            Ok(())
+        },
+    )
+}
+
+fn publish_png<W: io::Write, D>(
+    mut check: impl FnMut() -> io::Result<Option<Permissions>>,
+    stage: impl FnOnce() -> io::Result<(W, D)>,
+    bytes: &[u8],
+    persist: impl FnOnce((W, D), Option<Permissions>) -> io::Result<()>,
+) -> io::Result<()> {
+    check()?;
+    let mut staging = stage()?;
+    super::write_bytes(&mut staging.0, bytes)?;
+    persist(staging, check()?)
+}
+
+fn stage_png(path: &Path) -> io::Result<(tempfile::NamedTempFile, tempfile::TempDir)> {
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty());
@@ -231,15 +257,10 @@ fn write_png(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io
     let mut staging = TempFileBuilder::new();
     #[cfg(unix)]
     staging.permissions(Permissions::from_mode(0o666));
-    let mut file = staging
+    let file = staging
         .prefix("image-")
         .tempfile_in(staging_directory.path())?;
-    write(file.as_file_mut())?;
-    if let Some(permissions) = check_png_destination(path)? {
-        file.as_file().set_permissions(permissions)?;
-    }
-    file.persist(path)?;
-    Ok(())
+    Ok((file, staging_directory))
 }
 
 // Returns the permissions to apply when replacing a regular file.

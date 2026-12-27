@@ -57,15 +57,7 @@ pub(super) fn run(
     thread::scope(|s| {
         let mut wr = writer.clone();
         let feed_stop = stop.clone();
-        let thread = s.spawn(move || {
-            let result = panic::catch_unwind(AssertUnwindSafe(|| feed(reader, &mut wr)))
-                .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
-            if let Err(error) = &result {
-                log::debug!("output processing failed: {error:#}");
-                let _ = feed_stop.send(());
-            }
-            result
-        });
+        let thread = s.spawn(move || process_output(|| feed(reader, &mut wr), feed_stop));
 
         finish(
             || {
@@ -84,6 +76,16 @@ pub(super) fn run(
             RESPONSE_SHUTDOWN_TIMEOUT,
         )
     })
+}
+
+fn process_output(feed: impl FnOnce() -> Result<()>, stop: Sender<()>) -> Result<()> {
+    let result = panic::catch_unwind(AssertUnwindSafe(feed))
+        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
+    if let Err(error) = &result {
+        log::debug!("output processing failed: {error:#}");
+        let _ = stop.send(());
+    }
+    result
 }
 
 struct StartedPty {

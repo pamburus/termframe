@@ -151,9 +151,10 @@ where
         timing.fps.into(),
     )?;
     let options = appearance.paint(fonts(&capture.chars())?, title);
-    super::render_to_output(&request.output, || {
-        Ok(svg::animation::render_paint_playback(&playback, options)?)
-    })
+    super::render_to_output(
+        || request.output.open(),
+        || Ok(svg::animation::render_paint_playback(&playback, options)?),
+    )
 }
 
 /// Returns the file name to use as the default window title.

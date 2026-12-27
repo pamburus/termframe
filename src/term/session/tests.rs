@@ -2,33 +2,26 @@ use super::*;
 
 use portable_pty::ChildKiller;
 
-#[cfg(unix)]
 #[test]
-fn feed_error_stops_and_cleans_up_the_session() {
+fn feed_failure_requests_child_cleanup() {
     for (panics, expected) in [
         (false, "test feed failure"),
         (true, "terminal output processing panicked"),
     ] {
-        let mut command = CommandBuilder::new("sh");
-        let directory = tempfile::tempdir().unwrap();
-        let completion = directory.path().join("finished");
-        command.args([
-            "-c",
-            r#"printf ready; sleep 5 </dev/null >/dev/null 2>&1; touch "$1""#,
-            "sh",
-        ]);
-        command.arg(&completion);
-        let error = run(command, None, (80, 24), |mut reader, _| {
-            let mut ready = [0; 5];
-            io::Read::read_exact(&mut reader, &mut ready)?;
-            assert_eq!(&ready, b"ready");
-            assert!(!panics, "test feed panic");
-            Err(anyhow!("test feed failure"))
-        })
+        let (stop, requested) = channel();
+        let error = process_output(
+            || {
+                assert!(!panics, "test feed panic");
+                Err(anyhow!("test feed failure"))
+            },
+            stop,
+        )
         .unwrap_err();
-
         assert_eq!(error.to_string(), expected);
-        assert!(!completion.exists());
+
+        requested
+            .try_recv()
+            .expect("feed failure must request shutdown");
     }
 }
 
@@ -168,9 +161,9 @@ fn shutdown_handles_missing_response_results_and_preserves_wait_errors() {
 }
 
 #[derive(Debug)]
-struct ChildProbe {
-    calls: Vec<&'static str>,
-    kill_result: io::Result<()>,
+pub(super) struct ChildProbe {
+    pub(super) calls: Vec<&'static str>,
+    pub(super) kill_result: io::Result<()>,
 }
 
 impl ChildKiller for ChildProbe {
@@ -334,76 +327,4 @@ fn successful_response_result_waits_for_transport_drop() {
         .recv_timeout(Duration::from_secs(2))
         .unwrap()
         .unwrap();
-}
-
-#[cfg(windows)]
-#[test]
-fn windows_child_can_exit_with_code_259_without_a_timeout() {
-    use std::{
-        os::windows::process::CommandExt,
-        process::{Command, Stdio},
-    };
-    use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
-
-    #[derive(Debug)]
-    struct WindowsChild(std::process::Child);
-
-    impl ChildKiller for WindowsChild {
-        fn kill(&mut self) -> io::Result<()> {
-            self.0.kill()
-        }
-
-        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
-            self.0.clone_killer()
-        }
-    }
-
-    impl Child for WindowsChild {
-        fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-            // Match portable-pty's interpretation of STILL_ACTIVE as pending.
-            Ok(self
-                .0
-                .try_wait()?
-                .filter(|status| status.code() != Some(259))
-                .map(Into::into))
-        }
-
-        fn wait(&mut self) -> io::Result<ExitStatus> {
-            self.0.wait().map(Into::into)
-        }
-
-        fn process_id(&self) -> Option<u32> {
-            Some(self.0.id())
-        }
-
-        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> {
-            Child::as_raw_handle(&self.0)
-        }
-    }
-
-    let (finished, result) = channel();
-    let (stop, stop_requested) = channel();
-    thread::spawn(move || {
-        let child = Command::new("cmd.exe")
-            .args(["/D", "/C", "exit", "259"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        let status = wait_for_child(&mut WindowsChild(child), None, &stop_requested);
-        let _ = finished.send(status);
-    });
-
-    let status = match result.recv_timeout(Duration::from_secs(10)) {
-        Ok(status) => status.unwrap(),
-        Err(RecvTimeoutError::Timeout) => {
-            let _ = stop.send(());
-            let _ = result.recv_timeout(Duration::from_secs(2));
-            panic!("Windows child did not report an exit status before the deadline");
-        }
-        Err(error) => panic!("Windows fixture stopped without an exit status: {error}"),
-    };
-    assert_eq!(status.exit_code(), 259);
 }

@@ -52,19 +52,10 @@ fn writing_svg_retries_short_writes_and_reports_output_errors() {
 
 #[test]
 fn rendering_error_does_not_open_the_destination() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("output.svg");
-    let output = Output::File(path.clone());
-    let render = || {
-        render_to_output(&output, || Err(anyhow::anyhow!("render failed").into()))
-            .unwrap_err()
-            .to_string()
-    };
-
-    assert_eq!(render(), "render failed");
-    assert!(!path.exists());
-
-    std::fs::write(&path, b"original").unwrap();
-    assert_eq!(render(), "render failed");
-    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    let error = render_to_output(
+        || panic!("opened output before rendering succeeded"),
+        || Err(anyhow::anyhow!("render failed").into()),
+    )
+    .unwrap_err();
+    assert_eq!(error.to_string(), "render failed");
 }

@@ -22,8 +22,10 @@ def main():
                       {"run": "echo generated", "if": generate.get("if", "success()")}]
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        subprocess.run(["git", "remote", "add", "origin", "https://github.com/test/repo.git"], cwd=root, check=True)
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env.update(XDG_CACHE_HOME=directory, NO_COLOR="1")
+        subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/test/repo.git"], cwd=root, env=env, check=True)
         fixture = root / "workflow.yml"
         event = root / "event.json"
         for case, output, expected in [
@@ -45,11 +47,11 @@ def main():
                 "act", "pull_request", "-W", str(fixture), "-e", str(event),
                 "--container-daemon-socket", "-", "--no-cache-server",
                 "--platform", f"{token['runs-on']}=-self-hosted",
-            ], cwd=root, env={**os.environ, "XDG_CACHE_HOME": directory, "NO_COLOR": "1"},
+            ], cwd=root, env=env,
                 capture_output=True, text=True, timeout=60)
             log = result.stdout + result.stderr
             markers = [name for name in ("generated", "guarded") if f"| {name}" in log]
-            if markers != ([] if expected == "skip" else [expected]) or bool(result.returncode) != (expected == "guarded"):
+            if markers != ([] if expected == "skip" else [expected]) or result.returncode != int(expected == "guarded"):
                 raise AssertionError(f"{case}: {log}")
             print(case, expected)
 

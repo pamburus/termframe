@@ -15,3 +15,8 @@ tempfile = "3"
 
 [lints]
 workspace = true
+
+# Keep the included example source outside the coverage exclusion for tests/.
+[[test]]
+name = "example"
+path = "tests.rs"

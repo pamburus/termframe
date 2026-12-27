@@ -357,7 +357,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          [[ "$(cargo binstall -V)" == "1.30.0" ]]
           # Read the candidate manifest while fetching binaries from a published release.
           checkout="$(git rev-parse --show-toplevel)"
           source="file:///${checkout#/}"

@@ -315,7 +315,14 @@ fi
 
         checkout = root / "checkout"
         checkout.mkdir()
-        (checkout / "tombi.toml").write_text('toml-version = "v1.0.0"\n')
+        (checkout / "tombi.toml").write_text(
+            'toml-version = "v1.0.0"\n[[schemas]]\npath = "local schema.json"\ninclude = ["forced.toml"]\n'
+        )
+        fallback = checkout / "tools/tasks/anything.json"
+        fallback.parent.mkdir(parents=True)
+        fallback.write_text("{}")
+        schema = checkout / "local schema.json"
+        schema.write_text('{"type":"object","properties":{"key":{"type":"boolean"}}}')
         (checkout / ".taplo.toml").touch()
         (checkout / ".markdownlint.json").write_text("{}\n")
         subprocess.run(["git", "init", "-q", checkout], check=True)
@@ -336,13 +343,42 @@ fi
             argv.write_bytes(b"")
             subprocess.run([runner, task, task], cwd=checkout, env=env, check=True)
             forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
-            prefix = [operation, "--"]
+            prefix = [operation, "--offline", "--"]
             if task == "check-taplo":
-                prefix = [operation, "--config", ".taplo.toml", "--colors", "never", "--"]
+                prefix = [operation, "--config", ".taplo.toml", "--colors", "never", "--schema"]
+                split = forwarded.index("")
+                mapped, others = forwarded[:split], forwarded[split + 1:]
+                assert mapped == [*prefix, schema.resolve().as_uri(), "--", str(checkout.resolve() / "forced.toml")]
+                assert others[:len(prefix)] == prefix
+                assert others[len(prefix)] == fallback.resolve().as_uri()
+                assert others[len(prefix) + 1] == "--"
+                assert {Path(path).name for path in others[len(prefix) + 2:]} == {
+                    "file [[]one[]].toml", "tombi.toml", ".taplo.toml",
+                }
+                continue
             assert forwarded[:len(prefix)] == prefix
             assert {Path(path).name for path in forwarded[len(prefix):]} == {
                 "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml",
             }
+
+        with (checkout / "tombi.toml").open("a") as config:
+            config.write('[[schemas]]\npath = "theme.json"\ninclude = ["themes/*.toml"]\n')
+        theme_schema = checkout / "theme.json"
+        theme_schema.write_text('{"type":"object"}')
+        (checkout / "themes").mkdir()
+        themes = [checkout / "themes" / name for name in ("one.toml", "two.toml")]
+        for theme in themes:
+            theme.write_text("key = true\n")
+        argv.write_bytes(b"")
+        subprocess.run([runner, "check-taplo", "check-taplo"], cwd=checkout, env=env, check=True)
+        batches = argv.read_bytes().decode().rstrip("\0").split("\0\0")
+        by_schema = {}
+        for record in batches:
+            args = record.split("\0")
+            by_schema[args[args.index("--schema") + 1]] = set(args[args.index("--") + 1:])
+        paths = {str(theme.resolve()) for theme in themes}
+        assert by_schema[theme_schema.resolve().as_uri()] == paths
+        assert paths.isdisjoint(by_schema[fallback.resolve().as_uri()])
 
         markdown = [runner, "lint-markdown", "lint-markdown"]
         scan_env = env | {"MARKDOWNLINT_VERSION": "0.24.2"}
@@ -377,6 +413,24 @@ fi
                 assert result.returncode != 0 and b"file [one].toml" in result.stderr
                 visible.write_text("key = true\n")
 
+        if shutil.which("taplo"):
+            mapped_file = checkout / "forced.toml"
+            remote = "#:schema https://example.invalid/editor.json\n"
+            visible.write_text(remote + "key = 1\n")
+            command = [runner, "check-taplo", "check-taplo"]
+            mapped_file.write_text(remote + "key = true\n")
+            subprocess.run(command, cwd=checkout, check=True, capture_output=True)
+            mapped_file.write_text(remote + "key = 1\n")
+            result = subprocess.run(command, cwd=checkout, capture_output=True)
+            assert result.returncode and b"boolean" in result.stderr, result.stderr
+            mapped_file.write_text(remote + "key = true\n")
+            schema.write_text('{"type":"bogus"}')
+            result = subprocess.run(command, cwd=checkout, capture_output=True)
+            assert result.returncode and b"invalid schema" in result.stderr
+            schema.unlink()
+            result = subprocess.run(command, cwd=checkout, capture_output=True)
+            assert result.returncode and b"missing schema" in result.stderr
+
         extra = [f"{index:03d}-{'x' * 150}.toml" for index in range(400)]
         for name in extra:
             (checkout / name).write_text("key = true\n")
@@ -390,10 +444,10 @@ fi
         ]
         assert len(batches) > 1
         for batch in batches:
-            assert batch[:2] == ["lint", "--"]
-            assert sum(len(path.encode("utf-16-le")) // 2 + 3 for path in batch[2:]) <= 64_000
-        received = [Path(path).name for batch in batches for path in batch[2:]]
-        assert sorted(received) == sorted([*extra, "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml"])
+            assert batch[:3] == ["lint", "--offline", "--"]
+            assert sum(len(path.encode("utf-16-le")) // 2 + 3 for path in batch[3:]) <= 64_000
+        received = [Path(path).name for batch in batches for path in batch[3:]]
+        assert sorted(received) == sorted([*extra, "one.toml", "two.toml", "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml"])
 
 
 if __name__ == "__main__":

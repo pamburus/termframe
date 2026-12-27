@@ -1,10 +1,26 @@
 [font]
-family = ["Test Font", "Test Symbols", "monospace"]
+family = ["FixtureText", "FixtureBraille", "FixtureIcons", "monospace"]
 
 [[fonts]]
-family = "Test Font"
-files = ["assets/test/input/fonts/TestRegular.woff2"]
+family = "FixtureText"
+files = [
+    "assets/test/input/fonts/FixtureText.woff2",
+]
 
 [[fonts]]
-family = "Test Symbols"
-files = ["assets/test/input/fonts/TestSymbols.woff2"]
+family = "FixtureBraille"
+files = [
+    "assets/test/input/fonts/FixtureBraille.woff2",
+]
+
+[[fonts]]
+family = "FixtureIcons"
+files = [
+    "assets/test/input/fonts/FixtureIcons03.woff2",
+    "assets/test/input/fonts/FixtureIcons04.woff2",
+    "assets/test/input/fonts/FixtureIcons05.woff2",
+    "assets/test/input/fonts/FixtureIcons08.woff2",
+    "assets/test/input/fonts/FixtureIcons09.woff2",
+    "assets/test/input/fonts/FixtureIcons10.woff2",
+    "assets/test/input/fonts/FixtureIcons14.woff2",
+]

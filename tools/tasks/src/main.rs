@@ -29,6 +29,7 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
             .args(["run", "--locked", "-p", "generate-schemas"])
             .run(),
         "generate-fonts" => python::script("assets/test/input/fonts/generate.py", &[]),
+        "generate-integration-fonts" => python::script("assets/test/input/fonts/subset.py", &[]),
         "template-eol" => Command::new("git")
             .args(["ls-files", "--eol", "templates"])
             .run(),

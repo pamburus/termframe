@@ -4,6 +4,7 @@ name: app-token
 # This checks the token action on the pull requests that can change it, so that a broken update fails here first.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [main, release/**]
 
 permissions: {}

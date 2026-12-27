@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Print the ANSI color table used in the documentation screenshots."""
 
 foregrounds = ["m", "1m"] + [

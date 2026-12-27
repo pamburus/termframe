@@ -120,8 +120,8 @@ check-tombi:
 check-taplo:
     @check-taplo
 
-[doc('Format all Rust and Nix files')]
-fmt: fmt-rust fmt-nix fmt-toml
+[doc('Format Rust and TOML files')]
+fmt: fmt-rust fmt-toml
     @fmt
 
 [doc('Format Rust code')]
@@ -209,3 +209,59 @@ build-nix-docker-image:
 [private]
 setup *tools:
     @setup
+
+[doc('Build the user guide')]
+guide-build:
+    @guide-build
+
+[doc('Serve the user guide with live reload')]
+guide:
+    @guide
+
+[doc('Serve the guide and theme gallery together')]
+preview:
+    @preview
+
+[doc('Test pull request classification')]
+test-classifier:
+    @test-classifier
+
+[doc('Compare advisory Rust import diagnostics')]
+test-imports:
+    @test-imports
+
+[doc('Check workflows and shell scripts')]
+lint-actions:
+    @lint-actions
+
+[doc('Replay CI job selection locally')]
+replay-ci:
+    @replay-ci
+
+[doc('Replay Pages triggers without deploying')]
+replay-pages:
+    @replay-pages
+
+[doc('Regenerate configuration schemas')]
+generate-schemas:
+    @generate-schemas
+
+[doc('Regenerate synthetic test fonts')]
+generate-fonts:
+    @generate-fonts
+
+[doc('Inspect template line endings')]
+template-eol:
+    @template-eol
+
+[doc('Audit workflows with zizmor')]
+audit-actions:
+    @audit-actions
+
+[doc('Compare advisory workspace import checks')]
+lint-imports:
+    @lint-imports
+
+[doc('Run the application with debug logging')]
+run-debug *ARGS:
+    @run-debug

@@ -1,4 +1,8 @@
-"""Replay CI conditions locally with yq and act, replacing all runner actions."""
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["ruamel.yaml==0.18.16"]
+# ///
+"""Replay CI conditions locally with act, replacing all runner actions."""
 
 import json
 import os
@@ -7,6 +11,11 @@ import shutil
 import subprocess
 import tempfile
 
+from ruamel.yaml import YAML
+
+
+if not __debug__:
+    raise SystemExit("Run the CI replay with Python assertions enabled.")
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 WITNESSES = {
@@ -57,38 +66,43 @@ PIN_JOBS = {
 
 
 def instrument(workflow):
+    workflow["defaults"]["run"]["shell"] = 'python "{0}"'
     for name, job in workflow["jobs"].items():
         for step in job["steps"]:
             label = WITNESSES.get(name, {}).get(step.get("name"))
             for key in ("env", "shell", "uses", "with"):
                 step.pop(key, None)
             if step.get("name") == "Check classifier setup":
-                step["run"] = "echo PREREQUISITE-FAILURE:${{ matrix.platform }}\n" + step["run"]
+                assert step["run"] == "exit 1"
+                step["run"] = "print('PREREQUISITE-FAILURE:${{ matrix.platform }}')\nraise SystemExit(1)"
             else:
-                step["run"] = f"echo POLICY:{label}" if label else ":"
+                step["run"] = f"print('POLICY:{label}')" if label else "pass"
             if label == "nix":
-                step["run"] += '\nif [ "$FAIL_NIX" = true ]; then exit 1; fi'
+                step["run"] += '\nimport os\nif os.environ["FAIL_NIX"] == "true": raise SystemExit(1)'
     platform_test = workflow["jobs"]["test"]
     platform_test["steps"].append({
         "name": "Record matrix completion",
         "if": "!cancelled()",
         "env": {"REPLAY_FAIL_FAST": platform_test["strategy"].get("fail-fast", True)},
-        "run": 'echo "MATRIX:${{ matrix.platform }}:$REPLAY_FAIL_FAST"',
+        "run": 'import os; print("MATRIX:${{ matrix.platform }}:" + os.environ["REPLAY_FAIL_FAST"])',
     })
     steps = workflow["jobs"]["classify"]["steps"]
     checkout, setup, classify = steps
     steps.insert(0, {
         "name": "Simulate classifier initialization failure",
         "if": "env.FAIL_INITIALIZATION == 'true'",
-        "run": "exit 1",
+        "run": "raise SystemExit(1)",
     })
-    checkout["run"] = 'exit "$CHECKOUT_STATUS"'
-    setup["run"] = 'exit "$SETUP_STATUS"'
-    classify["run"] = (
-        'if [ -n "$KINDS" ]; then printf "kinds=%s\\n" "$KINDS" >> "$GITHUB_OUTPUT"; fi\n'
-        'if [ -n "$PIN_JOBS" ]; then printf "pin_jobs=%s\\n" "$PIN_JOBS" >> "$GITHUB_OUTPUT"; fi\n'
-        'exit "$CLASSIFIER_STATUS"'
-    )
+    checkout["run"] = 'import os; raise SystemExit(int(os.environ["CHECKOUT_STATUS"]))'
+    setup["run"] = 'import os; raise SystemExit(int(os.environ["SETUP_STATUS"]))'
+    classify["run"] = """
+import os
+with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+    for key in ("KINDS", "PIN_JOBS"):
+        if value := os.environ[key]:
+            print(key.lower(), value, sep="=", file=output)
+raise SystemExit(int(os.environ["CLASSIFIER_STATUS"]))
+"""
 
 
 def pin_event(root):
@@ -126,18 +140,30 @@ def pin_event(root):
 
 
 def main():
-    workflow = json.loads(subprocess.check_output(["yq", "-o=json", "explode(.)", WORKFLOW]))
+    # Protect direct fixture invocations as well as the public replay recipe.
+    for key in list(os.environ):
+        if key.startswith("GIT_"):
+            del os.environ[key]
+    workflow = YAML(typ="safe").load(WORKFLOW)
     real_classifier = dict(workflow["jobs"]["classify"]["steps"][-1])
     instrument(workflow)
     steps = workflow["jobs"]["classify"]["steps"]
     mock_classifier = steps[-1]
     checkout_step = steps[1]
     mock_checkout = checkout_step["run"]
-    real_checkout = (
-        'git init -q\n'
-        'git fetch -q --no-tags "$FIXTURE_ROOT" HEAD\n'
-        'git checkout -q --detach FETCH_HEAD'
-    )
+    real_checkout = """
+import os, subprocess
+for args in (["init", "-q"], ["fetch", "-q", "--no-tags", os.environ["FIXTURE_ROOT"], "HEAD"],
+             ["checkout", "-q", "--detach", "FETCH_HEAD"]):
+    subprocess.run(["git", *args], check=True)
+"""
+    assert real_classifier["run"].strip() == 'uv run --script build/ci/classify-pr.py "$BASE" "$HEAD" "$MERGE" >> "$GITHUB_OUTPUT"'
+    real_classifier["run"] = """
+import os, subprocess
+with open(os.environ["GITHUB_OUTPUT"], "ab") as output:
+    subprocess.run(["uv", "run", "--script", "build/ci/classify-pr.py",
+                    *(os.environ[key] for key in ("BASE", "HEAD", "MERGE"))], stdout=output, check=True)
+"""
     platforms = ("ubuntu-26.04", "macos-26", "windows-2025")
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["git", "init", "-q", directory], check=True)
@@ -166,7 +192,7 @@ def main():
             fixture.write_text(replay, encoding="utf-8")
             result = subprocess.run(
                 [
-                    "act", event, "--workflows", str(fixture),
+                    os.environ.get("TERMFRAME_ACT", "act"), event, "--workflows", str(fixture),
                     "--container-daemon-socket", "-", "--no-cache-server",
                     "--action-cache-path", str(root / "cache"),
                     *(["--eventpath", str(event_path)] if use_real_classifier else []),

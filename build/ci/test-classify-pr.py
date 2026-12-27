@@ -1,8 +1,14 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Exercise classification against real Git history and NUL-delimited paths."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -81,6 +87,15 @@ class Classification(unittest.TestCase):
         )
         return json.loads(outputs["kinds"])
 
+    def test_inherited_git_paths_do_not_redirect_fixture_writes(self):
+        git = self.repo / ".git"
+        files = [git / "index", git / "config", git / "HEAD"]
+        before = [path.read_bytes() for path in files]
+        env = dict(os.environ, GIT_DIR=str(git), GIT_WORK_TREE=str(self.repo), GIT_INDEX_FILE=str(git / "index"))
+        subprocess.run([sys.executable, __file__, "Classification.test_docs_and_deletion"], env=env, check=True)
+        self.assertEqual(before, [path.read_bytes() for path in files])
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+
     def test_docs_and_deletion(self):
         self.write("README.md")
         self.assertEqual(self.classify(self.commit()), DOCS)
@@ -108,7 +123,7 @@ class Classification(unittest.TestCase):
             ("templates/example.html", "templates"),
             ("tests/integration/cli.rs", "tests"),
             ("doc/help-dark.svg", "assets"),
-            ("README.md\nother", "other"),
+            ("README.md other" if os.name == "nt" else "README.md\nother", "other"),
         ):
             with self.subTest(path=path):
                 self.git("reset", "--hard", self.base)
@@ -262,4 +277,8 @@ class Classification(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # All Git operations, including nested classifier calls, belong to the fixture.
+    for key in list(os.environ):
+        if key.startswith("GIT_"):
+            del os.environ[key]
     unittest.main()

@@ -5,10 +5,15 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+
+
+if not __debug__:
+    raise SystemExit("Run the task tests with Python assertions enabled.")
 
 
 def check_python_lint(runner, root):
@@ -51,6 +56,11 @@ def check_python_lint(runner, root):
 
 
 def main(runner):
+    public = set(subprocess.check_output(["just", "--summary"], text=True).split())
+    for guide in (Path("CONTRIBUTING.md"), *Path("doc/guidelines").glob("*.md")):
+        documented = set(re.findall(r"`just ([a-z][a-z-]*)", guide.read_text(encoding="utf-8")))
+        assert documented <= public, (guide, documented - public)
+
     # CI runs this fixture on Linux. Windows uses the native recipe smoke check.
     if os.name == "nt":
         return
@@ -71,7 +81,8 @@ def main(runner):
   *) exit 99 ;;
 esac
 """,
-            "cargo": """printf '%s\n' "$1" >> "$LOG"
+            "cargo": """printf '%s\n' "$*" >> "$LOG.args"
+printf '%s\n' "$1" >> "$LOG"
 printf '%s\\0' "$@" > "$ARGV"
 """,
             "arch-lint": """[ "${ARCH_LINT_ON_PATH:-}" = yes ] || exit 1
@@ -103,6 +114,7 @@ fi
 if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
 """
         tools.update(tombi=toml_tool, taplo=toml_tool)
+        tools["node"] = "exit 1"
         tools["npm"] = """
 printf '%s\\0' "$@" > "$ARGV"
 if [ "${SCAN_MODE:-}" = empty ]; then
@@ -126,6 +138,14 @@ if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
             "ARGV": str(argv),
             "PYTHON": python,
         }
+
+        # Only the fixture Cargo is visible. Bootstrap binstall before Nextest.
+        subprocess.run([runner, "test", "test"], env=env | {"PATH": str(root)}, check=True)
+        assert (root / "calls.args").read_text().splitlines() == [
+            "install cargo-binstall --locked",
+            "binstall cargo-nextest --no-confirm",
+            "nextest run --workspace --all-targets --all-features",
+        ]
 
         for toolchains, expected in (
             (
@@ -361,6 +381,25 @@ fi
                 "file [[]one[]].toml", "forced.toml", "tombi.toml", ".taplo.toml",
             }
 
+        # Exercise the fallback even where CI has preinstalled Tombi.
+        restricted = root / "without-tombi"
+        restricted.mkdir()
+        (restricted / "git").symlink_to(shutil.which("git"))
+        uv = restricted / "uv"
+        uv.write_text("""#!/bin/sh
+set -eu
+test "$1 $2 $3 $4 $5 $6" = "tool run --isolated --from tombi==1.12.8 tombi"
+shift 6
+exec "$SCANNER" "$@"
+""")
+        uv.chmod(0o755)
+        argv.write_bytes(b"")
+        subprocess.run(
+            [runner, "check-tombi", "check-tombi"], cwd=checkout, check=True,
+            env=env | {"PATH": str(restricted), "SCANNER": str(root / "tombi")},
+        )
+        assert argv.read_bytes().startswith(b"lint\0--offline\0--\0")
+
         with (checkout / "tombi.toml").open("a") as config:
             config.write('[[schemas]]\npath = "theme.json"\ninclude = ["themes/*.toml"]\n')
         theme_schema = checkout / "theme.json"
@@ -451,4 +490,7 @@ fi
 
 
 if __name__ == "__main__":
+    for key in list(os.environ):
+        if key.startswith("GIT_"):
+            del os.environ[key]
     main(sys.argv[1])

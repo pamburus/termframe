@@ -20,7 +20,38 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
             .context("recipe argument must be UTF-8")
     };
     match task {
+        "guide" | "guide-build" | "preview" => {
+            python::script("build/theme-gallery/preview.py", &[task.into()])
+        }
+        "replay-ci" => python::script("build/replay.py", &["ci".into()]),
+        "replay-pages" => python::script("build/replay.py", &["pages".into()]),
+        "generate-schemas" => Command::new("cargo")
+            .args(["run", "--locked", "-p", "generate-schemas"])
+            .run(),
+        "generate-fonts" => python::script("assets/test/input/fonts/generate.py", &[]),
+        "template-eol" => Command::new("git")
+            .args(["ls-files", "--eol", "templates"])
+            .run(),
+        "audit-actions" => Command::new("uv")
+            .args([
+                "tool",
+                "run",
+                "--isolated",
+                "zizmor==1.33.1",
+                "--offline",
+                ".github",
+            ])
+            .run(),
+        "lint-imports" => lint::imports(),
+        "test-imports" => python::script("build/import-lint/check.py", &[]),
+        "lint-actions" => python::script("build/ci/lint-actions.py", &[]),
+        "test-classifier" => python::script("build/ci/test-classify-pr.py", &[]),
         "list" => Command::new("just").args(["--list"]).run(),
+        "run-debug" => Command::new("cargo")
+            .env("TERMFRAME_DEBUG_LOG", "debug")
+            .arg("run")
+            .args(args)
+            .run(),
         "build" | "run" | "update" => build::cargo_task(task, args),
         "build-release" => build::release(args),
         "install" => build::install(),

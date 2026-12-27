@@ -1,14 +1,18 @@
 pub(crate) mod ast;
 pub(crate) mod llvm;
+pub(crate) mod provision;
 pub(crate) mod rust;
 
 use anyhow::Result;
 use std::{env, path::Path};
 
 pub(crate) fn available(tool: &str) -> bool {
-    let name = format!("{tool}{}", env::consts::EXE_SUFFIX);
+    available_filename(&format!("{tool}{}", env::consts::EXE_SUFFIX))
+}
+
+fn available_filename(name: &str) -> bool {
     env::var_os("PATH")
-        .is_some_and(|paths| env::split_paths(&paths).any(|dir| is_executable(&dir.join(&name))))
+        .is_some_and(|paths| env::split_paths(&paths).any(|dir| is_executable(&dir.join(name))))
 }
 
 #[cfg(unix)]

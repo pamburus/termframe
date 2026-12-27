@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """
 Coverage Diff Analysis Tool
 
@@ -7,17 +11,8 @@ This script compares two Git commits to find:
 2. All uncovered line ranges from coverage analysis
 3. The intersection (changed but uncovered lines)
 
-Usage:
-    ./coverage-diff-analysis.py <base>
-    ./coverage-diff-analysis.py <base> --quiet
-    ./coverage-diff-analysis.py bcce60036a98e08987669d0339c362dc893cae75
-
-Note: Analyzes changes from base to current working directory (including staged/unstaged changes)
-
-Requirements:
-- Git repository with the commits
-- Coverage tool that generates target/lcov.info (e.g., 'just coverage')
-- Python 3.8+
+Run just uncovered with an optional base revision. The comparison includes
+staged and unstaged changes to tracked files.
 """
 
 import argparse

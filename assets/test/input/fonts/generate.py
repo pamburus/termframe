@@ -1,7 +1,8 @@
 # /// script
+# requires-python = ">=3.12"
 # dependencies = ["fonttools==4.69.1", "brotli==1.2.0"]
 # ///
-"""Generate synthetic MIT-licensed test fonts. Run with uv run --script generate.py."""
+"""Generate synthetic MIT-licensed test fonts. Run with just generate-fonts."""
 
 from pathlib import Path
 from struct import pack

@@ -6,7 +6,7 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 | --- | --- |
 | Build | `just build` |
 | Run | `just run -- <args>` |
-| Run tests | `just test` (requires Nextest) |
+| Run tests | `just test` |
 | Run doctests | `just test-docs` |
 | Run Clippy | `just lint` |
 | Run shared lint checks | `just lint-all` |
@@ -20,27 +20,41 @@ The help screenshot recipe uses the current worktree build of termframe to
 produce and render `--help` output. Both processes load the embedded configuration
 through `--config -`.
 
-## Recipe prerequisites
+## First run
 
-The recipes dispatch through Cargo to the Rust task runner in `tools/tasks`.
-The runner's `main.rs` handles argument decoding and dispatch. Recipe behavior
-lives under `commands`, and tool provisioning lives under `tools`.
-Install Just and the repository's pinned Rust toolchain on Linux, macOS or
-Windows. Recipes pass arguments as separate values, so quote arguments containing
-spaces in your shell as usual.
+Keep Git available after checkout. Recipes use it to select lint inputs,
+check generated files, compare revisions and create test repositories.
 
-Script and screenshot tasks use uv for Python. The architecture recipe installs
-its pinned `arch-lint` under `target/task-tools` when needed. Schema checks need
-Tombi and Taplo. TOML recipes check tracked and new non-ignored files. Theme
-updates require Git and rsync. Release tasks use GitHub CLI, and `just changes` needs git-cliff, bat and
-an authenticated GitHub CLI. Coverage runs the workspace tests with Nextest and uses LLVM tools from the
-active Rust toolchain. `just ci` runs the coverage suite and doctests separately.
-Linux CI also runs `build/ci/test-coverage.sh` and
-`build/ci/test-security-update.sh`. To run those fixtures locally, install Bash
-and jq and invoke the scripts directly.
-Continuous coverage profiling is enabled on Linux and macOS.
+The contributor tools are Cargo from rustup, just and uv. Run recipes on Linux,
+macOS or Windows with the host build environment needed by Rust, including
+the native linker. Rustup reads `rust-toolchain.toml` and supplies Clippy,
+nightly rustfmt and LLVM tools as needed. Keep the checkout history and
+`origin/main` available for `just uncovered`. This runs `just coverage` automatically.
 
-The Nix update and formatting recipes use local `nix` or `nixfmt` when
-available. Otherwise they need Docker with Linux containers and access to mount
-the checkout. The Docker fallback supports x86-64 and ARM64 hosts.
-`just fmt-check-nix` skips its check when Nix is unavailable.
+Allow network access on first use. Cargo installs cargo-binstall
+when needed to install Nextest, Taplo and cargo-edit. It builds pinned arch-lint
+and mdBook under `target/task-tools`. uv supplies Python, script dependencies,
+Tombi and Node with npm when missing. npm downloads the Markdown
+linter. TOML and Python scans include tracked and new non-ignored files.
+
+`just ci` runs the host checks, coverage and doctests. Continuous profiling
+is available on Linux and macOS. Workflow replays cache a verified act
+release for Linux, macOS and Windows on x86-64 and ARM64.
+
+## Adding contributor tasks
+
+Give each contributor task a public, documented just recipe. Dispatch it
+through the Cargo runner in `tools/tasks`. Run Python scripts through uv
+and declare the Python version and dependencies in inline script metadata.
+Provision missing tools in the recipe. Keep shell commands, system Python
+and manual install steps out of contributor instructions. Document when
+to run the recipe and what success looks like. Run `just test-scripts`
+to check these paths and the guide's recipe names.
+
+## CI and maintainer operations
+
+Linux CI additionally runs the Bash and jq coverage and security update
+fixtures. Theme synchronization uses Git and rsync. Release automation
+uses GitHub CLI and the changes report uses git-cliff and bat.
+Nix maintenance has separate recipes including `just fmt-nix`, using Nix,
+nixfmt or a Linux container. These tasks are outside the contributor suite.

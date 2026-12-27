@@ -1,6 +1,6 @@
 # Run lint checks
 
-`just lint-all` runs Clippy on your host and `just lint-portable` runs the platform-neutral checks. Each recipe below can run independently. `just lint -- -W clippy::pedantic` still forwards arguments to Cargo. To experiment with advisory Rust lints, run Cargo directly with your chosen warning flags outside the blocking recipes.
+`just lint-all` runs Clippy on your host and `just lint-portable` runs the platform-neutral checks. Each recipe below can run independently. `just lint -- -W clippy::pedantic` still forwards arguments to Cargo. Use `just lint-imports` for advisory import checks.
 
 | Recipe | Tool and version source | Scope | Typical runtime | CI status and owner |
 | --- | --- | --- | --- | --- |
@@ -9,14 +9,16 @@
 | `just check-tombi` | Tombi from the pinned setup action in CI | Repository TOML files configured by `tombi.toml`, including asset schemas | Subsecond offline | Errors block on Linux, lint warnings are advisory. Config maintainers |
 | `just check-taplo` | Taplo from the pinned setup action in CI | TOML syntax and local schemas mapped in `tombi.toml` | A few seconds | Blocking on Linux. Config maintainers |
 | `just lint-python` | Ruff pinned in `justfile` via uv | Python scripts and tests under `scripts/` and `build/` | Subsecond with cached Ruff | Blocking on Linux. Tooling maintainers |
-| `just lint-markdown` | npm version pinned in `justfile` | Root Markdown and `doc/guidelines/*.md` with `.markdownlint.json` | Seconds after npm setup | Blocking on Linux. Docs maintainers |
+| `just lint-markdown` | markdownlint-cli2 version pinned in `justfile` | Root Markdown and `doc/guidelines/*.md` with `.markdownlint.json` | Seconds after npm setup | Blocking on Linux. Docs maintainers |
 | `just check-schema` | Workspace generator and `Cargo.lock` | Published schemas | Rust build on a cold cache | Blocking on Linux. Config maintainers |
 | `just check-assets` | Workspace build and `Cargo.lock` | Tracked generated assets | Rust build on a cold cache | Blocking on Linux. Asset maintainers |
-| `nix flake check --print-build-logs --all-systems --no-update-lock-file` | Nix installer action and `flake.lock` | Flake outputs, in the separate `test-nix` job | Store and substituter dependent | Blocking in CI. Nix maintainers |
 
-Install Rust via rustup, just, and Node.js 22 or newer with npm. Install Tombi and Taplo on your PATH. You can install Tombi with Homebrew or `uv tool install tombi`. If you use uv, run `uv tool update-shell` and open a new shell so the recipe can find the installed executable. For exact TOML parity, compare `tombi --version` and `taplo --version` with the installers in `.github/workflows/ci.yml`; replace an already installed binary if necessary. Update stale nightly rustfmt with `rustup update nightly`. Run scans from the checkout and keep the lint configuration and input files present. A scanner exit failure or a scan with zero inputs fails the recipe. Both validators run offline. Add asset mappings to `tombi.toml`. Taplo uses an empty schema for unmapped files so remote editor directives cannot trigger downloads.
-
-The test matrix still builds and tests each host. Rust artifacts use the existing Rust cache keyed by toolchain and Cargo inputs. The Tombi action manages its schema cache. CI caches npm downloads by platform and lint recipe/configuration. Nix uses its separate store cache. `just ci` runs the local checks on the current host. Run the Nix command separately for flake parity.
+Run scans from the checkout. The recipes use the tools supplied by CI
+when present and provision missing tools locally. See [first run](development.md#first-run).
+Scanner failures and zero inputs fail the recipe. Both validators run offline
+after provisioning. Add asset mappings to `tombi.toml`. Taplo uses an empty
+schema for unmapped files so remote editor directives cannot trigger downloads.
+CI caches npm downloads. The separate Nix job checks flake outputs.
 
 Keep experimental rules advisory until clean and failing fixtures demonstrate the expected exit status and actionable diagnostics. Review the baseline before changing a rule to blocking and record accepted debt by rule and path in a removal issue. Record cold and warm timings with the same toolchain and fixture. For tool upgrades, run the same fixtures on both versions and restore the previous pin to verify rollback.
 
@@ -38,7 +40,7 @@ the clean case, undefined names, missing files and empty input.
 
 ## Workflow and shell checks
 
-Run `uv run --script build/ci/lint-actions.py` from the checkout root.
+Run `just lint-actions` from the checkout root.
 The Linux test job runs the same static checks when build checks are
 enabled. No GitHub token or release commands are needed. Empty input sets,
 tool errors and failed probes fail the step. Findings remain advisory
@@ -68,7 +70,7 @@ through the Rust task runner. ShellCheck cannot check the PowerShell
 step in `ci.yml`. No PowerShell analyzer runs here.
 
 For a separate security audit run
-`uv run --no-project --with zizmor==1.33.1 zizmor --offline .github`.
+`just audit-actions`.
 It scanned all three composites and the workflows at the same revision,
 reporting 57 unsuppressed findings. Template injection overlaps CodeQL's
 Actions scope and touches the same release comparison at line 73 as
@@ -81,12 +83,7 @@ suggestion. Keep zizmor manual pending triage of the security findings.
 
 ## Check Rust imports
 
-Run these advisory checks separately so each diagnostic has one source.
-
-```sh
-cargo clippy --locked --workspace --all-targets --all-features -- --force-warn unused_qualifications
-cargo clippy --locked --workspace --all-targets --all-features -- --force-warn clippy::absolute_paths
-```
+Run `just lint-imports` to see each advisory lint separately.
 
 The workspace trial on macOS with Clippy 1.100 at `9754c6e` found 117 rustc
 locations and 309 Clippy locations, with 19 shared locations. Rustc also flags
@@ -102,21 +99,8 @@ Allowing all of `std` also hides the direct-import opportunities. See the
 
 Which type deserves the short name remains a review decision. Handle broader cleanup separately.
 
-To reproduce the fixture, run from the repository root. Repeat with
-`--cfg test` to select the alternate import and with `--cfg probe` to add
-deliberately overqualified cases. Each run of the block uses a fresh scratch
-directory.
-
-```sh
-(
-  out_dir=$(mktemp -d) || exit 1
-  trap 'rm -rf -- "$out_dir"' EXIT
-  rustc --edition=2024 --crate-type=lib --emit=metadata -W unused_qualifications \
-    --out-dir "$out_dir" build/import-lint/paths.rs || exit 1
-  clippy-driver --edition=2024 --crate-type=lib --emit=metadata -W clippy::absolute_paths \
-    --out-dir "$out_dir" build/import-lint/paths.rs
-)
-```
+Run `just test-imports` to compile the fixture with Rustc and Clippy
+in temporary directories, with and without the test and probe flags.
 
 Rustc is silent without `--cfg probe` and reports the two redundant paths in
 `direct` with it. Clippy always reports the full path in `collision` and

@@ -34,10 +34,13 @@ to produce all categories required by merge protection. Coverage uploads to
 Codecov for its required statuses.
 
 When adding a path mapping, add a fixture to
-`python3 build/ci/test-classify-pr.py` that verifies the reported kinds. The
-fixtures use uv to provision the classifier from its inline dependencies.
-When changing check selection, review the job's commands, shared scripts,
-and actions in the workflow. Run `python3 build/ci/test-check-selection.py`
-with `act` and `yq` installed to replay the job conditions locally. The
-replay replaces the step implementations with markers and verifies docs,
-action pins, mixed changes, failure fallback, and selected-check failure.
+[the classifier tests](../../build/ci/test-classify-pr.py) and run
+`just test-classifier`. The fixtures check reported kinds in temporary
+repositories. Review the workflow commands, shared scripts and actions
+when changing job selection.
+
+Run `just replay-ci` when changing job conditions. It checks workflow
+expressions against marker steps and reports selected jobs for each case.
+The recipe succeeds when job selection and failure status match every
+fixture, including docs, action pins, mixed changes, classifier fallback
+and selected-check failure.

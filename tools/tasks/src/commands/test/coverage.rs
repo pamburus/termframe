@@ -15,6 +15,7 @@ fn executable(name: &str) -> String {
 }
 
 pub(crate) fn collect() -> Result<()> {
+    crate::tools::provision::nextest()?;
     let _lock = lock::acquire(Path::new("target"), "coverage.lock")?;
     llvm::ensure()?;
     let llvm = llvm::bin()?;
@@ -177,8 +178,7 @@ pub(crate) fn uncovered(base: &str) -> Result<()> {
     Command::new("uv")
         .args([
             "run",
-            "--no-project",
-            "python",
+            "--script",
             "scripts/coverage-diff-analysis.py",
             "-q",
             "--ide-links",

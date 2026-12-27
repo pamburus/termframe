@@ -20,13 +20,31 @@ pub(crate) fn clippy(args: &[OsString]) -> Result<()> {
         .run()
 }
 
+pub(crate) fn imports() -> Result<()> {
+    for lint in ["unused_qualifications", "clippy::absolute_paths"] {
+        Command::new("cargo")
+            .args([
+                "clippy",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--all-features",
+                "--",
+                "--force-warn",
+                lint,
+            ])
+            .run()?;
+    }
+    Ok(())
+}
+
 pub(crate) fn markdown() -> Result<()> {
     ensure!(
         Path::new(".markdownlint.json").is_file(),
         "missing .markdownlint.json"
     );
     let version = env::var("MARKDOWNLINT_VERSION").context("missing Markdown linter version")?;
-    let output = Command::new(if cfg!(windows) { "npm.cmd" } else { "npm" })
+    let output = crate::tools::provision::npm()
         .args(["exec", "--prefer-offline", "--yes"])
         .arg(format!("--package=markdownlint-cli2@{version}"))
         .args([

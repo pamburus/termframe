@@ -4,46 +4,30 @@
 
 The JSON schemas in `schema/json` are generated from the Rust deserialization types.
 After changing a configuration field or constraint, run
-`cargo run --locked -p generate-schemas` and commit the refreshed schemas.
+`just generate-schemas` and commit the refreshed schemas.
 CI checks that the published schemas match the generated ones.
 
 ## User guide
 
-Run `python3 build/theme-gallery/test-publishing.py` with `act` and `yq`
-to replay the Pages triggers locally without deploying.
+Edit the Markdown chapters in [doc/guide](../guide/SUMMARY.md).
+Keep redirects for existing chapter URLs in `doc/book.toml`.
 
-GitHub Pages publishes after a successful Release run on the default branch
-or after its release merge-back PR merges. For a documentation fix between
-releases, run the workflow from main and leave the tag blank to use the
-latest published release for the gallery.
+- Run `just guide` for live reload while editing the book.
+- Run `just guide-build` to write the static book to `target/guide`.
+- Run `just preview` to build the book and worktree binary, render all
+  themes and serve [the combined preview](http://127.0.0.1:8000/termframe/).
+  Wait for the serving message. Stop with Ctrl+C to remove the temporary
+  site. Restart to pick up changes.
 
-```sh
-gh workflow run theme-gallery.yml --ref main
-```
+Before changing publication triggers, run `just replay-pages`. It checks
+which events start the build and prints the accepted cases without deploying.
 
-Edit the Markdown chapters in [doc/guide](../guide/SUMMARY.md). With
-[mdBook 0.5.4](https://github.com/rust-lang/mdBook/releases/tag/v0.5.4),
-run `mdbook serve doc` for a live preview or `mdbook build doc` to write
-the static site to `target/guide`. The GitHub Pages workflow publishes
-the guide from main at `/termframe/` and the release gallery at
-`/termframe/themes/`. Keep redirects for existing chapter URLs in `doc/book.toml`.
+### Pages maintenance
 
-The live preview includes just the book. To follow gallery links locally,
-build the book first, then run these commands on Unix with termframe on
-your path. The generator requires a new output directory.
-
-```sh
-(
-  set -e
-  mdbook build doc
-  preview=$(mktemp -d)
-  trap 'rm -rf -- "$preview"' EXIT
-  python3 build/theme-gallery/generate.py "$(command -v termframe)" "$preview/termframe" --guide target/guide
-  python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
-)
-```
-
-Open [the combined preview](http://127.0.0.1:8000/termframe/).
+GitHub Pages publishes the guide at `/termframe/` and the release gallery
+at `/termframe/themes/` after Release succeeds on the default branch or
+the release merge-back PR merges. For a documentation fix between releases,
+dispatch the theme gallery workflow from main with a blank tag.
 
 ## Help screenshots
 

@@ -14,8 +14,11 @@ pub(crate) fn prepare(args: &[OsString]) -> Result<()> {
                 rust::nightly_rustfmt()?;
             }
             "schema" => {
-                require("tombi")?;
-                require("taplo")?;
+                for tool in ["tombi", "taplo"] {
+                    crate::tools::provision::toml(tool)?
+                        .arg("--version")
+                        .run()?;
+                }
             }
             "coverage" => llvm::ensure()?,
             "ast-grep" => ast::ast_grep()?.arg("--version").run()?,

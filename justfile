@@ -210,6 +210,10 @@ build-nix-docker-image:
 setup *tools:
     @setup
 
+[doc('Check the published and local installation guide')]
+test-guide:
+    @test-guide
+
 [doc('Build the user guide')]
 guide-build:
     @guide-build

@@ -20,7 +20,7 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
             .context("recipe argument must be UTF-8")
     };
     match task {
-        "guide" | "guide-build" | "preview" => {
+        "guide" | "test-guide" | "guide-build" | "preview" => {
             python::script("build/theme-gallery/preview.py", &[task.into()])
         }
         "replay-ci" => python::script("build/replay.py", &["ci".into()]),

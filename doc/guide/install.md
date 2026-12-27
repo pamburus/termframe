@@ -39,11 +39,17 @@ scoop install termframe
 
 ## Cargo Binstall
 
-[Cargo Binstall](https://github.com/cargo-bins/cargo-binstall) picks a prebuilt binary for Linux, macOS or Windows (x86-64 and ARM64). Replace VERSION with the [release number][release] without the leading v.
+[Cargo Binstall](https://github.com/cargo-bins/cargo-binstall) picks a prebuilt binary for Linux, macOS or Windows (x86-64 and ARM64).
+
+<!-- if not published -->
+
+Set `VERSION` to the [release number][release] without the leading `v`.
+
+<!-- endif -->
 
 ```sh
 cargo binstall --git https://github.com/pamburus/termframe.git \
-  --version VERSION --strategies crate-meta-data termframe
+  --version ${VERSION} --strategies crate-meta-data termframe
 ```
 
 ## Build from source

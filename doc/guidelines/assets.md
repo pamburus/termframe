@@ -12,6 +12,11 @@ CI checks that the published schemas match the generated ones.
 Edit the Markdown chapters in [doc/guide](../guide/SUMMARY.md).
 Keep redirects for existing chapter URLs in `doc/book.toml`.
 
+- Run `just test-guide` to check the installation page and search index.
+  Pages renders `install.md` with Jinja in a temporary copy. It sets
+  `${VERSION}` from the release tag and omits text between
+  `<!-- if not published -->` and `<!-- endif -->`. Local previews
+  use the Markdown directly.
 - Run `just guide` for live reload while editing the book.
 - Run `just guide-build` to write the static book to `target/guide`.
 - Run `just preview` to build the book and worktree binary, render all

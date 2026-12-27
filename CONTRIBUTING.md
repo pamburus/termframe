@@ -104,6 +104,49 @@ with `act` and `yq` installed to replay the job conditions locally. The
 replay replaces the step implementations with markers and verifies docs,
 action pins, mixed changes, failure fallback, and selected-check failure.
 
+### Workflow and shell checks
+
+Run `uv run --script build/ci/lint-actions.py` from the checkout root.
+The Linux test job runs the same static checks when build checks are
+enabled. No GitHub token or release commands are needed. Empty input sets,
+tool errors and failed probes fail the step. Findings remain advisory
+while CI maintainers review the baseline.
+
+The script pins actionlint 1.7.12 and ShellCheck 0.12.0 via their Python
+packages. It checks a Bash process substitution with a quoted argument,
+then requires SC2086 when the quotes are removed and an expression error
+for an unknown context. These probes exercise the custom Bash shell used
+by update jobs. Workflow diagnostics point to the run step and give the
+line and column within its script. Quote expansions such as `"$GITHUB_ENV"`
+and use a context available at the expression's location.
+
+At `1d1bff08` the 11 workflows produced 11 findings after allowing the
+Ubuntu 26.04 label. SC2086 affects build and theme update redirects.
+Review SC2016 (literal strings), SC1083 (Git revision braces), SC2193
+(expression placeholders) and the unrecognized concurrency `queue` key
+before enforcing them. ShellCheck uses each tracked `.sh` or `.bash`
+file's shebang. All ten use Bash. Its only finding was SC2086 at
+`scripts/cargo-update-to-table.sh:6` where `dirname "$0"` would preserve
+spaces. Keep behavior fixes separate.
+
+Actionlint checks workflow YAML and Bash run steps, including the
+`-euo` and `-euxo pipefail {0}` templates. It does not lint the Bash
+bodies of the three composite actions or the just recipes dispatched
+through the Rust task runner. ShellCheck cannot check the PowerShell
+step in `ci.yml`. No PowerShell analyzer runs here.
+
+For a separate security audit run
+`uv run --no-project --with zizmor==1.33.1 zizmor --offline .github`.
+It scanned all three composites and the workflows at the same revision,
+reporting 57 unsuppressed findings. Template injection overlaps CodeQL's
+Actions scope and touches the same release comparison at line 73 as
+SC2193. Review interpolations and pass values through environment variables.
+The repository had no open CodeQL alerts at audit time. Zizmor additionally
+flagged nine GitHub App token grants, including `update-themes.yml:39`.
+Check the required permissions and narrow each grant before changing it.
+The composite reference at `prepare-release/action.yml:53` drew a syntax
+suggestion. Keep zizmor manual pending triage of the security findings.
+
 ### Rust type imports
 
 Prefer the shortest name that clearly identifies a type in the current scope.

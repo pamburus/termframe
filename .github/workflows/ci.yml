@@ -263,6 +263,12 @@ jobs:
           path: ~/.npm/_cacache
           key: markdownlint-${{ runner.os }}-${{ hashFiles('justfile', '.markdownlint.json') }}
 
+      - name: Lint workflows and shell scripts
+        if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
+        run: |
+          python3 build/ci/test-lint-actions.py
+          uv run --script build/ci/lint-actions.py
+
       - name: Lint Markdown
         if: matrix.platform == 'linux'
         run: |

@@ -82,7 +82,7 @@ impl WindowLayers {
 
     /// Prepares the window around independently painted terminal backgrounds and screens.
     pub(in crate::render) fn into_shared(mut self, clip_id: &str) -> SharedWindow {
-        // Only the header keeps the window background. The divider straddles the
+        // Only the header keeps the window background. A centered divider straddles the
         // screen's top edge and must be painted above the clipped terminal.
         let divider = self.divider.take();
         self.background
@@ -385,16 +385,23 @@ pub(in crate::render) fn make_window(
             .into(),
     );
     let divider = header.border.as_ref().map(|border| {
+        let thickness = border.width.r2p(fp);
+        let bottom = header.height.r2p(fp);
+        let y = if border.inset {
+            bottom - thickness / 2.0
+        } else {
+            bottom
+        };
         element::Line::new()
             .set("x1", "0")
             .set("x2", width)
-            .set("y1", header.height.r2p(fp))
-            .set("y2", header.height.r2p(fp))
+            .set("y1", y)
+            .set("y2", y)
             .set(
                 "stroke",
                 border.color.resolve(opt.mode).to_css_hex().to_string(),
             )
-            .set("stroke-width", border.width.r2p(fp))
+            .set("stroke-width", thickness)
     });
     let mut decorations: Vec<Box<dyn Node>> = Vec::new();
 

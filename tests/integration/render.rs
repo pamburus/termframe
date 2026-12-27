@@ -476,6 +476,41 @@ fn invalid_png_density_rejects_command_before_starting_it() {
 }
 
 #[test]
+fn macos_divider_occupies_the_last_header_pixel_at_double_scale() {
+    let dir = tempfile::tempdir().unwrap();
+    for (mode, contrast) in [("dark", 7), ("light", -26)] {
+        let png = dir.path().join(format!("{mode}.png"));
+        Termframe::new([
+            "--window-style",
+            "macos",
+            "--mode",
+            mode,
+            "--scale",
+            "2",
+            "-H",
+            "2",
+            "-o",
+        ])
+        .arg(&png)
+        .stdin_file(repo_file("assets/test/input/sample.ansi"))
+        .success();
+        let image = Pixmap::decode_png(&std::fs::read(&png).unwrap()).unwrap();
+        // Sample away from buttons and corners. The terminal starts after the margin and header.
+        let top = (16 + 32) * 2;
+        let rgb = |y| {
+            let pixel = image.pixel(image.width() / 2, y).unwrap();
+            [pixel.red(), pixel.green(), pixel.blue()].map(i16::from)
+        };
+        // Allow one level of rounding in alpha compositing.
+        for (line, header) in rgb(top - 1).into_iter().zip(rgb(top - 2)) {
+            let delta = line - header;
+            assert!((delta - contrast).abs() <= 1, "{mode} contrast was {delta}");
+        }
+        assert_eq!(rgb(top), rgb(top + 1), "{mode}");
+    }
+}
+
+#[test]
 fn png_renders_window_styles_and_terminal_decorations() {
     let dir = tempfile::tempdir().unwrap();
     let input = dir.path().join("styled.ansi");

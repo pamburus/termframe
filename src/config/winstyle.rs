@@ -179,6 +179,9 @@ pub struct WindowHeader {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowHeaderBorder {
+    /// Draw the border inside the header instead of centering it on the bottom edge.
+    #[serde(default)]
+    pub inset: bool,
     #[schemars(with = "Selective<super::schema::HexColor<true>>")]
     pub color: SelectiveColor,
     pub width: Number,

@@ -31,6 +31,12 @@ Use TOML, YAML or JSON. For example, save `config.toml` in the user folder.
 | macOS and Linux | `/etc/termframe/` | `~/.config/termframe/` |
 | Windows | `%PROGRAMDATA%\termframe\` | `%USERPROFILE%\AppData\Roaming\termframe\` |
 
+Set `TERMFRAME_CONFIG_DIR` to an absolute path to replace the user folder
+on any platform. Put `config.toml`, `themes/` and `window-styles/` directly
+in that folder. Empty or relative values are ignored. To use only built-in
+settings, themes and window styles, point it at an empty folder and pass
+`--config -`.
+
 Later files override only the settings they contain.
 
 1. System configuration

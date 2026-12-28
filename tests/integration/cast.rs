@@ -643,3 +643,19 @@ fn cast_rejects_png_output_and_preserves_destination() {
     assert!(error.contains("animations require SVG output"), "{error}");
     assert_eq!(fs::read(destination).unwrap(), b"original");
 }
+
+#[test]
+fn cast_honors_the_configured_capture_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.toml");
+    fs::write(&config, "[animation]\nmax-capture-size = \"1k\"\n").unwrap();
+    let cast = dir.path().join("screen.cast");
+    // Even the initial blank grid exceeds 1 KiB in cell storage alone.
+    fs::write(
+        &cast,
+        "{\"version\":2,\"width\":16,\"height\":8}\n[1,\"o\",\"x\"]\n",
+    )
+    .unwrap();
+    let error = cast_command(&cast, &["--config", config.to_str().unwrap()]).error();
+    assert!(error.contains("capture memory budget"), "{error}");
+}

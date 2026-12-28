@@ -316,6 +316,7 @@ fn render_capture_honors_start_time() {
             foreground: theme.fg.convert(),
             env: &env,
             fps: FPS.try_into().unwrap(),
+            max_capture_bytes: u64::MAX,
             start_at: 0.5,
         },
     )

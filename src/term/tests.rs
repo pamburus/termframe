@@ -1381,3 +1381,25 @@ fn replay_preserves_separate_carriage_return_and_line_feed_events() {
         .unwrap();
     assert_eq!(positions, [(3, 0), (0, 0), (1, 1)]);
 }
+
+#[test]
+fn replay_discards_scrollback_on_both_screens() {
+    let mut term = Terminal::new(Options {
+        cols: Some(3),
+        rows: Some(1),
+        background: None,
+        foreground: None,
+        env: HashMap::new(),
+    });
+    let limit = term.state.scrollback_limit;
+    for event in ["a\nb", "\x1b[?1049hc\nd", "\x1b[?1049le\nf"] {
+        term.replay([event].into_iter(), Some, |_, _, _, _| Ok(()))
+            .unwrap();
+        assert!(term.state.scrollback.is_empty(), "{event:?}");
+        if let Some((_, primary)) = &term.primary_screen {
+            assert_eq!(primary.scrollback_limit, limit);
+        }
+    }
+    feed_str(&mut term, "\n");
+    assert_eq!(term.state.scrollback.len(), 1);
+}

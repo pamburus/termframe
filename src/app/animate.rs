@@ -143,6 +143,7 @@ where
             env,
             fps: timing.fps.into(),
             start_at: request.start_at,
+            max_capture_bytes: timing.max_capture_size.bytes(),
         },
     )?;
     let playback = capture.playback(

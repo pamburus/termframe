@@ -24,6 +24,10 @@ termframe --config docs.toml -o help.svg -- termframe --help
 
 [Browse the built-in settings](https://github.com/pamburus/termframe/blob/main/assets/config.toml)
 
+If you copy the built-in TOML file outside the checkout, replace a relative
+`#:schema` path with the URL for the [development schema](https://raw.githubusercontent.com/pamburus/termframe/main/schema/json/config.schema.json)
+so your editor can validate the new settings.
+
 Use TOML, YAML or JSON. For example, save `config.toml` in the user folder.
 
 | Platform | System folder | User folder |

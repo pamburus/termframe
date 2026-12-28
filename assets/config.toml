@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/pamburus/termframe/v0.13.0/schema/json/config.schema.json
+#:schema ../schema/json/config.schema.json
 
 # Dark or light mode.
 # Possible values: [auto, dark, light].
@@ -157,6 +157,9 @@ crossfade = 0
 # Longest time a screen is held, in seconds.
 # The final screen is held this long before the animation loops.
 max-idle = 1
+
+# Maximum estimated memory for captured frames. Use binary units such as 512k, 256m or 1g.
+max-capture-size = "256m"
 
 #
 # Font "JetBrains Mono".

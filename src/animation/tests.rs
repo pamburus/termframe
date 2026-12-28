@@ -3,10 +3,16 @@ use std::{collections::HashMap, io::Cursor, time::Duration};
 
 // third-party imports
 use csscolorparser::Color;
+use termwiz::{cell::Cell, color::ColorAttribute, surface::Line};
 
 // local imports
 use super::*;
 use crate::{Convert, cast::parse, testing::*, theme::Theme};
+
+const TEST_BUDGET: Budget = Budget {
+    cells: MAX_CAPTURED_CELLS,
+    bytes: u64::MAX,
+};
 
 /// Returns options that start replaying a recording at `start_at` with the theme's colors.
 fn options<'a>(
@@ -20,6 +26,7 @@ fn options<'a>(
         foreground: theme.fg.convert(),
         env,
         fps: fps.try_into().unwrap(),
+        max_capture_bytes: u64::MAX,
         start_at,
     }
 }
@@ -122,7 +129,7 @@ fn terminal(cols: u16, rows: u16) -> crate::term::Terminal {
 fn capture_samples_screens_on_regular_ticks() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "one\r\n"), (0.2, "two\r\n"), (1.0, "three")]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(
         capture
             .frames
@@ -138,7 +145,7 @@ fn capture_samples_screens_on_regular_ticks() {
 fn capture_coalesces_dense_output() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "a"), (0.01, "b"), (0.02, "c")]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(
         capture
             .frames
@@ -160,7 +167,7 @@ fn capture_coalesces_dense_output() {
 fn capture_skips_unchanged_screens() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "same"), (0.2, ""), (0.4, "")]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(capture.frames.len(), 1);
     assert_eq!(
         capture
@@ -180,7 +187,7 @@ fn capture_keeps_style_only_changes() {
         (0.2, "\x1b[1;1H\x1b[7mhi"),
         (0.4, "\x1b[1;1H\x1b[44mhi"),
     ]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(
         capture.frames.len(),
         3,
@@ -192,7 +199,7 @@ fn capture_keeps_style_only_changes() {
 fn capture_starts_inside_a_coalesced_burst() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "a"), (0.02, "b"), (0.03, "c"), (0.2, "d")]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.025, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.025, TEST_BUDGET).unwrap();
     let times = capture_times(&capture);
     for (time, expected) in times.into_iter().zip([0.025, 0.075, 0.225]) {
         assert!((time - expected).abs() < 1e-12);
@@ -216,7 +223,7 @@ fn capture_starts_inside_a_coalesced_burst() {
 fn capture_start_before_first_output_keeps_the_initial_blank_screen() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.8, "A")]);
-    let capture = sample(&mut terminal, &recording, 100.0, 0.5, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, 100.0, 0.5, TEST_BUDGET).unwrap();
     assert_eq!(capture_times(&capture), vec![0.5, 0.8]);
     assert!(
         capture.frames[0]
@@ -231,7 +238,7 @@ fn capture_start_before_first_output_keeps_the_initial_blank_screen() {
 fn capture_start_shows_grapheme_prefix_until_the_mark_arrives() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "e"), (1.0, "\u{301}x")]);
-    let capture = sample(&mut terminal, &recording, 100.0, 0.5, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, 100.0, 0.5, TEST_BUDGET).unwrap();
     assert_eq!(capture_times(&capture), vec![0.5, 1.0]);
     assert_eq!(
         capture.frames[0].screen.screen_chars_to_string().trim(),
@@ -253,7 +260,7 @@ fn capture_start_preserves_partial_escapes_and_alternate_screen() {
         (0.6, "2J\x1b[HB"),
         (0.8, "\x1b[?1049l"),
     ]);
-    let capture = sample(&mut terminal, &recording, 100.0, 0.5, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, 100.0, 0.5, TEST_BUDGET).unwrap();
     let screens: Vec<_> = capture
         .frames
         .iter()
@@ -273,7 +280,7 @@ fn capture_start_preserves_partial_escapes_and_alternate_screen() {
 fn capture_keeps_final_screen_when_starting_past_end() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "a"), (0.2, "b")]);
-    let capture = sample(&mut terminal, &recording, FPS, 99.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 99.0, TEST_BUDGET).unwrap();
     assert_eq!(capture.frames.len(), 1);
     assert!(capture.chars().contains("ab"));
     assert_eq!(
@@ -290,7 +297,7 @@ fn capture_keeps_final_screen_when_starting_past_end() {
 fn capture_empty_recording_keeps_blank_frame() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(capture.frames.len(), 1);
     assert_eq!(
         capture
@@ -372,6 +379,7 @@ fn capture_start_preserves_frame_colors() {
             foreground: theme.fg.convert(),
             env: &env,
             fps: FPS.try_into().unwrap(),
+            max_capture_bytes: u64::MAX,
             start_at: 0.2,
         },
     )
@@ -404,6 +412,7 @@ fn capture_rejects_oversized_recording() {
             foreground: theme.fg.convert(),
             env: &env,
             fps: FPS.try_into().unwrap(),
+            max_capture_bytes: u64::MAX,
             start_at: 0.0,
         },
     )
@@ -445,6 +454,7 @@ fn capture_keeps_output_on_a_boundary_apart_from_output_just_after_it() {
                 foreground: theme.fg.convert(),
                 env: &env,
                 fps: FPS.try_into().unwrap(),
+                max_capture_bytes: u64::MAX,
                 start_at,
             },
         )
@@ -546,7 +556,7 @@ fn replay_draws_later_text_after_an_overwide_character() {
     {
         let mut terminal = terminal(1, 1);
         let recording = recording(&[(0.0, "X"), (0.1, output)]);
-        let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+        let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
         assert_eq!(
             capture
                 .frames
@@ -664,7 +674,16 @@ fn capture_bounds_distinct_frames() {
         ..Default::default()
     });
     let budget = 2 * usize::from(recording.width) * usize::from(recording.height);
-    let Err(error) = sample(&mut terminal, &recording, FPS, 0.0, budget) else {
+    let Err(error) = sample(
+        &mut terminal,
+        &recording,
+        FPS,
+        0.0,
+        Budget {
+            cells: budget,
+            ..TEST_BUDGET
+        },
+    ) else {
         panic!("capture exceeded its two-frame budget");
     };
     assert!(error.to_string().contains("capture memory budget"));
@@ -683,14 +702,7 @@ fn v3_subnanosecond_event_precedes_playback_start() {
         rows: Some(recording.height),
         ..Default::default()
     });
-    let capture = sample(
-        &mut terminal,
-        &recording,
-        FPS,
-        0.0499999998,
-        MAX_CAPTURED_CELLS,
-    )
-    .unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0499999998, TEST_BUDGET).unwrap();
     assert_eq!(capture.frames.len(), 1);
     assert_eq!(
         capture.frames[0].screen.screen_chars_to_string().trim(),
@@ -729,7 +741,7 @@ fn v3_fractional_intervals_sum_to_playback_start() {
             rows: Some(recording.height),
             ..Default::default()
         });
-        let capture = sample(&mut terminal, &recording, FPS, start, MAX_CAPTURED_CELLS).unwrap();
+        let capture = sample(&mut terminal, &recording, FPS, start, TEST_BUDGET).unwrap();
         assert_eq!(capture.frames.len(), 1);
         assert_eq!(
             capture.frames[0].screen.screen_chars_to_string().trim(),
@@ -770,7 +782,7 @@ fn capture_rejects_an_empty_grid() {
 fn capture_retains_reverse_video_and_owns_the_snapshot() {
     let mut terminal = terminal(20, 5);
     let recording = recording(&[(0.0, "A"), (0.2, "\r\x1b[7mA"), (0.4, "\r\x1b[7mA")]);
-    let capture = sample(&mut terminal, &recording, FPS, 0.0, MAX_CAPTURED_CELLS).unwrap();
+    let capture = sample(&mut terminal, &recording, FPS, 0.0, TEST_BUDGET).unwrap();
     assert_eq!(capture_times(&capture), [0.0, 0.2]);
 
     terminal
@@ -848,4 +860,127 @@ fn playback_preserves_overlap_representable_in_mapped_coordinates() {
     let position = |seconds| seconds / playback.total() * 100.0;
     let transitions = playback.transitions(position).unwrap();
     assert!(transitions.ends[1] > position(playback.bounds()[0]));
+}
+
+#[test]
+fn capture_counts_erased_columns_toward_the_grid_limit() {
+    let recording = Recording {
+        width: 4,
+        height: 1,
+        ..recording(&[(0.0, "\rA\x1b[K"), (1.0, "\rB\x1b[K")])
+    };
+    // Erasing trailing blanks can shrink the stored rows, but both grids are four cells.
+    let budget = Budget {
+        cells: 7,
+        ..TEST_BUDGET
+    };
+    let error = sample(&mut terminal(4, 1), &recording, FPS, 0.0, budget)
+        .err()
+        .unwrap();
+    assert!(matches!(error.downcast_ref(), Some(Error::TooManyFrames)));
+}
+
+#[test]
+fn replay_bounds_growing_cell_text() {
+    let env = HashMap::new();
+    let mut options = options(&test_theme(), &env, FPS, 0.0);
+    let current_attrs = size_of::<([ColorAttribute; 3], usize, Vec<usize>)>();
+    let frame = size_of::<Frame>() + current_attrs + size_of::<Line>() + size_of::<Cell>();
+    // Seven bytes fit inline. At eight bytes the last frame needs heap storage.
+    for (base, spill) in [("a", 0), ("é", 8), ("€", 9)] {
+        let recording = Recording {
+            width: 1,
+            height: 1,
+            ..recording(&[
+                (0.0, base),
+                (1.0, "\u{301}"),
+                (2.0, "\u{301}"),
+                (3.0, "\u{301}"),
+            ])
+        };
+        let extra = if spill == 0 {
+            0
+        } else {
+            size_of::<(Vec<u8>, usize)>() + spill
+        };
+        options.max_capture_bytes = (4 * frame + extra) as u64;
+        assert_eq!(capture(&recording, &options).unwrap().frames.len(), 4);
+        options.max_capture_bytes -= 1;
+        let error = capture(&recording, &options).err().unwrap();
+        assert!(matches!(error.downcast_ref(), Some(Error::TooManyFrames)));
+    }
+}
+
+#[test]
+fn capture_charges_true_color_beyond_inline_cell_storage() {
+    let env = HashMap::new();
+    let mut options = options(&test_theme(), &env, FPS, 0.0);
+    let block = size_of::<([ColorAttribute; 3], usize, Vec<usize>)>();
+    options.max_capture_bytes =
+        (size_of::<Frame>() + block + 5 * size_of::<Line>() + 100 * size_of::<Cell>()) as u64;
+    let plain = recording(&[(0.0, "a"), (1.0, "\ra")]);
+    let single = capture(&plain, &options).unwrap();
+    assert_eq!(single.frames.len(), 1);
+    assert_eq!(single.frames.capacity(), 1);
+    // Allow one true-color block. A wide character needs two, including
+    // the blank continuation column that visible_cells skips.
+    options.max_capture_bytes += block as u64;
+    for color in [38, 48] {
+        let colored = recording(&[(0.0, &format!("\x1b[{color};2;1;2;3ma"))]);
+        assert!(capture(&colored, &options).is_ok());
+        let wide = recording(&[(0.0, &format!("\x1b[{color};2;1;2;3m界"))]);
+        let error = capture(&wide, &options).err().unwrap();
+        assert!(matches!(error.downcast_ref(), Some(Error::TooManyFrames)));
+    }
+}
+
+#[test]
+fn capture_limits_frame_vector_growth_to_remaining_bytes() {
+    let recording = Recording {
+        width: 1,
+        height: 1,
+        ..recording(&[(0.0, "a"), (1.0, "b"), (2.0, "c"), (3.0, "d"), (4.0, "e")])
+    };
+    let env = HashMap::new();
+    let mut options = options(&test_theme(), &env, FPS, 0.0);
+    // Five screens leave room for six slots, so doubling from four to eight would overshoot.
+    let screen = size_of::<Line>()
+        + size_of::<Cell>()
+        + size_of::<([ColorAttribute; 3], usize, Vec<usize>)>();
+    options.max_capture_bytes = (5 * screen + 6 * size_of::<Frame>()) as u64;
+    let result = capture(&recording, &options).unwrap();
+    assert_eq!(result.frames.len(), 5);
+    assert!(result.frames.capacity() <= 6);
+    options.max_capture_bytes = (5 * (screen + size_of::<Frame>()) - 1) as u64;
+    let error = capture(&recording, &options).err().unwrap();
+    assert!(matches!(error.downcast_ref(), Some(Error::TooManyFrames)));
+}
+
+#[test]
+fn capture_cannot_spend_reserved_slots_on_later_screens() {
+    let recording = recording(&[
+        (0.0, "a"),
+        (1.0, "b"),
+        (2.0, "c"),
+        (3.0, "d"),
+        (4.0, "e"),
+        (5.0, "f"),
+    ]);
+    let env = HashMap::new();
+    let mut options = options(&test_theme(), &env, FPS, 0.0);
+    let screen = 5 * size_of::<Line>()
+        + 100 * size_of::<Cell>()
+        + size_of::<([ColorAttribute; 3], usize, Vec<usize>)>();
+    // The fifth frame can grow the vector to eight slots. With only six slots
+    // budgeted, the sixth screen can fit only if the vector stayed smaller.
+    options.max_capture_bytes = (6 * (screen + size_of::<Frame>())) as u64;
+    match capture(&recording, &options) {
+        Ok(result) => {
+            assert_eq!(result.frames.len(), 6);
+            assert!(result.frames.capacity() <= 6);
+        }
+        Err(error) => assert!(matches!(error.downcast_ref(), Some(Error::TooManyFrames))),
+    }
+    options.max_capture_bytes = (6 * screen + 8 * size_of::<Frame>()) as u64;
+    assert_eq!(capture(&recording, &options).unwrap().frames.len(), 6);
 }

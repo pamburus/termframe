@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["packaging==26.2"]
+# dependencies = ["packaging==26.4"]
 # ///
 """Exercise recipe subprocess boundaries with tools provided by a fixture."""
 

@@ -245,11 +245,24 @@ fn deserialize_overlay<'de, D: serde::Deserializer<'de>>(
     let overlay = Option::<Selective<Layers<BlurredEllipse>>>::deserialize(deserializer)?;
     let validate = |layers: &Layers<BlurredEllipse>, name: &str| {
         for (index, layer) in layers.0.iter().enumerate() {
+            let number = index + 1;
+            if let Some(width) = layer.width
+                && (!width.f32().is_finite() || width.f32() <= 0.0)
+            {
+                return Err(serde::de::Error::custom(format!(
+                    "{name} layer {number} width must be finite and positive, got {width}"
+                )));
+            }
+            let blur = layer.blur.f32();
+            if !blur.is_finite() || blur < 0.0 {
+                return Err(serde::de::Error::custom(format!(
+                    "{name} layer {number} blur must be finite and non-negative, got {blur}"
+                )));
+            }
             for (i, pair) in layer.radial_opacity.windows(2).enumerate() {
                 if pair[1][0].get() < pair[0][0].get() {
                     return Err(serde::de::Error::custom(format!(
-                        "{name} layer {} radial-opacity pair {} decreases from {}% to {}%",
-                        index + 1,
+                        "{name} layer {number} radial-opacity pair {} decreases from {}% to {}%",
                         i + 2,
                         pair[0][0].get(),
                         pair[1][0].get()

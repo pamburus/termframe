@@ -223,3 +223,41 @@ fn toml_overlay_reports_a_late_decrease() {
             .contains("overlay layer 1 radial-opacity pair 3 decreases from 80% to 20%")
     );
 }
+
+#[test]
+fn button_overlay_checks_width_and_blur() {
+    let parse_button = |settings: &str| {
+        toml::from_str::<WindowButton>(&format!(
+            r##"
+            offset = 0
+            [overlay]
+            light = []
+            dark = [
+                {{ ellipse = {{ rx = 1, ry = 1 }}, color = "#ffffff" }},
+                {{ ellipse = {{ rx = 1, ry = 1 }}, color = "#ffffff", {settings} }},
+            ]
+            "##
+        ))
+    };
+    parse_button("width = 0.25, blur = 0").unwrap();
+    for (field, value) in [
+        ("width", "0"),
+        ("width", "-1"),
+        ("width", "inf"),
+        ("width", "nan"),
+        ("blur", "-0.1"),
+        ("blur", "nan"),
+        ("blur", "inf"),
+    ] {
+        let error = parse_button(&format!("{field} = {value}")).unwrap_err();
+        let message = error.message();
+        assert!(
+            message.contains(&format!("overlay.dark layer 2 {field}")),
+            "{message}"
+        );
+        assert!(
+            message.to_lowercase().contains(&format!("got {value}")),
+            "{message}"
+        );
+    }
+}

@@ -4117,7 +4117,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.14.0-alpha.4"
+version = "0.14.0-alpha.5"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -4143,7 +4143,6 @@ dependencies = [
  "finl_unicode",
  "fontdb",
  "harfrust",
- "hex",
  "http",
  "indexmap",
  "itertools 0.16.0",
@@ -4315,7 +4314,6 @@ name = "tidy-themes"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "serde",
  "serde_json",
  "tempfile",
  "voca_rs",

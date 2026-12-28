@@ -109,7 +109,7 @@ def main():
         snapshot = f"{subject} at {pr['head']['sha']} (PR updated {pr['updated_at']})"
         snapshot = snapshot.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         print(f"::warning::Laya identified a new capability under Changed for {snapshot}. "
-              "Use a squash subject beginning with feat(scope): add (or feat: add) to put "
+              "Use a squash subject beginning with feat(scope): or feat: to put "
               "it under Added. Update the PR title or sole commit according to the repository's "
               "squash settings, or edit the subject when merging.")
 

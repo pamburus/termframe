@@ -10,6 +10,8 @@ For an extension such as playback defaults for a new recording feature,
 keep its own feature subject and add one `Release-with: #10` trailer
 alongside `Refs:`. Target a previously merged feature in this release
 range directly. Share its headline and retain both credits and PRs.
+If the target has since shipped, the extension appears separately.
+The PR release rehearsal rejects indirect targets and reports the offending commit.
 Reserve `Regressed-by:` for repairs. Keep independent changes separate
 even if they share an issue or scope.
 
@@ -40,7 +42,9 @@ Refs: #42
 ````
 
 For breaking changes mark the subject with `!` and put migration advice
-once in the final `BREAKING CHANGE:` trailer. For a new default frame, use the following trailer.
+once in the final `BREAKING CHANGE:` trailer. Put technical discussion
+before that trailer. All following paragraphs until the next trailer
+are migration text. For a new default frame, use the following trailer.
 
 ```text
 BREAKING CHANGE: Use `--window-style macos-sequoia` to keep the previous look.
@@ -62,22 +66,22 @@ to `git-cliff --offline --from-context -` over standard input. The
 
 ## Edit the published notes
 
-The [release workflow](../../.github/workflows/release.yml) overwrites draft
-edits when publishing. After publication, compare the generated notes with
-the commits in the release range and edit the published body.
+Preview and rehearsal select the most recently published reachable GitHub
+release, including prereleases. Drafts and unpublished tags do not count.
+The rehearsal job summary shows the Markdown and comparison link.
+The [release workflow](../../.github/workflows/release.yml) uses the same
+staged file for draft and final publication, overwriting draft edits.
 
-1. Move entries to their [intended sections](commits.md). The current
-   [generator](../../cliff.toml) uses an `add` prefix for Added. It puts
-   the animated SVG feature and refactors under Changed. Move the feature
-   to Added and refactors to Other.
-2. Combine `Release-with:` entries manually. The Python script
-   follows `Regressed-by:` chains and credits repairs on each introducing
-   entry. Check warnings against the [regression assessment](fixes.md).
-   Fixes with unresolved or previously shipped causes stay visible.
-3. The generator omits commit bodies and trailers. Copy the contents of
-   each `Release notes:` block without the delimiters. Put migration advice
-   from `BREAKING CHANGE:` in a separate paragraph after any details.
-4. Verify the saved notes retain each contributor, PR and migration step.
+Check the generated groups and credits before release. Routine maintenance
+shares a headline by purpose and author. Ecosystem groups such as GitHub
+Actions omit individual versions. Outside those groups, repeated
+`bump NAME from VERSION to VERSION` entries for the same dependency and
+scope show the first and last versions in landing order, including
+downgrades. If the versions match, the range is omitted. Historical source
+switches to published crates and Nix flake updates use subject fallbacks.
+Unknown subjects go to Other. Repairs with multiple causes can appear under
+several headings. Unresolved causes keep the repair visible too.
+Make any final editorial adjustments after publication.
 
 ## Release Markdown example
 

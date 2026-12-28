@@ -25,6 +25,16 @@ DIFF_URL = "https://github.com/owner/repo/pull/1113/changes"
 HEAD = "h" * 40
 
 
+class SubjectTests(TestCase):
+    def test_subject(self):
+        subject = script["subject"]
+        self.assertEqual(subject(Changes()), "change(themes): update bundled theme aliases")
+        self.assertEqual(subject(Changes(["A"])), "feat(themes): 1 new theme")
+        self.assertEqual(subject(Changes(["A"], ["B"], ["C"])), "feat(themes): 1 new, 1 updated, 1 removed themes")
+        self.assertEqual(subject(Changes([], ["A"], ["B"])), "change(themes): update 1 and remove 1 themes")
+        self.assertEqual(subject(Changes(deleted=["A"])), "change(themes): remove 1 theme")
+
+
 class FakeGit:
     """Stands in for `subprocess.run`, answering git commands from a table and recording them."""
 

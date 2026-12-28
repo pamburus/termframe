@@ -91,6 +91,10 @@ jobs:
         if: steps.update-themes.outputs.updated == 'true'
         id: update-version
         run: |
+          # Include untracked additions in the same HEAD diff as edits and removals.
+          git add -A -- assets/themes
+          subject=$(scripts/theme-changes.py subject --base HEAD)
+          echo "subject=${subject:?}" >> "${GITHUB_OUTPUT:?}"
           just bump "$(scripts/theme-changes.py level --base HEAD)"
 
       - name: Create pull request for themes update
@@ -99,9 +103,9 @@ jobs:
         uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.generate-token.outputs.token }}
-          commit-message: "feat(themes): update all themes"
+          commit-message: ${{ steps.update-version.outputs.subject }}
           branch: update-themes
-          title: "chore(themes): update all themes"
+          title: ${{ steps.update-version.outputs.subject }}
           # Replaced with the list of changed themes once the commit exists to link to.
           body: "Updates the bundled themes to the latest versions."
           author: "missionis[bot] <234988995+missionis[bot]@users.noreply.github.com>"

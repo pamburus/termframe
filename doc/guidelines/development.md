@@ -48,8 +48,12 @@ debugging commands out of the main recipe list. Either mark the recipe
 `[private]` and document it only in the relevant contribution guideline,
 or group related debugging recipes in a just submodule.
 
-Dispatch recipes
-through the Cargo runner in `tools/tasks`. Run Python scripts through uv
+Add individual regression tests to the relevant suite or CI job. Document
+the task the suite supports. A test case or historical fixture does not
+need its own recipe or instructions in the contributor guide.
+
+Dispatch recipes through the Cargo runner in `tools/tasks`. Run Python
+scripts used by contributor recipes through uv
 and declare the Python version and dependencies in inline script metadata.
 Provision missing tools in the recipe. Keep shell commands, system Python
 and manual install steps out of contributor instructions. Document when
@@ -58,13 +62,16 @@ to check these paths and the guide's recipe names.
 
 ### Python filenames
 
-Use lowercase kebab-case for Python scripts and tests, such as
+Prefix Python test scripts with `test-`. Use lowercase kebab-case, as in
 `release-notes.py` and `test-release-regressions.py`. Do not use underscores.
 Give importable library modules and packages short lowercase names using
 letters and, when useful, digits. Keep Python’s reserved filenames such
 as `__init__.py` unchanged.
 
 ## CI and maintainer operations
+
+CI-only Python tests may use the runner’s Python directly when it provides
+all dependencies. They do not need uv metadata solely to run in CI.
 
 Linux CI additionally runs the Bash and jq coverage and security update
 fixtures. Theme synchronization uses Git and rsync. Release automation

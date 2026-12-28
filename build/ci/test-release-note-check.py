@@ -84,8 +84,14 @@ class ReleaseNoteCheckTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git-cliff"), "requires git-cliff")
     def test_original_and_revised_subjects(self):
         for subject, expected in [
-            ("feat(cast): export animated SVGs from live sessions and asciicasts", "Changed"),
+            ("feat(cast): export animated SVGs from live sessions and asciicasts", "Added"),
             ("feat(cast): add animated SVG export", "Added"),
+            ("fix(themes): use the published palette for light mode", "Fixed"),
+            ("feat!: address selection", "Added"),
+            ("feat(cli)!: support recordings", "Added"),
+            ("change!: update defaults", "Changed"),
+            ("refactor(svg): share paths", "Other"),
+            ("fix(svg): use the published svgkit crate", "Dependencies"),
         ]:
             with self.subTest(subject=subject):
                 self.assertEqual(check.section(ROOT / "cliff.toml", f"{subject} (#878)"), expected)

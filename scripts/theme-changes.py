@@ -53,6 +53,22 @@ def theme_changes(*revisions: str) -> Changes:
     return changes
 
 
+def subject(changes: Changes) -> str:
+    """Describe the same sets as the PR summary."""
+    parts = []
+    for label, names in (("new", changes.added), ("updated", changes.updated), ("removed", changes.deleted)):
+        if names:
+            parts.append(f"{len(names)} {label}")
+    if not parts:
+        return "change(themes): update bundled theme aliases"
+    if changes.added:
+        noun = "theme" if sum(map(len, (changes.added, changes.updated, changes.deleted))) == 1 else "themes"
+        return f"feat(themes): {', '.join(parts)} {noun}"
+    actions = [f"{verb} {len(names)}" for verb, names in (("update", changes.updated), ("remove", changes.deleted)) if names]
+    noun = "theme" if len(changes.updated) + len(changes.deleted) == 1 else "themes"
+    return f"change(themes): {' and '.join(actions)} {noun}"
+
+
 def level(changes: Changes) -> str:
     """Return the level of the change for `just bump`."""
     return "minor" if changes.deleted else "patch"
@@ -114,6 +130,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     level_parser = commands.add_parser("level", help="print the level of the change for `just bump`")
     level_parser.add_argument("--base", required=True, help="revision to compare the working tree with")
+    commands.add_parser("subject").add_argument("--base", required=True)
     summary_parser = commands.add_parser("summary", help="print the pull request body")
     summary_parser.add_argument("--base", required=True, help="revision before the change")
     summary_parser.add_argument("--head", required=True, help="revision after the change")
@@ -121,7 +138,9 @@ def main() -> None:
     summary_parser.add_argument("--pr-number", required=True, type=int, help="GitHub pull request number")
     args = parser.parse_args()
 
-    if args.command == "level":
+    if args.command == "subject":
+        print(subject(theme_changes(args.base)))
+    elif args.command == "level":
         print(level(theme_changes(args.base)))
     else:
         base = git("rev-parse", "--verify", f"{args.base}^{{commit}}").strip()

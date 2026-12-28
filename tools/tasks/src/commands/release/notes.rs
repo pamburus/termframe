@@ -12,7 +12,7 @@ pub(crate) fn changes(since: &str) -> Result<()> {
         .args(["run", "--script", "build/ci/release-notes.py"])
         .env("GITHUB_REPO", "pamburus/termframe")
         .env("GITHUB_TOKEN", token.trim_end())
-        .args([since, &format!("v{}", version()?)])
+        .args(["--preview", since, &format!("v{}", version()?)])
         .read_stdout()?;
     let mut bat = Command::new("bat")
         .args(["-l", "md", "--paging=never"])

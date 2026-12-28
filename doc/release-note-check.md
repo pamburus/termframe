@@ -1,9 +1,8 @@
 # Advisory release-note classification
 
 Follow the [contributor conventions](guidelines/commits.md)
-for new subjects and regression evidence. This advisory prediction uses
-the historical `add` prefix rule. A capability noun phrase can still
-trigger a warning. The section predictor ignores the commit body and trailers.
+for new subjects and regression evidence. The advisory prediction uses
+the same type mapping as release generation. The section predictor ignores the commit body and trailers.
 Laya uses the PR description when evaluating Changed entries.
 
 On PR open, reopen, edit, and synchronization, the workflow reads current PR
@@ -67,7 +66,6 @@ mismatch warnings. Laya classified both unclear internal changes as
 improvements. The small sample includes the motivating case and should be
 expanded with independently labeled examples before making the check required.
 
-Git-cliff classified the original #878 subject under **Changed** and
-`feat(cast): add animated SVG export (#878)` under **Added**. Run
+The table records historical predictions. Both #878 subjects now map to **Added**. Run
 `python3 build/ci/test-release-note-check.py` with git-cliff on PATH to
 repeat those checks without downloading the model.

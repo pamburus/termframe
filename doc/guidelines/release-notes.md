@@ -52,11 +52,10 @@ BREAKING CHANGE: Use `--window-style macos-sequoia` to keep the previous look.
 
 ## Preview the release notes
 
-Run `just changes` to preview the Markdown for the next release.
-Use `just changes v0.12.0` to start from a specific tag. To replay a
-historical release with the current rules, run `just changes v0.12.0..v0.13.0`.
-Both tags must exist locally. The preview excludes commits reachable
-from the first tag and stops at the second, without changing your checkout.
+Open the `release-metadata` job summary to check the predicted squash
+entry, author and PR number. When CI runs `release-dry-run`, use its
+summary for the full Markdown and comparison link. That rehearsal
+uses the test merge and can omit the PR number before squash.
 
 Both the preview and release workflow use `git-cliff --context` to classify commits
 and collect GitHub metadata. The [Python script](../../build/ci/release-notes.py)

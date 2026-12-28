@@ -1,13 +1,18 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Trial the Rust test-layout rules from the repository root."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 CONFIG = Path(__file__).with_name("sgconfig.yml")
-VERSION = "ast-grep 0.51.4"
+VERSION = os.environ["AST_GREP_VERSION"]
 ROOT_MODULE = """id: root-module
 language: Rust
 severity: hint
@@ -23,7 +28,10 @@ rule:
 
 
 def ast_grep(*args, **kwargs):
-    return subprocess.run(["ast-grep", *args], text=True, **kwargs)
+    return subprocess.run(
+        ["uv", "tool", "run", "--isolated", "--from", f"ast-grep-cli=={VERSION}", "ast-grep", *args],
+        text=True, **kwargs,
+    )
 
 
 def root_modules(*paths):
@@ -42,10 +50,6 @@ def duplicate_modules(library, binary):
 
 
 def main():
-    version = ast_grep("--version", stdout=subprocess.PIPE, check=True).stdout.strip()
-    if version != VERSION:
-        sys.exit(f"Expected {VERSION}, found {version}")
-
     ast_grep("test", "--config", CONFIG, check=True)
     scan = ast_grep("scan", "--config", CONFIG, "src", "tools", "tests")
     if scan.returncode:

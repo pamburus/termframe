@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
   issues: read
+  pull-requests: read
   actions: read
 
 # Only one release at a time, so the cleanup below never touches a release in progress
@@ -86,6 +87,11 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.release-status.outputs.completed != 'true'
+        with:
+          enable-cache: false
+
       - name: Check for this run's tagged release
         if: steps.release-status.outputs.completed != 'true'
         id: check-tag
@@ -94,7 +100,7 @@ jobs:
           ref="refs/remotes/origin/${branch}"
           echo "branch=${branch}" >> "${GITHUB_OUTPUT:?}"
           if git show-ref --verify --quiet "${ref}"; then
-            version=$(git show "${ref}:Cargo.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["package"]["version"])')
+            version=$(git show "${ref}:Cargo.toml" | uv run --script build/ci/package-version.py)
             tag="refs/tags/v${version:?}"
             if git show-ref --verify --quiet "${tag}"; then
               release_sha=$(git rev-parse "${ref}")
@@ -319,6 +325,23 @@ jobs:
           # Push the commit to remote branch
           git push origin "refs/heads/${{ needs.prepare-release.outputs.temp-branch }}"
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.release-status.outputs.completed != 'true'
+        with:
+          enable-cache: false
+
+      - uses: ./.github/actions/install-git-cliff
+        if: steps.release-status.outputs.completed != 'true'
+
+      - name: Validate metadata before creating a public tag
+        if: *needs-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          uv run --script build/ci/check-release.py --tip "$GITHUB_SHA" --notes "$RUNNER_TEMP/release-notes/RELEASE_NOTES.md"
+
       - name: Push the release tag
         if: *needs-tag
         env:
@@ -391,11 +414,13 @@ jobs:
         if: steps.release-status.outputs.completed != 'true'
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          READ_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
           RELEASE_TAG: v${{ needs.prepare-release.outputs.version }}
           TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           release=$(gh release view "${RELEASE_TAG:?}" --json isDraft,isPrerelease)
-          is_draft=$(jq -r '.isDraft' <<< "${release:?}")
+          is_draft=$(jq -r '.isDraft | if type == "boolean" then . else error("missing draft state") end' <<< "${release:?}")
           IS_PRERELEASE=$(jq -r '.isPrerelease' <<< "${release}")
           publish_flags=(--draft=false --notes-file "${RUNNER_TEMP:?}/release-notes/RELEASE_NOTES.md")
           update_latest=false
@@ -422,6 +447,7 @@ jobs:
             fi
           fi
           if [[ "${is_draft}" == "true" ]]; then
+            GH_TOKEN="$READ_TOKEN" GITHUB_TOKEN="$READ_TOKEN" uv run --script build/ci/check-release.py --draft --tip "$GITHUB_SHA" --notes "$RUNNER_TEMP/release-notes/RELEASE_NOTES.md"
             target="refs/remotes/origin/${TARGET_BRANCH:?}"
             git fetch origin "refs/heads/${TARGET_BRANCH}:${target}"
             if ! git merge-tree --write-tree "${target}" "${release_sha}"; then

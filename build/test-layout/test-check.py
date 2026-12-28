@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Exercise the trial checks with realistic repository-relative paths."""
 
 import json

@@ -66,6 +66,5 @@ mismatch warnings. Laya classified both unclear internal changes as
 improvements. The small sample includes the motivating case and should be
 expanded with independently labeled examples before making the check required.
 
-The table records historical predictions. Both #878 subjects now map to **Added**. Run
-`python3 build/ci/test-release-note-check.py` with git-cliff on PATH to
-repeat those checks without downloading the model.
+The table records historical predictions. Both #878 subjects now map to **Added**.
+CI repeats the classification tests without downloading the model.

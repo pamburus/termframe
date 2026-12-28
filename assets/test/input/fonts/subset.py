@@ -1,4 +1,5 @@
 # /// script
+# requires-python = ">=3.12"
 # dependencies = ["fonttools==4.69.1", "brotli==1.2.0", "filelock==4.7.0"]
 # ///
 """Build the offline integration fonts from immutable upstream revisions."""

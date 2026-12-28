@@ -535,10 +535,8 @@ def main() -> None:
         epilog=textwrap.dedent(
             """
             Examples:
-              python3 coverage-diff-analysis.py master
-              python3 coverage-diff-analysis.py bcce60036a98e08987669d0339c362dc893cae75 --quiet
-              python3 coverage-diff-analysis.py HEAD~5 -q
-              python3 coverage-diff-analysis.py master -q --ide-links
+              just uncovered
+              just uncovered HEAD~5
 
             Note: Analyzes changes from base to current working directory
                   (including staged/unstaged changes)

@@ -10,6 +10,16 @@ change, run `just fmt` for Rust and TOML, then run `just ci` and
 [submit one commit](#submit-a-change) and open a PR linking the issue.
 File unrelated problems separately.
 
+## Keep contributor tasks portable
+
+Apply the same prerequisites to every `just` recipe and every task we
+recommend to contributors, wherever the instructions appear. Give each
+task a recipe that provisions missing tools. Write every Python script
+as a uv script with [PEP 723](https://peps.python.org/pep-0723/) inline
+metadata, including tests and CI scripts. Prefer uv scripts in CI too.
+Use shell scripts only in CI workflows where they simplify the job.
+See [adding contributor tasks](doc/guidelines/development.md#adding-contributor-tasks).
+
 ## Find the guide for your task
 
 | I want to… | Start here |

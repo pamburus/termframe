@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
+# dependencies = []
 # ///
 """Check how automated updates to the product dependency graph select a version bump."""
 

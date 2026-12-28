@@ -66,7 +66,7 @@ cp RELEASE_NOTES.md saved
 "$generate" auto > automatic
 cmp saved automatic
 for version in v0.12.0-alpha.1 v0.11.9; do
-    python3 "$repo/build/ci/release-notes.py" --preview auto "$version" > local
+    uv run --script "$repo/build/ci/release-notes.py" --preview auto "$version" > local
     if [[ $version == v0.12.0-alpha.1 ]]; then cmp saved local; else grep -F '...v0.11.10' local; fi
 done
 tip=$(git rev-parse HEAD)
@@ -80,13 +80,13 @@ if grep -Fi 'preview crash' automatic; then exit 1; fi
 grep -Fx -- '- Preview crash in #11' explicit
 cmp saved RELEASE_NOTES.md
 validate="$repo/build/ci/release-notes.py"
-python3 "$validate" --validate preview..HEAD
+uv run --script "$validate" --validate preview..HEAD
 git commit --allow-empty -qm 'fix: historical (#12)' -m 'Regressed-by: 10'
 git commit --allow-empty -qm 'docs: café → SVG (#13)' -m 'Unicode “body”'
 LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 PYTHONIOENCODING=cp1252 "$generate" preview > encoded
 grep -Fx -- '- Café → SVG in #13' encoded
-LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 python3 "$validate" --validate HEAD~1..HEAD
-if python3 "$validate" --validate preview..HEAD; then exit 1; fi
+LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 uv run --script "$validate" --validate HEAD~1..HEAD
+if uv run --script "$validate" --validate preview..HEAD; then exit 1; fi
 "$generate" 2> warnings
 grep -Fx "$(git rev-parse HEAD~1): invalid trailer 'Regressed-by: 10'" warnings
 grep -Fx -- '- Historical in #12' RELEASE_NOTES.md
@@ -141,4 +141,4 @@ fi
 test ! -e RELEASE_NOTES.md
 echo 'Release lookup failure stopped changelog generation'
 
-python3 -B "$repo/build/ci/test-release-regressions.py"
+uv run --script "$repo/build/ci/test-release-regressions.py"

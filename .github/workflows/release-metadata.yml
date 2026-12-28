@@ -1,0 +1,108 @@
+name: Release metadata
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize, closed]
+  release:
+    types: [published]
+  push:
+    branches: [main, release/**]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    outputs:
+      pulls: ${{ steps.list.outputs.pulls }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          if [[ "$EVENT" == pull_request_target ]]; then
+            # Always reach the SHA-scoped status writer, even if listing PRs fails.
+            pulls=$(jq -cn --arg head "$HEAD_SHA" --arg before "$BEFORE" '[$head,$before] | map(select(. != "")) | unique')
+          else
+            pulls=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?per_page=100" |
+              jq -c '[.[][] | .head.sha] | unique')
+          fi
+          echo "pulls=$pulls" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: select
+    if: needs.select.outputs.pulls != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(needs.select.outputs.pulls) }}
+    concurrency:
+      group: metadata-${{ matrix.sha }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      issues: read
+      statuses: write
+    env:
+      EXPECTED_HEAD: ${{ matrix.sha }}
+    steps:
+      - name: Resolve current owner of this head
+        id: owner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          numbers=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?per_page=100" |
+            jq -c --arg head "$EXPECTED_HEAD" '[.[][] | select(.head.sha == $head) | .number]')
+          echo "numbers=$numbers" >> "$GITHUB_OUTPUT"
+      - name: Mark PR head pending
+        if: steps.owner.outputs.numbers != '[]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$EXPECTED_HEAD" -f context=release-metadata -f state=pending \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.owner.outputs.numbers != '[]'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.owner.outputs.numbers != '[]'
+        with:
+          enable-cache: false
+      - uses: ./.github/actions/install-git-cliff
+        if: steps.owner.outputs.numbers != '[]'
+      - name: Validate metadata
+        if: steps.owner.outputs.numbers != '[]'
+        env:
+          NUMBER: ${{ fromJSON(steps.owner.outputs.numbers)[0] }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result="$RUNNER_TEMP/metadata"
+          status=0
+          uv run --script build/ci/check-release.py "$NUMBER" > "$result" 2>&1 || status=$?
+          sed 's/^/    /' "$result" >> "$GITHUB_STEP_SUMMARY"
+          if (( status )); then
+            echo "::error::Release metadata failed. See the job summary for corrections."
+            exit 1
+          fi
+      - name: Set PR head status
+        if: (success() || failure()) && steps.owner.outputs.numbers != '[]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ job.status }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$EXPECTED_HEAD" -f context=release-metadata -f state="$STATE" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

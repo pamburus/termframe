@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Exercise the gallery workflow's source export with small local Git trees."""
 
 import os

@@ -1,5 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
+# dependencies = ["packaging==26.2"]
 # ///
 """Exercise recipe subprocess boundaries with tools provided by a fixture."""
 
@@ -8,8 +9,13 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tomllib
+
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from tempfile import TemporaryDirectory
 
 
@@ -56,7 +62,85 @@ def check_python_lint(runner, root):
     lint("E902")
 
 
+def open_script(name, flags):
+    # A script can be replaced between enumeration and open. Never wait
+    # for a pipe writer or follow a final symlink on POSIX.
+    return os.open(name, flags | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))
+
+
+def check_script_metadata():
+    files = subprocess.check_output([
+        "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+        "--", "*.py", "scripts/sample",
+    ]).split(b"\0")
+    for name in filter(None, files):
+        path = Path(os.fsdecode(name))
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                raise ValueError(f"{path}: expected a regular script file")
+            with open(path, encoding="utf-8", opener=open_script) as script:
+                if not stat.S_ISREG(os.fstat(script.fileno()).st_mode):
+                    raise ValueError(f"{path}: expected a regular script file")
+                lines = script.read().splitlines()
+        except FileNotFoundError:
+            # The index still names files removed or renamed before staging.
+            continue
+        starts = [i for i, line in enumerate(lines) if line == "# /// script"]
+        assert len(starts) == 1, f"{path}: expected one PEP 723 script block"
+        start = starts[0] + 1
+        assert "# ///" in lines[start:], f"{path}: unclosed script block"
+        end = lines.index("# ///", start)
+        block = lines[start:end]
+        assert all(line == "#" or line.startswith("# ") for line in block), path
+        metadata = tomllib.loads("\n".join(line[2:] for line in block))
+        assert isinstance(metadata.get("requires-python"), str) and metadata["requires-python"], path
+        assert isinstance(metadata.get("dependencies"), list), path
+        try:
+            SpecifierSet(metadata["requires-python"])
+            for dependency in metadata["dependencies"]:
+                assert isinstance(dependency, str), path
+                Requirement(dependency)
+        except ValueError as error:
+            raise AssertionError(f"{path}: invalid script metadata: {error}") from error
+
+
+def test_script_metadata(root):
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    script = root / "original.py"
+    script.write_text('# /// script\n# requires-python = ">=3.12"\n# dependencies = []\n# ///\n')
+    subprocess.run(["git", "add", script.name], cwd=root, check=True)
+    script = script.rename(root / "renamed.py")
+
+    def scan(error=None):
+        result = subprocess.run(
+            ["uv", "run", "--script", Path(__file__).resolve(), "--metadata-only"],
+            cwd=root, timeout=10, capture_output=True, text=True,
+        )
+        if error is None:
+            assert result.returncode == 0, result.stderr
+        else:
+            assert result.returncode != 0 and error in result.stderr, result.stderr
+
+    scan()
+    valid = script.read_text()
+    for invalid in (valid.replace(">=3.12", "3.12"), valid.replace("[]", '["bad => 1"]')):
+        script.write_text(invalid)
+        scan("renamed.py: invalid script metadata")
+    script.write_text("pass\n")
+    scan("renamed.py: expected one PEP 723 script block")
+    if hasattr(os, "mkfifo"):
+        script.unlink()
+        os.mkfifo(root / "pipe")
+        script.symlink_to("pipe")
+        scan("renamed.py: expected a regular script file")
+
+
 def main(runner):
+    check_script_metadata()
+    if runner == "--metadata-only":
+        return
+    with TemporaryDirectory() as directory:
+        test_script_metadata(Path(directory))
     public = set(subprocess.check_output(["just", "--summary"], text=True).split())
     recipes = json.loads(subprocess.check_output(["just", "--dump", "--dump-format", "json"]))["recipes"]
     private = {name for name, recipe in recipes.items() if recipe["private"]}

@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Offline integration tests. Use a private repository for all history changes."""
 
 from contextlib import redirect_stderr

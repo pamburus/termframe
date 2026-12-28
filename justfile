@@ -53,6 +53,14 @@ version:
 changes since="auto":
     @changes
 
+[doc('Test and scan Rust test layout')]
+test-layout:
+    @test-layout
+
+[doc('Test release metadata validation')]
+test-release-metadata:
+    @test-release-metadata
+
 [private]
 validate-regressions range="origin/main..HEAD":
     @validate-regressions

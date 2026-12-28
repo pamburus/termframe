@@ -1,17 +1,10 @@
 # Rust test-layout lint trial
 
-Run from the repository root with Python 3.9 or later and ast-grep 0.51.4. Install the
-pinned release with `cargo install ast-grep --version 0.51.4 --locked` if
-needed. Use the `ast-grep` binary name to avoid collisions with other `sg`
-commands.
+Run `just test-layout` from the repository root. A successful run
+finishes without findings.
 
-```sh
-python3 -B build/test-layout/test-check.py
-python3 build/test-layout/check.py
-```
-
-The first command tests path scopes and the root inventory in temporary
-repository layouts. The second runs the YAML rule tests, scans `src`,
+The recipe first tests path scopes and the root inventory in temporary
+repository layouts. It then runs the YAML rule tests, scans `src`,
 `tools` and `tests`, and compares the top-level module declarations in
 `src/main.rs` and `src/lib.rs`. Findings identify the source span and
 suggest a manual replacement. Move inline unit tests to the separate

@@ -39,6 +39,23 @@ fn test_selective_uniform_and_adaptive() {
 }
 
 #[test]
+fn adaptive_button_values_report_unknown_keys() {
+    for (field, value) in [
+        ("overlay", "[]"),
+        ("fill", "'#123456'"),
+        ("stroke", "'#abcdef'"),
+    ] {
+        let input =
+            format!("offset = 0\n{field} = {{ dark = {value}, light = {value}, ligt = {value} }}");
+        let error = toml::from_str::<WindowButton>(&input).unwrap_err();
+        assert!(
+            error.message().contains("unknown field `ligt`"),
+            "{field}: {error}"
+        );
+    }
+}
+
+#[test]
 fn test_overlay_one_or_many_with_defaults() {
     let one = parse(r##"overlay = { ellipse = { rx = 2, ry = 3 }, color = "#ffffff" }"##).unwrap();
     let layers = &one.overlay.resolve(Mode::Dark).0;

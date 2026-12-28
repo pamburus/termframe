@@ -396,3 +396,33 @@ fn window_style_rejects_non_finite_numbers() {
         );
     }
 }
+
+#[test]
+fn button_overlay_preserves_layer_errors() {
+    let valid = "{ ellipse = { rx = 2, ry = 1 }, color = 'red' }";
+    let invalid = valid.replace("rx = 2", "rx = 0");
+    for (value, location, cause) in [
+        (
+            invalid.clone(),
+            "overlay layer 1",
+            "radii of an ellipse must be positive",
+        ),
+        (
+            format!("{{ light = [], dark = [{valid}, {invalid}] }}"),
+            "overlay.dark layer 2",
+            "radii of an ellipse must be positive",
+        ),
+        (
+            "{ dark = [], light = { ellipse = { rx = 1 } } }".to_owned(),
+            "overlay.light layer 1",
+            "missing field `ry`",
+        ),
+    ] {
+        let error =
+            toml::from_str::<WindowButton>(&format!("offset = 0\noverlay = {value}")).unwrap_err();
+        assert!(
+            error.message().contains(location) && error.message().contains(cause),
+            "{error}"
+        );
+    }
+}

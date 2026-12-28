@@ -221,13 +221,13 @@
       "description": "One item or a list of items drawn in order.",
       "anyOf": [
         {
-          "$ref": "#/definitions/BlurredEllipse"
-        },
-        {
           "type": "array",
           "items": {
             "$ref": "#/definitions/BlurredEllipse"
           }
+        },
+        {
+          "$ref": "#/definitions/BlurredEllipse"
         }
       ]
     },

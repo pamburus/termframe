@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Check navigation in the assembled Pages site from its root directory."""
 
 from html.parser import HTMLParser

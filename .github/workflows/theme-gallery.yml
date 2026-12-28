@@ -76,19 +76,19 @@ jobs:
           mkdir release-source
           git archive "$commit" | tar -x -C release-source
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
       - name: Check the gallery and release export
         run: |
           node build/theme-gallery/test-gallery.mjs
-          python3 build/theme-gallery/test-export.py
-          python3 build/theme-gallery/test-preview-urls.py
+          uv run --script build/theme-gallery/test-export.py
+          uv run --script build/theme-gallery/test-preview-urls.py
 
       - name: Build termframe once
         working-directory: release-source
         run: cargo build --release --locked --bin termframe
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
 
       - name: Build the guide alongside the gallery
         env:
@@ -100,17 +100,17 @@ jobs:
           tar xzf mdbook.tar.gz mdbook
           export PATH="$RUNNER_TEMP:$PATH"
           uv run --script "$GITHUB_WORKSPACE/build/theme-gallery/build-guide.py" "$RELEASE_REF" "$RUNNER_TEMP/guide"
-          python3 "$GITHUB_WORKSPACE/build/theme-gallery/test-guide.py" "$RELEASE_REF" "$RUNNER_TEMP/guide"
+          uv run --script "$GITHUB_WORKSPACE/build/theme-gallery/test-guide.py" "$RELEASE_REF" "$RUNNER_TEMP/guide"
 
       - name: Assemble gallery and guide
         run: |
-          python3 build/theme-gallery/generate.py release-source/target/release/termframe \
+          uv run --script build/theme-gallery/generate.py release-source/target/release/termframe \
             "$RUNNER_TEMP/gallery" --guide "$RUNNER_TEMP/guide"
 
       - name: Check the assembled Pages site
         working-directory: ${{ runner.temp }}/gallery
         run: |
-          python3 "$GITHUB_WORKSPACE/build/theme-gallery/test-site.py"
+          uv run --script "$GITHUB_WORKSPACE/build/theme-gallery/test-site.py"
           for file in index.html install.html sample.html wave.py dusk-dark.svg dusk-light.svg \
             guide/index.html guide/sample.html themes/index.html catalog.json; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }

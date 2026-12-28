@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Offline v0.12.0 acceptance replay. Run from the repository root with both tags."""
 
 from collections import Counter

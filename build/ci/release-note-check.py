@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["laya==0.6.0", "torch==2.9.1+cpu", "transformers==5.27.1"]
+# [[tool.uv.index]]
+# url = "https://download.pytorch.org/whl/cpu"
+# ///
 """Predict the release-note section for a pull request's default squash subject."""
 
 import argparse

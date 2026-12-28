@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Verify preview layout and stable catalog URLs."""
 
 import json
@@ -11,7 +15,10 @@ generator = Path(__file__).with_name("generate.py").resolve()
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
     binary = root / "fixture"
-    binary.write_text(r"""#!/usr/bin/env python3
+    binary.write_text(
+        '#!/usr/bin/env -S uv run --script\n'
+        '# /// script\n# requires-python = ">=3.12"\n# dependencies = []\n# ///'
+        + r"""
 import os, re, sys
 args = sys.argv[1:]
 if '--version' in args:

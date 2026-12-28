@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Verify which scan outcomes block CI without invoking Git or the linters."""
 
 from pathlib import Path

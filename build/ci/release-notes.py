@@ -81,9 +81,37 @@ def paragraphs(message):
         yield block
 
 
+def single_squash(message, pr):
+    title, _, rest = message.partition("\n")
+    return f"{title} (#{pr})\n\n{rest.strip()}".rstrip()
+
+
+def rollout(tip):
+    additions = git("log", "--first-parent", "--diff-filter=A", "--format=%H", tip, "--",
+                    "build/ci/check-release.py").splitlines()
+    return additions[-1] if additions else None
+
+
+def squash_credits(message):
+    """Separate GitHub's final credit lines from the authored trailers."""
+    lines = message.rstrip().split("\n")
+    end = len(lines)
+    while end > 1 and re.fullmatch(r"Co-authored-by: .+", lines[end - 1]):
+        end -= 1
+    if end == len(lines):
+        return message, []
+    body = "\n".join(lines[:end]).rstrip()
+    return body, lines[end:]
+
+
+def association_body(body, credits):
+    """A GitHub separator can follow the last association trailer."""
+    return body.removesuffix("\n---------").rstrip() if credits else body
+
+
 def trailers(message):
     """Regression edges require a strict final trailer paragraph."""
-    blocks = list(paragraphs(message))
+    blocks = list(paragraphs(association_body(*squash_credits(message))))
     if len(blocks) < 2:
         return ()
     lines = []
@@ -140,7 +168,7 @@ def landing_order(rows, tip):
     return order
 
 
-def entries(context, revision, tip):
+def entries(context, revision, tip, *, repo=None):
     rows = history(revision)
     owners = ownership(rows, tip)
     order = landing_order(rows, tip)
@@ -160,6 +188,9 @@ def entries(context, revision, tip):
         if not author or not owners[sha][0]:
             print(f"{sha}: missing release author or PR number", file=sys.stderr)
         lines, migrations = release_trailers(raw)
+        pr = number(raw.split("\n", 1)[0])
+        if repo and pr and migrations and migrations[-1].endswith("\n---------"):
+            migrations = source_migrations(repo, pr, sha, tip, raw, migrations)
         yield Entry(commit, *owners[sha], author, bool(re.match(r"fix(?:\([^)]*\))?!?:", raw)), links, order[sha],
                     re.split(r"[(!:]", raw, maxsplit=1)[0], metadata(raw), extension(lines, sha), migrations)
 
@@ -237,6 +268,43 @@ def metadata(raw):
 
 
 def release_trailers(raw):
+    body, credits = squash_credits(raw)
+    normalized = association_body(body, credits)
+    lines, advice = parse_trailers(normalized)
+    if advice and normalized != body:
+        # A final horizontal rule can be authored migration text. Without
+        # the source commit, preserve it rather than guessing its origin.
+        _, advice = parse_trailers(body)
+    return lines, advice
+
+
+def source_migrations(repo, pr, sha, tip, raw, fallback):
+    """Resolve a possible GitHub rule only with a matching, single-commit squash."""
+    body, credits = squash_credits(raw)
+    normalized = association_body(body, credits)
+    if normalized == body:
+        return fallback
+    # Preserve pre-rollout history without relying on live API data. For
+    # audited entries a failed lookup must stop preparation before upload.
+    start = rollout(tip)
+    if not start or start == sha:
+        return fallback
+    ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", start, sha])
+    if ancestry.returncode == 1:
+        return fallback
+    ancestry.check_returncode()
+    path = f"repos/{repo}/pulls/{pr}"
+    pull = json.loads(subprocess.check_output(["gh", "api", path]))
+    if not pull["merged"] or pull["merge_commit_sha"] != sha or pull["commits"] != 1:
+        return fallback
+    commit, = json.loads(subprocess.check_output(["gh", "api", path + "/commits"]))
+    source = commit["commit"]["message"].rstrip()
+    if normalized == single_squash(source, pr):
+        return parse_trailers(source)[1]
+    return fallback
+
+
+def parse_trailers(raw):
     """Breaking values can span paragraphs. Only another trailer ends a value."""
     lines = []
     advice = []
@@ -444,7 +512,8 @@ def main(baseline, tag):
             **{provider: {"contributors": []} for provider in providers},
         }]
     context, = contexts
-    markdown = render(context, list(entries(context, revision, tip)), os.environ["GITHUB_REPO"], baseline, tag)
+    repo = os.environ["GITHUB_REPO"]
+    markdown = render(context, list(entries(context, revision, tip, repo=repo)), repo, baseline, tag)
     sys.stdout.buffer.write((markdown + "\n").encode("utf-8"))
 
 

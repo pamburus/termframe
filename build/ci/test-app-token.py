@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Replay app-token PR conditions locally with yq and act, without credentials."""
 
 import json

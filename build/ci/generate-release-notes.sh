@@ -5,7 +5,7 @@ set -euo pipefail
 release_tag="v${VERSION:?}"
 previous_tag=${1:-auto}
 render() {
-    python3 "$(dirname "$0")/release-notes.py" "$previous_tag" "$release_tag"
+    uv run --script "$(dirname "$0")/release-notes.py" "$previous_tag" "$release_tag"
 }
 
 if (( $# )); then
@@ -15,5 +15,5 @@ else
     trap 'rm -f "$output"' EXIT
     render > "$output"
     grep -q '^\*\*Full Changelog\*\*:' "$output"
-    python3 -c 'import os, sys; os.replace(sys.argv[1], "RELEASE_NOTES.md")' "$output"
+    uv run --no-project python -c 'import os, sys; os.replace(sys.argv[1], "RELEASE_NOTES.md")' "$output"
 fi

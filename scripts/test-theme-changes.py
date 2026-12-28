@@ -5,6 +5,7 @@
 # ///
 """Check the theme changes that scripts/theme-changes.py reports, with git replaced by a fake."""
 
+from tempfile import TemporaryDirectory
 import runpy
 import subprocess
 from pathlib import Path
@@ -23,6 +24,26 @@ REPO = "owner/repo"
 PR_NUMBER = 1113
 DIFF_URL = "https://github.com/owner/repo/pull/1113/changes"
 HEAD = "h" * 40
+
+
+class PackageVersion(TestCase):
+    def test_manifest_and_lock(self):
+        checker = Path(__file__).resolve().parents[1] / "build/ci/package-version.py"
+        command = ["uv", "run", "--script", checker]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for manifest, lock in (("1", "1"), ("1", "0"), ("0", "1")):
+                with self.subTest(manifest=manifest, lock=lock):
+                    (root / "Cargo.toml").write_text(f'[package]\nversion = "{manifest}"')
+                    (root / "Cargo.lock").write_text(f'[[package]]\nname = "termframe"\nversion = "{lock}"')
+                    result = subprocess.run([*command, "1"], cwd=root, capture_output=True, text=True)
+                    if manifest == lock:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("version bump in both Cargo files", result.stderr)
+            result = subprocess.check_output(command, cwd=root, input='[package]\nversion = "2"', text=True)
+            self.assertEqual(result, "2\n")
 
 
 class SubjectTests(TestCase):

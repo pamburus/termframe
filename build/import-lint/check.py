@@ -1,5 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
+# dependencies = []
 # ///
 """Compare the import diagnostics with each fixture configuration."""
 

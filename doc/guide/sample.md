@@ -1,6 +1,6 @@
 # Animate a wave with Python
 
-Generate a four-second loop with Python 3 and [termframe](install.md). Each of the 40 frames draws a colored wave above an ANSI palette and text samples.
+Generate a four-second loop with [uv](https://docs.astral.sh/uv/) and [termframe](install.md). Each of the 40 frames draws a colored wave above an ANSI palette and text samples.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="dusk-dark.svg" />
@@ -12,7 +12,7 @@ Generate a four-second loop with Python 3 and [termframe](install.md). Each of t
 [Download wave.py](wave.py) or copy the source below. Run it in the folder where you saved it.
 
 ```sh
-python3 wave.py > dusk.cast
+uv run --script wave.py > dusk.cast
 ```
 
 <details>

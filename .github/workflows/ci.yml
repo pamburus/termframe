@@ -122,24 +122,11 @@ jobs:
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux' && github.event_name == 'pull_request' && github.head_ref == 'update-themes' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           # GitHub checks out the test merge commit. Its first parent is the PR base.
-          base_version=$(git show HEAD^1:Cargo.toml | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["package"]["version"])')
+          base_version=$(git show HEAD^1:Cargo.toml | uv run --script build/ci/package-version.py)
           level=$(scripts/theme-changes.py level --base HEAD^1)
           expected=$(scripts/bump-version.py --from "${base_version:?}" --dry-run "${level:?}")
           echo "Theme update: base=${base_version} level=${level} expected=${expected}"
-          EXPECTED=${expected:?} python3 - <<'PY'
-          import os
-          import tomllib
-          from pathlib import Path
-
-          expected = os.environ["EXPECTED"]
-          version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
-          packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
-          locked_version = next(package["version"] for package in packages if package["name"] == "termframe")
-
-          print(f"Theme update: manifest={version} lockfile={locked_version}")
-          if version != expected or locked_version != expected:
-              raise SystemExit("Theme updates need a version bump in both Cargo files. Run Update themes again from the latest main.")
-          PY
+          uv run --script build/ci/package-version.py "${expected:?}"
 
       - uses: ./.github/actions/setup-unzip
         if: env.RUN_BUILD_CHECKS == 'true'
@@ -266,7 +253,7 @@ jobs:
       - name: Lint workflows and shell scripts
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
         run: |
-          python3 build/ci/test-lint-actions.py
+          uv run --script build/ci/test-lint-actions.py
           uv run --script build/ci/lint-actions.py
 
       - name: Lint Markdown
@@ -336,7 +323,7 @@ jobs:
 
       - name: Test PR path classification
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
-        run: python3 build/ci/test-classify-pr.py
+        run: uv run --script build/ci/test-classify-pr.py
 
       - name: Check Rust module dependencies
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
@@ -514,6 +501,9 @@ jobs:
 
   # Rehearses the part of a release that publishes nothing
   release-dry-run:
+    permissions:
+      contents: read
+      pull-requests: read
     needs: classify
     if: >-
       !cancelled() && (needs.classify.result != 'success' ||
@@ -529,6 +519,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
       - name: Prepare release
         uses: ./.github/actions/prepare-release
         with:
@@ -541,10 +535,15 @@ jobs:
         run: build/ci/test-release-notes.sh
 
       - name: Test release notes against the v0.12.0 history
-        run: python3 -B build/ci/test-release-replay.py
+        run: uv run --script build/ci/test-release-replay.py
+
+      - name: Test release metadata
+        run: |
+          uv run --script build/ci/test-release-metadata.py
+          bash build/ci/test-release-gate.sh
 
       - name: Test release note classification
-        run: python3 build/ci/test-release-note-check.py
+        run: uv run --script build/ci/test-release-note-check.py
 
   # Release targets that the test and cross-build jobs do not compile
   target-build:

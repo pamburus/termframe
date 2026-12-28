@@ -52,3 +52,51 @@ commits. Reduce multiple commits to one first. A commit list, PR
 description or empty default body can lose details and trailers.
 Copy the final commit body and all trailers intact, keeping PR checklists
 and assessment text out of the commit.
+
+## Required release metadata
+
+After opening or editing a PR, check the `release-metadata` status on
+its latest commit. Open the job summary to see the evaluated revision,
+baseline and predicted entry. When changing the checker, run
+`just test-release-metadata` locally. The suite should finish with `OK`.
+Use distinct head commits for open PRs. A shared head fails
+until only one PR uses it. Repeat the assessment when a release ships. Reviewers still check
+the evidence, the immediate causes and whether a repair includes unrelated
+work. Use one `Refs: #N` per issue in the final commit paragraph.
+
+Use squash with commit messages enabled. Both squash title modes work
+when the titles agree. An empty body or a PR description works only
+when it preserves the expected body exactly. Before merging, compare the
+actual message with the commit, including all trailers. The release job
+checks the original source range and regenerates the staged Markdown
+before publishing a draft, including on retries.
+
+Same-repository Renovate and missionis updates need no issue footer.
+Renovate can have a second commit only when repository activity shows
+Renovate pushed the dependency change onto the current base and missionis
+pushed the exact next version on top. Only the two root Cargo version
+fields may change. The required Linux job independently checks the built
+dependency graph. Regenerate stale updates instead of editing the bump.
+
+The release workflow's recovery PR uses a merge commit to preserve the
+published tag. It must come from missionis in this repository and match
+the published release, preparation run, target and branch creation.
+Start at that tag. Merge target updates into it, resolving conflicts in
+those merges. Extra commits fail. Normal CI and review still apply.
+
+### Rollout and recovery
+
+Once the workflow lands, dispatch Release metadata on main to check all
+open PRs. After confirming the status on each PR head, add
+`release-metadata` from GitHub Actions to required checks on main and
+release branches. Verify a deliberately invalid title blocks merging
+and restoring it passes. The separate advisory classifier remains optional.
+The first commit adding the checker and earlier commits retain historical
+rendering. New ordinary PRs must squash. Release publication and pushes to
+protected branches refresh open PRs.
+
+For a stale assessment correct the PR description and rerun validation.
+For a damaged landed commit stop publication. Preserve published history.
+Revert and reapply the change with the right metadata through review,
+then review a targeted historical correction in the generator and audit
+before retrying the release. Never move a published tag.

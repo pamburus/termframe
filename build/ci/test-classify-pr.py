@@ -136,6 +136,11 @@ class Classification(unittest.TestCase):
         self.write("flake.nix")
         self.assertEqual(self.classify(self.commit()), ["documentation", "nix"])
 
+    def test_metadata(self):
+        for name in ("check-release.py", "releasemetadata.py", "test-release-metadata.py", "test-release-gate.sh"):
+            self.write("build/ci/" + name)
+            self.assertEqual(self.classify(self.commit()), ["release-and-security-tooling"])
+
     def test_python_tooling(self):
         self.write("build/ci/release-notes.py")
         self.write("build/ci/test-release-replay.py")

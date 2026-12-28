@@ -1,4 +1,8 @@
-"""Generate a four-second asciicast recording. Run python3 wave.py > dusk.cast."""
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""Generate a four-second asciicast recording. Run uv run --script wave.py > dusk.cast."""
 
 import json
 from math import sin, tau

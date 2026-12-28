@@ -55,7 +55,7 @@ jobs:
           token: ${{ steps.generate-token.outputs.token }}
           commit-message: "chore(deps): update nix flake dependencies"
           branch: update-flake-lock
-          title: "chore(deps): update flake.lock"
+          title: "chore(deps): update nix flake dependencies"
           body: "This pull request updates the flake.lock file with the latest flake inputs."
           author: "missionis[bot] <234988995+missionis[bot]@users.noreply.github.com>"
           committer: "missionis[bot] <234988995+missionis[bot]@users.noreply.github.com>"

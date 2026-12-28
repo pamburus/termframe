@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["PyYAML==6.0.3"]
+# ///
 """Identify literal SHA updates and their callers in the CI workflow."""
 
 from pathlib import PurePosixPath

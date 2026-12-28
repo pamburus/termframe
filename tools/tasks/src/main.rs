@@ -46,6 +46,11 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
         "lint-imports" => lint::imports(),
         "test-imports" => python::script("build/import-lint/check.py", &[]),
         "lint-actions" => python::script("build/ci/lint-actions.py", &[]),
+        "test-layout" => {
+            python::script("build/test-layout/test-check.py", &[])?;
+            python::script("build/test-layout/check.py", &[])
+        }
+        "test-release-metadata" => python::script("build/ci/test-release-metadata.py", &[]),
         "test-classifier" => python::script("build/ci/test-classify-pr.py", &[]),
         "list" => Command::new("just").args(["--list"]).run(),
         "run-debug" => Command::new("cargo")

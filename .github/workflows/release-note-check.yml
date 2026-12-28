@@ -75,6 +75,4 @@ jobs:
         env:
           HF_HOME: ${{ runner.temp }}/release-note-hf
         run: |
-          uv run --no-project --python 3.12 --with laya==0.6.0 --with torch==2.9.1+cpu --with transformers==5.27.1 \
-            --index https://download.pytorch.org/whl/cpu \
-            python build/ci/release-note-check.py "$RUNNER_TEMP/release-note-pr.json"
+          uv run --script build/ci/release-note-check.py "$RUNNER_TEMP/release-note-pr.json"

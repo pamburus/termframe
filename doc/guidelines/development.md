@@ -52,11 +52,10 @@ Add individual regression tests to the relevant suite or CI job. Document
 the task the suite supports. A test case or historical fixture does not
 need its own recipe or instructions in the contributor guide.
 
-Dispatch recipes through the Cargo runner in `tools/tasks`. Run Python
-scripts used by contributor recipes through uv
-and declare the Python version and dependencies in inline script metadata.
-Provision missing tools in the recipe. Keep shell commands, system Python
-and manual install steps out of contributor instructions. Document when
+Dispatch every recipe through the Cargo runner in `tools/tasks` and
+provision missing tools there. Wherever you recommend a task to
+contributors, show its `just` recipe. Keep shell commands, system Python
+and manual install steps out of those instructions. Document when
 to run the recipe and what success looks like. Run `just test-scripts`
 to check these paths and the guide's recipe names.
 
@@ -70,11 +69,19 @@ as `__init__.py` unchanged.
 
 ## CI and maintainer operations
 
-CI-only Python tests may use the runner’s Python directly when it provides
-all dependencies. They do not need uv metadata solely to run in CI.
+Run every Python script through uv, including CI tests and maintainer
+automation. Declare `requires-python` and `dependencies` in a
+[PEP 723](https://peps.python.org/pep-0723/) inline script block.
+Use `dependencies = []` for standard-library scripts. Prefer uv scripts
+for workflow logic. Only CI workflows may use shell scripts, and only
+when that makes the workflow simpler.
+
+Some existing maintenance recipes still need additional tools. Keep
+them out of contributor instructions until they provision those tools.
+The local changes report requires authenticated GitHub CLI, git-cliff
+and bat. Nix checks can skip validation when Nix is missing.
 
 Linux CI additionally runs the Bash and jq coverage and security update
 fixtures. Theme synchronization uses Git and rsync. Release automation
-uses GitHub CLI and the changes report uses git-cliff and bat.
-Nix maintenance has separate recipes including `just fmt-nix`, using Nix,
-nixfmt or a Linux container. These tasks are outside the contributor suite.
+uses GitHub CLI.
+Nix maintenance uses Nix, nixfmt or a Linux container.

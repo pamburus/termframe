@@ -14,11 +14,9 @@ import sys
 from urllib.parse import urlencode
 import tomllib
 
-from releasemetadata import notes, predict, require
+from releasemetadata import APP, RENOVATE, notes, predict, repository_actor, require
 
 git = notes.git
-APP = 234988995
-RENOVATE = 29139614
 BUMP = "build(deps): bump version for dependency update"
 REPO = "pamburus/termframe"
 
@@ -243,8 +241,7 @@ def preview(pr, base, baseline, message, metadata):
 def check(pr, base, baseline, landed=None):
     number = pr["number"]
     head = pr["head"]["sha"]
-    same = (pr["head"]["repo"] or {}).get("full_name") == REPO
-    actor = pr["user"]["id"] if same else None
+    actor = repository_actor(pr, REPO)
     branch = pr["head"]["ref"]
     if actor == APP and branch.startswith("release-merge/"):
         return verify_release(pr, base)

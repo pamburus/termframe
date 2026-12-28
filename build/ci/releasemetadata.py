@@ -8,12 +8,19 @@ from dataclasses import dataclass
 from importlib import import_module
 import re
 
+APP = 234988995
+RENOVATE = 29139614
 notes = import_module("release-notes")
 SUBJECT = re.compile(
     r"(feat|change|fix|perf|docs|refactor|test|ci|build|style|chore)"
     r"(?:\([A-Za-z0-9][A-Za-z0-9_./+-]*\))?(!)?: (\S[^\r\n]*)"
 )
 REFERENCE = re.compile(r"(Refs|Regressed-by|Release-with): #([1-9][0-9]*)")
+
+
+def repository_actor(pr, repo):
+    same = (pr["head"]["repo"] or {}).get("full_name") == repo
+    return pr["user"]["id"] if same else None
 
 
 def require(condition, field, value, example):

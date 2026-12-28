@@ -145,6 +145,11 @@ class Classification(unittest.TestCase):
         self.write("build/ci/release-notes.py")
         self.write("build/ci/test-release-replay.py")
         self.write("build/ci/test-release-regressions.py")
+        self.write("build/ci/advisory-snapshot.py")
+        self.write("build/ci/evaluate-release.py")
+        self.write("build/ci/release-controls.json")
+        self.write("build/ci/release-examples.jsonl")
+        self.write("build/ci/releaseadvice.py")
         self.write("build/ci/release-note-check.py")
         self.assertEqual(self.classify(self.commit()), ["release-and-security-tooling"])
 

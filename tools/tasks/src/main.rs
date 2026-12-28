@@ -50,6 +50,7 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
             python::script("build/test-layout/test-check.py", &[])?;
             python::script("build/test-layout/check.py", &[])
         }
+        "evaluate-release" => python::script("build/ci/evaluate-release.py", &[]),
         "test-release-metadata" => python::script("build/ci/test-release-metadata.py", &[]),
         "test-classifier" => python::script("build/ci/test-classify-pr.py", &[]),
         "list" => Command::new("just").args(["--list"]).run(),

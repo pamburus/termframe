@@ -76,3 +76,24 @@ jobs:
           HF_HOME: ${{ runner.temp }}/release-note-hf
         run: |
           uv run --script build/ci/release-note-check.py "$RUNNER_TEMP/release-note-pr.json"
+
+      - name: Fetch trusted history for the experiment
+        if: vars.RELEASE_NOTE_EXPERIMENT == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve baseline and linked entries
+        if: vars.RELEASE_NOTE_EXPERIMENT == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: uv run --script build/ci/advisory-snapshot.py "$RUNNER_TEMP/release-note-pr.json" "$REPOSITORY"
+
+      - name: Evaluate experimental questions without annotations
+        if: vars.RELEASE_NOTE_EXPERIMENT == 'true'
+        env:
+          HF_HOME: ${{ runner.temp }}/release-note-hf
+        run: uv run --script build/ci/release-note-check.py --experiment "$RUNNER_TEMP/release-note-pr.json"

@@ -1276,11 +1276,50 @@ fn test_background_color_set_then_query() {
 }
 
 #[test]
+fn test_text_colors_reset_independently_to_startup_colors() {
+    let mut term = color_term();
+    feed_str(&mut term, "\x1b]10;#ff0000\x07\x1b]11;#0000ff\x07");
+    let response = feed_str(&mut term, "\x1b]110\x07\x1b]10;?\x07\x1b]11;?\x07");
+    assert_eq!(
+        response,
+        "\x1b]10;rgb:ffff/ffff/ffff\x1b\\\x1b]11;rgb:0000/0000/ffff\x1b\\"
+    );
+
+    let response = feed_str(&mut term, "\x1b]10;#00ff00\x07\x1b]111\x07\x1b]11;?\x07");
+    assert_eq!(response, "\x1b]11;rgb:0000/0000/0000\x1b\\");
+    assert_eq!(term.foreground(), SrgbaTuple(0.0, 1.0, 0.0, 1.0));
+}
+
+#[test]
+fn test_alternate_screen_resets_to_terminal_startup_colors() {
+    let mut term = color_term();
+    let initial = (term.foreground(), term.background());
+    let changed = (
+        SrgbaTuple(1.0, 0.0, 0.0, 1.0),
+        SrgbaTuple(0.0, 0.0, 1.0, 1.0),
+    );
+    let events = [
+        "\x1b]10;#ff0000\x07\x1b]11;#0000ff\x07",
+        "\x1b[?1049h",
+        "\x1b]110\x07\x1b]111\x07",
+        "\x1b[?1049l",
+    ];
+    let mut frames = Vec::new();
+    term.replay(events.into_iter(), Some, |_, _, foreground, background| {
+        frames.push((foreground, background));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(frames, [changed, changed, initial, initial]);
+    assert_eq!((term.foreground(), term.background()), initial);
+}
+
+#[test]
 fn test_cursor_and_highlight_colors_reset_to_defaults() {
     let mut term = color_term();
     feed_str(
         &mut term,
-        "\x1b]12;#ff0000\x07\x1b]17;#ff0000\x07\x1b]19;#ff0000\x07\x1b]112\x07\x1b]117\x07\x1b]119\x07\x1b]110\x07",
+        "\x1b]12;#ff0000\x07\x1b]17;#ff0000\x07\x1b]19;#ff0000\x07\x1b]112\x07\x1b]117\x07\x1b]119\x07",
     );
     let response = feed_str(&mut term, "\x1b]12;?\x07\x1b]17;?\x07\x1b]19;?\x07");
     assert_eq!(
@@ -1316,7 +1355,7 @@ fn test_mouse_and_tektronix_colors_are_ignored() {
     let mut term = color_term();
     let response = feed_str(
         &mut term,
-        "\x1b]13;#ff0000\x07\x1b]14;?\x07\x1b]15;#ff0000\x07\x1b]16;?\x07\x1b]18;#ff0000\x07ok",
+        "\x1b]13;#ff0000\x07\x1b]14;?\x07\x1b]15;#ff0000\x07\x1b]16;?\x07\x1b]18;#ff0000\x07\x1b]113\x07ok",
     );
     assert_eq!(response, "");
     assert_eq!(screen_line(&term, 0), "ok");

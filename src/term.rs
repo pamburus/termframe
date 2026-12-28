@@ -221,12 +221,7 @@ impl Terminal {
             }
             let preview = (!prefix.is_empty()).then(|| {
                 let mut surface = terminal.surface.clone();
-                let mut state = State::new(
-                    terminal.background(),
-                    terminal.foreground(),
-                    surface.dimensions().1,
-                );
-                state.attributes = terminal.state.attributes.clone();
+                let mut state = terminal.state.new_screen(surface.dimensions().1);
                 state.scrollback_limit = 0;
                 Self::apply_action_with_autowrap(
                     &mut surface,
@@ -266,8 +261,7 @@ impl Terminal {
             Action::CSI(CSI::Mode(Mode::SetDecPrivateMode(ALTERNATE))) if replay => {
                 if self.primary_screen.is_none() {
                     let (cols, rows) = self.surface.dimensions();
-                    let mut state = State::new(self.state.background, self.state.foreground, rows);
-                    state.attributes = self.state.attributes.clone();
+                    let state = self.state.new_screen(rows);
                     let mut surface = Surface::new(cols, rows);
                     let (x, y) = normalized_cursor(&self.surface);
                     move_cursor(&mut surface, x, y);
@@ -1002,9 +996,13 @@ impl Terminal {
                         DynamicColorNumber::HighlightBackgroundColor => {
                             st.highlight_background = None
                         }
-                        DynamicColorNumber::TextForegroundColor
-                        | DynamicColorNumber::TextBackgroundColor
-                        | DynamicColorNumber::MouseForegroundColor
+                        DynamicColorNumber::TextForegroundColor => {
+                            st.foreground = st.initial_foreground
+                        }
+                        DynamicColorNumber::TextBackgroundColor => {
+                            st.background = st.initial_background
+                        }
+                        DynamicColorNumber::MouseForegroundColor
                         | DynamicColorNumber::MouseBackgroundColor
                         | DynamicColorNumber::TektronixForegroundColor
                         | DynamicColorNumber::TektronixBackgroundColor
@@ -1059,6 +1057,9 @@ struct State {
     positions: Vec<(usize, usize)>,
     /// Active SGR drawing attributes
     attributes: CellAttributes,
+    /// Startup colors restored by OSC 110 and 111 on either screen.
+    initial_foreground: SrgbaTuple,
+    initial_background: SrgbaTuple,
     /// Default background color for the terminal
     background: SrgbaTuple,
     /// Default foreground color for the terminal
@@ -1087,6 +1088,8 @@ impl State {
         Self {
             background,
             foreground,
+            initial_background: background,
+            initial_foreground: foreground,
             cursor: None,
             highlight_foreground: None,
             highlight_background: None,
@@ -1095,6 +1098,15 @@ impl State {
             wrap_flags: vec![false; height],
             scrollback: VecDeque::new(),
             scrollback_limit: 10_000,
+        }
+    }
+
+    fn new_screen(&self, height: usize) -> Self {
+        Self {
+            attributes: self.attributes.clone(),
+            background: self.background,
+            foreground: self.foreground,
+            ..Self::new(self.initial_background, self.initial_foreground, height)
         }
     }
 

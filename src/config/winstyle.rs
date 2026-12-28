@@ -1,5 +1,6 @@
 // std imports
 use std::{
+    collections::BTreeMap,
     io,
     path::PathBuf,
     sync::{Arc, LazyLock},
@@ -8,7 +9,7 @@ use std::{
 // third-party imports
 use csscolorparser::Color;
 use rust_embed::RustEmbed;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::IgnoredAny};
 use thiserror::Error;
 
 // local imports
@@ -239,7 +240,7 @@ pub struct WindowButton {
 }
 
 // Validate after the untagged mode and layer choices so serde preserves the error.
-fn deserialize_overlay<'de, D: serde::Deserializer<'de>>(
+fn deserialize_overlay<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Selective<Layers<BlurredEllipse>>>, D::Error> {
     let overlay = Option::<Selective<Layers<BlurredEllipse>>>::deserialize(deserializer)?;
@@ -384,8 +385,8 @@ pub struct WindowShadow {
 }
 
 /// Value that can be either uniform or adaptive based on the mode.
-#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
-#[serde(untagged)]
+#[derive(Debug, Clone, schemars::JsonSchema)]
+#[schemars(untagged)]
 pub enum Selective<T> {
     Uniform(T),
     #[schemars(extend("additionalProperties" = false))]
@@ -393,6 +394,34 @@ pub enum Selective<T> {
         light: T,
         dark: T,
     },
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Selective<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // Untagged matching discards variant errors. Report extra keys after matching
+        // so the diagnostic names the offending key.
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Value<T> {
+            Uniform(T),
+            Adaptive {
+                light: T,
+                dark: T,
+                #[serde(flatten)]
+                extra: BTreeMap<String, IgnoredAny>,
+            },
+        }
+
+        match Value::deserialize(deserializer)? {
+            Value::Uniform(value) => Ok(Self::Uniform(value)),
+            Value::Adaptive { light, dark, extra } => {
+                if let Some(key) = extra.keys().next() {
+                    return Err(serde::de::Error::unknown_field(key, &["light", "dark"]));
+                }
+                Ok(Self::Adaptive { light, dark })
+            }
+        }
+    }
 }
 
 impl<T> Selective<T> {

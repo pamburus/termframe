@@ -158,9 +158,9 @@ pub struct WindowBorder {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowBorderColors {
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub outer: SelectiveColor,
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub inner: SelectiveColor,
 }
 
@@ -169,7 +169,7 @@ pub struct WindowBorderColors {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowHeader {
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub height: Number,
     pub border: Option<WindowHeaderBorder>,
@@ -183,7 +183,7 @@ pub struct WindowHeaderBorder {
     /// Draw the border inside the header instead of centering it on the bottom edge.
     #[serde(default)]
     pub inset: bool,
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub width: Number,
 }
@@ -193,7 +193,7 @@ pub struct WindowHeaderBorder {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowTitle {
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub font: Font,
 }
@@ -226,9 +226,9 @@ pub struct WindowButtons {
 #[schemars(deny_unknown_fields)]
 pub struct WindowButton {
     pub offset: Number,
-    #[schemars(with = "Option<Selective<super::schema::HexColor<true>>>")]
+    #[schemars(with = "Option<Selective<super::schema::CssColor>>")]
     pub fill: Option<SelectiveColor>,
-    #[schemars(with = "Option<Selective<super::schema::HexColor<true>>>")]
+    #[schemars(with = "Option<Selective<super::schema::CssColor>>")]
     pub stroke: Option<SelectiveColor>,
     pub stroke_width: Option<Number>,
     /// Blurred ellipses drawn in order over the fill within the button's shape, for shading,
@@ -310,7 +310,7 @@ enum OneOrMany<T> {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowButtonShadow {
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     #[serde(default)]
     pub x: Number,
@@ -346,7 +346,7 @@ pub enum WindowButtonShape {
 pub struct WindowButtonIcon {
     pub kind: WindowButtonIconKind,
     pub size: Number,
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub stroke: SelectiveColor,
     pub stroke_width: Option<Number>,
     pub stroke_linecap: Option<LineCap>,
@@ -377,7 +377,7 @@ pub enum LineCap {
 #[schemars(deny_unknown_fields)]
 pub struct WindowShadow {
     pub enabled: bool,
-    #[schemars(with = "Selective<super::schema::HexColor<true>>")]
+    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub x: Number,
     pub y: Number,
@@ -445,7 +445,7 @@ pub type SelectiveColor = Selective<Color>;
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct BlurredEllipse {
     pub ellipse: Ellipse,
-    #[schemars(with = "super::schema::HexColor<true>")]
+    #[schemars(with = "super::schema::CssColor")]
     pub color: Color,
     /// Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.
     /// Opacity multiplies the color's alpha. An empty list leaves the color uniform.

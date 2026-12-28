@@ -4,6 +4,9 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
 use super::PaddingOption;
 
+mod color;
+pub(super) use color::CssColor;
+
 /// These tables may be supplied as partial overrides in user config files.
 pub(super) fn allow_partial(schema: &mut Schema) {
     schema.remove("required");
@@ -27,25 +30,15 @@ pub(super) fn settings_padding(generator: &mut SchemaGenerator) -> Schema {
     schema
 }
 
-/// Project the editor's hexadecimal color syntax for the external CSS color type.
-pub(super) struct HexColor<const ALPHA: bool = false>;
+/// Theme colors use six hexadecimal digits.
+pub(super) struct HexColor;
 
-impl<const ALPHA: bool> JsonSchema for HexColor<ALPHA> {
+impl JsonSchema for HexColor {
     fn schema_name() -> std::borrow::Cow<'static, str> {
-        if ALPHA {
-            "HexColorWithAlpha"
-        } else {
-            "HexColor"
-        }
-        .into()
+        "HexColor".into()
     }
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        let pattern = if ALPHA {
-            "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
-        } else {
-            "^#[0-9a-fA-F]{6}$"
-        };
-        json_schema!({"type": "string", "pattern": pattern})
+        json_schema!({"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"})
     }
 }

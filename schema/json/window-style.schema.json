@@ -27,7 +27,7 @@
           "minimum": 0
         },
         "color": {
-          "$ref": "#/definitions/HexColorWithAlpha"
+          "$ref": "#/definitions/CssColor"
         },
         "ellipse": {
           "$ref": "#/definitions/Ellipse"
@@ -62,6 +62,69 @@
         "ellipse",
         "color"
       ]
+    },
+    "ColorFunction": {
+      "description": "Components in a named color space.",
+      "type": "string",
+      "examples": [
+        "color(display-p3 1 0 0)"
+      ],
+      "pattern": "^[\\s\\u0085]*[cC][oO][lL][oO][rR][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
+    "CssColor": {
+      "description": "CSS color. The loader validates function arguments, including nested colors.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CssHexColor"
+        },
+        {
+          "$ref": "#/definitions/NamedColor"
+        },
+        {
+          "$ref": "#/definitions/NonCanonicalColorName"
+        },
+        {
+          "$ref": "#/definitions/RgbColor"
+        },
+        {
+          "$ref": "#/definitions/HslColor"
+        },
+        {
+          "$ref": "#/definitions/HwbColor"
+        },
+        {
+          "$ref": "#/definitions/HsvColor"
+        },
+        {
+          "$ref": "#/definitions/LabColor"
+        },
+        {
+          "$ref": "#/definitions/LchColor"
+        },
+        {
+          "$ref": "#/definitions/OklabColor"
+        },
+        {
+          "$ref": "#/definitions/OklchColor"
+        },
+        {
+          "$ref": "#/definitions/ColorFunction"
+        }
+      ],
+      "not": {
+        "pattern": "\\uFEFF"
+      }
+    },
+    "CssHexColor": {
+      "description": "Three, four, six or eight hex digits, optionally prefixed with #.",
+      "type": "string",
+      "examples": [
+        "#abc",
+        "#abcd",
+        "#112233",
+        "#11223344"
+      ],
+      "pattern": "^[\\s\\u0085]*#?([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})[\\s\\u0085]*$"
     },
     "Ellipse": {
       "description": "Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.",
@@ -122,9 +185,37 @@
         "size"
       ]
     },
-    "HexColorWithAlpha": {
+    "HslColor": {
+      "description": "Hue, saturation and lightness.",
       "type": "string",
-      "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+      "examples": [
+        "hsl(120 50% 50%)"
+      ],
+      "pattern": "^[\\s\\u0085]*[hH][sS][lL][aA]?[\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
+    "HsvColor": {
+      "description": "Hue, saturation and value.",
+      "type": "string",
+      "examples": [
+        "hsv(120 50% 50%)"
+      ],
+      "pattern": "^[\\s\\u0085]*[hH][sS][vV][aA]?[\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
+    "HwbColor": {
+      "description": "Hue, whiteness and blackness.",
+      "type": "string",
+      "examples": [
+        "hwb(120 10% 20%)"
+      ],
+      "pattern": "^[\\s\\u0085]*[hH][wW][bB][aA]?[\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
+    "LabColor": {
+      "description": "CIE Lab color.",
+      "type": "string",
+      "examples": [
+        "lab(50% 20 30)"
+      ],
+      "pattern": "^[\\s\\u0085]*[lL][aA][bB][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
     },
     "Layers": {
       "description": "One item or a list of items drawn in order.",
@@ -140,6 +231,14 @@
         }
       ]
     },
+    "LchColor": {
+      "description": "CIE LCH color.",
+      "type": "string",
+      "examples": [
+        "lch(50% 30 120)"
+      ],
+      "pattern": "^[\\s\\u0085]*[lL][cC][hH][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
     "LineCap": {
       "description": "Line cap style for a window button icon.",
       "type": "string",
@@ -148,6 +247,172 @@
         "square",
         "butt"
       ]
+    },
+    "NamedColor": {
+      "description": "CSS named color or transparent.",
+      "type": "string",
+      "enum": [
+        "aliceblue",
+        "antiquewhite",
+        "aqua",
+        "aquamarine",
+        "azure",
+        "beige",
+        "bisque",
+        "black",
+        "blanchedalmond",
+        "blue",
+        "blueviolet",
+        "brown",
+        "burlywood",
+        "cadetblue",
+        "chartreuse",
+        "chocolate",
+        "coral",
+        "cornflowerblue",
+        "cornsilk",
+        "crimson",
+        "cyan",
+        "darkblue",
+        "darkcyan",
+        "darkgoldenrod",
+        "darkgray",
+        "darkgreen",
+        "darkgrey",
+        "darkkhaki",
+        "darkmagenta",
+        "darkolivegreen",
+        "darkorange",
+        "darkorchid",
+        "darkred",
+        "darksalmon",
+        "darkseagreen",
+        "darkslateblue",
+        "darkslategray",
+        "darkslategrey",
+        "darkturquoise",
+        "darkviolet",
+        "deeppink",
+        "deepskyblue",
+        "dimgray",
+        "dimgrey",
+        "dodgerblue",
+        "firebrick",
+        "floralwhite",
+        "forestgreen",
+        "fuchsia",
+        "gainsboro",
+        "ghostwhite",
+        "gold",
+        "goldenrod",
+        "gray",
+        "green",
+        "greenyellow",
+        "grey",
+        "honeydew",
+        "hotpink",
+        "indianred",
+        "indigo",
+        "ivory",
+        "khaki",
+        "lavender",
+        "lavenderblush",
+        "lawngreen",
+        "lemonchiffon",
+        "lightblue",
+        "lightcoral",
+        "lightcyan",
+        "lightgoldenrodyellow",
+        "lightgray",
+        "lightgreen",
+        "lightgrey",
+        "lightpink",
+        "lightsalmon",
+        "lightseagreen",
+        "lightskyblue",
+        "lightslategray",
+        "lightslategrey",
+        "lightsteelblue",
+        "lightyellow",
+        "lime",
+        "limegreen",
+        "linen",
+        "magenta",
+        "maroon",
+        "mediumaquamarine",
+        "mediumblue",
+        "mediumorchid",
+        "mediumpurple",
+        "mediumseagreen",
+        "mediumslateblue",
+        "mediumspringgreen",
+        "mediumturquoise",
+        "mediumvioletred",
+        "midnightblue",
+        "mintcream",
+        "mistyrose",
+        "moccasin",
+        "navajowhite",
+        "navy",
+        "oldlace",
+        "olive",
+        "olivedrab",
+        "orange",
+        "orangered",
+        "orchid",
+        "palegoldenrod",
+        "palegreen",
+        "paleturquoise",
+        "palevioletred",
+        "papayawhip",
+        "peachpuff",
+        "peru",
+        "pink",
+        "plum",
+        "powderblue",
+        "purple",
+        "rebeccapurple",
+        "red",
+        "rosybrown",
+        "royalblue",
+        "saddlebrown",
+        "salmon",
+        "sandybrown",
+        "seagreen",
+        "seashell",
+        "sienna",
+        "silver",
+        "skyblue",
+        "slateblue",
+        "slategray",
+        "slategrey",
+        "snow",
+        "springgreen",
+        "steelblue",
+        "tan",
+        "teal",
+        "thistle",
+        "tomato",
+        "turquoise",
+        "violet",
+        "wheat",
+        "white",
+        "whitesmoke",
+        "yellow",
+        "yellowgreen",
+        "transparent"
+      ]
+    },
+    "NonCanonicalColorName": {
+      "description": "A CSS name with uppercase letters or surrounding whitespace.",
+      "type": "string",
+      "examples": [
+        "RebeccaPurple"
+      ],
+      "not": {
+        "pattern": "^[a-z]+$"
+      },
+      "pattern": "^[\\s\\u0085]*[a-fA-F]*[g-zG-Z][a-zA-Z]*[\\s\\u0085]*$"
     },
     "Number": {
       "description": "This type is needed to workaround issues with loading integer types as float in TOML format.",
@@ -163,6 +428,22 @@
           "format": "float"
         }
       ]
+    },
+    "OklabColor": {
+      "description": "Oklab color.",
+      "type": "string",
+      "examples": [
+        "oklab(50% 0.1 0.1)"
+      ],
+      "pattern": "^[\\s\\u0085]*[oO][kK][lL][aA][bB][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
+    "OklchColor": {
+      "description": "Oklch color.",
+      "type": "string",
+      "examples": [
+        "oklch(50% 0.1 120)"
+      ],
+      "pattern": "^[\\s\\u0085]*[oO][kK][lL][cC][hH][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
     },
     "Padding": {
       "description": "Padding structure.",
@@ -221,20 +502,28 @@
       "maximum": 100,
       "minimum": 0
     },
+    "RgbColor": {
+      "description": "Red, green, blue and optional alpha.",
+      "type": "string",
+      "examples": [
+        "rgb(255 0 0)"
+      ],
+      "pattern": "^[\\s\\u0085]*[rR][gG][bB][aA]?[\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
+    },
     "Selective": {
       "description": "Value that can be either uniform or adaptive based on the mode.",
       "anyOf": [
         {
-          "$ref": "#/definitions/HexColorWithAlpha"
+          "$ref": "#/definitions/CssColor"
         },
         {
           "type": "object",
           "properties": {
             "dark": {
-              "$ref": "#/definitions/HexColorWithAlpha"
+              "$ref": "#/definitions/CssColor"
             },
             "light": {
-              "$ref": "#/definitions/HexColorWithAlpha"
+              "$ref": "#/definitions/CssColor"
             }
           },
           "additionalProperties": false,

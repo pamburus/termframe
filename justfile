@@ -10,7 +10,7 @@ arch-lint-version := "0.13.1"
 export ARCH_LINT_VERSION := arch-lint-version
 
 # renovate: datasource=npm depName=markdownlint-cli2
-markdownlint-version := "0.24.2"
+markdownlint-version := "0.25.0"
 export MARKDOWNLINT_VERSION := markdownlint-version
 
 # renovate: datasource=pypi depName=ruff

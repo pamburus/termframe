@@ -133,6 +133,10 @@ fn overlay_schema_and_loader_agree_on_ellipse_radii() {
     }
 
     overlay["ellipse"]["rx"] = json!(0.5);
+    overlay["color"] = json!("red");
+    assert!(validator.is_valid(&overlay));
+    assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_ok());
+
     overlay["color"] = json!("not-a-color");
     assert!(!validator.is_valid(&overlay));
     assert!(serde_json::from_value::<BlurredEllipse>(overlay).is_err());
@@ -277,4 +281,98 @@ fn button_overlay_checks_width_and_blur() {
             "{message}"
         );
     }
+}
+
+#[test]
+fn window_schema_and_loader_agree_on_color_forms() {
+    let schema = serde_json::to_value(schemars::schema_for!(WindowBorderColors)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    for (color, valid) in [
+        ("#AbC", true),
+        ("#abcd", true),
+        ("#abcdef", true),
+        ("#12345678", true),
+        ("ABC", true),
+        ("ABCDEF1", false),
+        ("ABCDEFa", false),
+        (" RebeccaPurple ", true),
+        ("\u{85}red", true),
+        ("\u{feff}red", false),
+        ("transparent", true),
+        ("RGB(255, 0, 0)", true),
+        ("hsl(120 50% 50% / 25%)", true),
+        ("rgb(from rgb(1 2 3) r g b)", true),
+        ("#12", false),
+        ("#12345", false),
+        ("#1234567", false),
+        ("1234567", false),
+        ("#123456789", false),
+        ("#xyz", false),
+        ("unknown", false),
+        ("unknown(1 2 3)", false),
+    ] {
+        let colors =
+            serde_json::json!({"inner": color, "outer": {"dark": color, "light": "#ffffff"}});
+        assert_eq!(
+            serde_json::from_value::<WindowBorderColors>(colors.clone()).is_ok(),
+            valid,
+            "{color}"
+        );
+        assert_eq!(validator.is_valid(&colors), valid, "{color}");
+    }
+}
+
+#[test]
+fn window_color_schema_offers_named_formats_and_loadable_completions() {
+    use std::collections::BTreeSet;
+
+    use crate::config::schema::CssColor;
+
+    let schema = serde_json::to_value(schemars::schema_for!(CssColor)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let formats = schema["anyOf"].as_array().unwrap();
+    let mut expected = BTreeSet::from([
+        "CssHexColor",
+        "NamedColor",
+        "NonCanonicalColorName",
+        "RgbColor",
+        "HslColor",
+        "HwbColor",
+        "HsvColor",
+        "LabColor",
+        "LchColor",
+        "OklabColor",
+        "OklchColor",
+        "ColorFunction",
+    ]);
+    for format in formats {
+        let reference = format["$ref"].as_str().unwrap();
+        let name = reference.rsplit('/').next().unwrap();
+        assert!(
+            expected.remove(name),
+            "Unexpected or duplicate format: {name}"
+        );
+        let definition = schema
+            .pointer(reference.strip_prefix('#').unwrap())
+            .unwrap();
+        let variant = jsonschema::validator_for(definition).unwrap();
+        let values = if name == "NamedColor" {
+            let names = definition["enum"].as_array().unwrap();
+            assert_eq!(names.len(), csscolorparser::NAMED_COLORS.len() + 1);
+            assert!(names.iter().any(|name| name == "transparent"));
+            names
+        } else {
+            definition["examples"].as_array().unwrap()
+        };
+        assert!(!values.is_empty());
+        for value in values {
+            assert!(validator.is_valid(value), "{reference}: {value}");
+            assert!(variant.is_valid(value), "{reference}: {value}");
+            assert!(
+                serde_json::from_value::<Color>(value.clone()).is_ok(),
+                "{reference}: {value}"
+            );
+        }
+    }
+    assert!(expected.is_empty(), "Missing formats: {expected:?}");
 }

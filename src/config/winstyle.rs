@@ -248,16 +248,16 @@ fn deserialize_overlay<'de, D: Deserializer<'de>>(
         for (index, layer) in layers.0.iter().enumerate() {
             let number = index + 1;
             if let Some(width) = layer.width
-                && (!width.f32().is_finite() || width.f32() <= 0.0)
+                && width.f32() <= 0.0
             {
                 return Err(serde::de::Error::custom(format!(
-                    "{name} layer {number} width must be finite and positive, got {width}"
+                    "{name} layer {number} width must be positive, got {width}"
                 )));
             }
             let blur = layer.blur.f32();
-            if !blur.is_finite() || blur < 0.0 {
+            if blur < 0.0 {
                 return Err(serde::de::Error::custom(format!(
-                    "{name} layer {number} blur must be finite and non-negative, got {blur}"
+                    "{name} layer {number} blur must be non-negative, got {blur}"
                 )));
             }
             for (i, pair) in layer.radial_opacity.windows(2).enumerate() {

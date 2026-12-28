@@ -49,7 +49,12 @@ Refs: #42
 Repeat the introducing PR field and `Regressed-by: #N` trailer once per
 cause. Name the immediate cause even when it was itself a repair. Keep
 trailers together after a blank line. Split unrelated work and independently
-shipped defects. [Group repairs manually](release-notes.md) only when all causes resolve within the release
-range. If a release appears before merge, repeat the assessment, update
+shipped defects. The [generator](release-notes.md) folds fixes only when all causes
+resolve within the release range. If a release appears before merge, repeat the assessment, update
 the PR and remove stale trailers for newly shipped defects. Folding changes
 presentation only. Apply the usual product bump to the repair.
+
+To troubleshoot a suspected trailer typo, run `just validate-regressions`.
+It checks regression trailer values on commits since `origin/main` and
+prints nothing on success. Release generation warns
+about malformed historical trailers and keeps the affected entries visible.

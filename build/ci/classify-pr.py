@@ -34,6 +34,8 @@ DOCUMENTATION = {
 RELEASE_AND_SECURITY_TOOLS = {
     b"build/ci/generate-release-notes.sh",
     b"build/ci/release-note-check.py",
+    b"build/ci/release-notes.py",
+    b"build/ci/test-release-regressions.py",
     b"build/ci/security-update.sh",
     b"build/ci/test-release-note-check.py",
     b"build/ci/test-release-notes.sh",

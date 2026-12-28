@@ -1,6 +1,6 @@
 # Build and test termframe
 
-The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are available as [just](https://github.com/casey/just) recipes; run `just` to list them all.
+The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are available as [just](https://github.com/casey/just) recipes; run `just` to list public recipes.
 
 | Task | Command |
 | --- | --- |
@@ -43,13 +43,26 @@ release for Linux, macOS and Windows on x86-64 and ARM64.
 
 ## Adding contributor tasks
 
-Give each contributor task a public, documented just recipe. Dispatch it
+Give routine contributor tasks public, documented just recipes. Keep rare
+debugging commands out of the main recipe list. Either mark the recipe
+`[private]` and document it only in the relevant contribution guideline,
+or group related debugging recipes in a just submodule.
+
+Dispatch recipes
 through the Cargo runner in `tools/tasks`. Run Python scripts through uv
 and declare the Python version and dependencies in inline script metadata.
 Provision missing tools in the recipe. Keep shell commands, system Python
 and manual install steps out of contributor instructions. Document when
 to run the recipe and what success looks like. Run `just test-scripts`
 to check these paths and the guide's recipe names.
+
+### Python filenames
+
+Use lowercase kebab-case for Python scripts and tests, such as
+`release-notes.py` and `test-release-regressions.py`. Do not use underscores.
+Give importable library modules and packages short lowercase names using
+letters and, when useful, digits. Keep Python’s reserved filenames such
+as `__init__.py` unchanged.
 
 ## CI and maintainer operations
 

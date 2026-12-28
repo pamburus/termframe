@@ -49,9 +49,13 @@ bump level="patch":
 version:
     @version
 
-[doc('List changes since the previous release')]
+[doc('List changes since a release or between tags (FROM..TO)')]
 changes since="auto":
     @changes
+
+[private]
+validate-regressions range="origin/main..HEAD":
+    @validate-regressions
 
 [doc('Show previous release tag')]
 previous-tag:

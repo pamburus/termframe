@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.14.0-alpha.5"
+version = "0.14.0-alpha.6"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal screenshots in SVG and PNG, and animated SVGs"
@@ -119,7 +119,7 @@ write-fonts = "0.56"
 yaml-peg = "1"
 
 [dev-dependencies]
-jsonschema = { version = "0.66", default-features = false }
+jsonschema = { version = "0.67", default-features = false }
 roxmltree = "0.21"
 ttf-parser = "0.25"
 

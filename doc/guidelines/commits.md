@@ -4,9 +4,8 @@ Use the same Conventional Commit subject for the commit, PR title and
 final squash. Start with what someone upgrading from the previous published
 release experiences in the CLI, configuration, rendered output, installation
 or distributed packages. These conventions guide new work. The
-[advisory check](../release-note-check.md) and generator still use older
-rules. Maintainers [adjust the published notes](release-notes.md#edit-the-published-notes)
-to match the table.
+[advisory check](../release-note-check.md) and generator share the
+[section mapping](../../cliff.toml).
 
 | Purpose | Example subject | Intended section |
 | --- | --- | --- |

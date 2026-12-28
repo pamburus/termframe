@@ -138,6 +138,7 @@ class Classification(unittest.TestCase):
 
     def test_python_tooling(self):
         self.write("build/ci/release-notes.py")
+        self.write("build/ci/test-release-replay.py")
         self.write("build/ci/test-release-regressions.py")
         self.write("build/ci/release-note-check.py")
         self.assertEqual(self.classify(self.commit()), ["release-and-security-tooling"])

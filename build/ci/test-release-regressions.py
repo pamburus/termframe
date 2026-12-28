@@ -23,15 +23,15 @@ def commit(title, *refs):
     git(*args)
 
 
-def notes(reverse=False, advance=False, newcomer=True):
+def notes(reverse=False, advance=False, newcomer=True, start="published"):
     tip = git("rev-parse", "HEAD").strip()
-    revision = f"published..{tip}"
+    revision = f"{start}..{tip}"
     context, = json.loads(subprocess.check_output([
         "git-cliff", "--offline", "--context", "--tag-pattern", "^published$", "--tag", "v2", revision,
     ]))
     for row in context["commits"]:
         subject = git("show", "-s", "--format=%s", row["id"]).strip()
-        row["github"]["username"] = {"10": "alice", "11": "bob", "12": "alice",
+        row["github"]["username"] = {"10": "alice", "11": "bob", "12": "alice", "80": "alice",
                                      None: {"feat: add feature": "alice"}.get(subject, "bob")}.get(release.number(subject), "eve")
     if advance:
         commit("docs: next release (#99)")
@@ -68,6 +68,122 @@ class RegressionTests(unittest.TestCase):
     def setUp(self):
         git("switch", "-q", "--detach", "published")
 
+    def test_extension(self):
+        commit("feat: SVG export (#10)\n\nRelease notes:\nUse `a.b`.\n\n```sh\necho test\n```\nEnd release notes")
+        commit("feat(cli)!: playback defaults (#11)\n\nRelease-with: #10\nBREAKING CHANGE: Set defaults.")
+        commit("fix: wrong speed (#12)", 11)
+        self.assertEqual(notes(newcomer=False), """## Added
+
+- SVG export by @alice and @bob in #10, #11, #12
+
+  Use `a.b`.
+
+  ```sh
+  echo test
+  ```
+
+  Set defaults.
+
+**Full Changelog**: https://github.com/example/test/compare/published...v2""")
+
+    def test_bad_metadata(self):
+        for body in ("Release notes:", "End release notes", "Release notes:\nEnd release notes"):
+            with self.assertRaises(ValueError):
+                release.metadata("feat: title\n\n" + body)
+        commit("feat: self (#10)\n\nRelease-with: #10")
+        with self.assertRaises(ValueError):
+            notes()
+
+    def test_pending_extension(self):
+        commit("feat: recording (#10)")
+        git("switch", "-qc", "pending")
+        commit("feat: playback\n\nRelease-with: #10")
+        git("switch", "-q", "--detach", "HEAD^")
+        git("merge", "-q", "--no-ff", "pending", "-m", "Merge pending into main")
+        self.assertIn("Recording by @alice and @bob in #10", notes())
+
+    def test_shipped_target(self):
+        commit("feat: recording (#10)")
+        commit("feat: playback (#11)\n\nRelease-with: #10")
+        self.assertIn("Recording by @alice and @bob in #10, #11", notes())
+        with redirect_stderr(StringIO()) as warnings:
+            result = notes(start="HEAD^")
+        self.assertIn("outside range", warnings.getvalue())
+        self.assertIn("Playback by @bob in #11", result)
+
+    def test_fenced_trailers(self):
+        commit("docs: example (#10)\n\nExample:\n\n```text\nRelease-with: #10\nBREAKING CHANGE: example only\n```\n\nRefs: #42")
+        result = notes()
+        self.assertIn("Example by @alice in #10", result)
+        self.assertNotIn("example only", result)
+
+    def test_multiline_migration(self):
+        commit("change!: update defaults (#12)\n\nRefs: #42\nBREAKING CHANGE: Set defaults.\nUse --old for compatibility.")
+        self.assertIn("  Set defaults.\n  Use --old for compatibility.", notes())
+
+    def test_extension_with_multiline_migration(self):
+        commit("feat: recording (#10)")
+        commit("feat!: playback (#11)\n\nRefs: #42\nRelease-with: #10\nBREAKING CHANGE: Set defaults.\nUse --old for compatibility.")
+        result = notes(newcomer=False)
+        self.assertIn("Recording by @alice and @bob in #10, #11\n\n  Set defaults.\n  Use --old for compatibility.", result)
+        self.assertNotIn("Playback", result)
+
+    def test_extension_with_migration_paragraphs(self):
+        commit("feat: recording (#10)")
+        commit("feat!: playback (#11)\n\nRefs: #42\nRelease-with: #10\nBREAKING CHANGE: Set defaults.\n\nUse --old for compatibility.")
+        result = notes(newcomer=False)
+        self.assertIn("Recording by @alice and @bob in #10, #11\n\n  Set defaults.\n\n  Use --old for compatibility.", result)
+        self.assertNotIn("Playback", result)
+
+    def test_fenced_blank_lines(self):
+        commit("feat: recording (#10)")
+        commit("feat!: syntax (#11)\n\nRelease-with: #10\nBREAKING CHANGE: Use this format:\n```text\nfirst\n\nsecond\n```")
+        commit("change!: defaults (#12)\n\nBREAKING CHANGE: Configure:\n```toml\n[a]\n\n[b]\n```\n\nRefs: #42")
+        result = notes(newcomer=False)
+        self.assertIn("Recording by @alice and @bob in #10, #11\n\n  Use this format:\n  ```text\n  first\n\n  second\n  ```", result)
+        self.assertIn("  Configure:\n  ```toml\n  [a]\n\n  [b]\n  ```", result)
+
+    def test_fenced_migration(self):
+        commit("change!: new syntax (#11)\n\nBREAKING CHANGE: Use this format:\n```text\nRelease-with: #10\nBREAKING CHANGE: example only\n```")
+        self.assertIn("New syntax by @bob in #11\n\n  Use this format:\n  ```text\n  Release-with: #10\n  BREAKING CHANGE: example only\n  ```",
+                      notes(newcomer=False))
+
+    def test_migration_paragraphs(self):
+        commit("change!: defaults (#11)\n\nRefs: #42\nBREAKING CHANGE: Set defaults.\n\nUse --old for compatibility."
+               "\n\n```text\nRefs: literal\n```")
+        commit("fix(cli): change default (#12)\n\nBREAKING CHANGE: Follow these steps:\n  - one\n    - nested\n\nRefs: #42")
+        result = notes(newcomer=False)
+        self.assertIn("  Set defaults.\n\n  Use --old for compatibility.\n\n  ```text\n  Refs: literal\n  ```", result)
+        self.assertIn("  Follow these steps:\n    - one\n      - nested", result)
+        self.assertNotIn("Refs: #42", result)
+
+    def test_indirect_extension(self):
+        commit("feat: recording (#10)")
+        commit("feat: playback (#20)\n\nRelease-with: #10")
+        commit("feat!: speed (#30)\n\nRelease-with: #20\nBREAKING CHANGE: Set defaults.\n\nUse --old.")
+        with self.assertRaisesRegex(ValueError, git("rev-parse", "HEAD").strip() + ".*standalone feature #20"):
+            notes()
+
+    def test_legacy_migration(self):
+        commit("change!: defaults (#10)\n\nBREAKING CHANGE: Set defaults.\n\nRefs: #1")
+        self.assertIn("  Set defaults.", notes())
+
+    def test_new_root(self):
+        commit("feat: playback (#11)\n\nRelease-with: #10")
+        commit("feat: speed (#12)\n\nRelease-with: #11")
+        self.assertIn("Playback by @bob and @alice in #11, #12", notes())
+
+    def test_legacy_subject(self):
+        commit("Update README (#10)")
+        self.assertIn("## Other\n\n- Update README by @alice in #10", notes())
+
+    def test_subject_boundary(self):
+        commit("refactor(svg): share paths (#10)\n\nI added more examples.")
+        commit("build(nix): update binary hashes for v0.12.0 (#11)\n\nRefs: #42")
+        result = notes(newcomer=False)
+        self.assertIn("## Other\n\n- Share paths by @alice in #10", result)
+        self.assertNotIn("binary hashes", result)
+
     def test_chain(self):
         commit("feat(cast): add animated SVGs (#10)")
         commit("fix(cast): prevent crash (#11)\n\n\nRegressed-by: #10\nRegressed-by: #10")
@@ -75,7 +191,7 @@ class RegressionTests(unittest.TestCase):
         commit("fix(svg): correct clipping (#13)\n\n\nRegressed-by: #1")
         expected = """## Added
 
-- Added animated SVGs by @alice and @bob in #10, #11, #12
+- Add animated SVGs by @alice and @bob in #10, #11, #12
 
 ## Fixed
 
@@ -94,7 +210,7 @@ class RegressionTests(unittest.TestCase):
         commit("feat: add feature (#10)")
         result = notes(newcomer=False)
         self.assertNotIn("New Contributors", result)
-        self.assertIn("Added feature by @alice in #10", result)
+        self.assertIn("Add feature by @alice in #10", result)
 
     def test_siblings(self):
         commit("feat: add zebra (#10)")
@@ -102,8 +218,8 @@ class RegressionTests(unittest.TestCase):
         commit("fix: one (#11)", 10)
         commit("fix: two (#13)", 10)
         result = notes()
-        self.assertIn("Added zebra by @alice, @bob, and @eve in #10, #11, #13", result)
-        self.assertLess(result.index("Added zebra"), result.index("Added apple"))
+        self.assertIn("Add zebra by @alice, @bob, and @eve in #10, #11, #13", result)
+        self.assertLess(result.index("Add zebra"), result.index("Add apple"))
         self.assertEqual(result, notes(True))
 
     def test_multiple(self):
@@ -154,11 +270,24 @@ class RegressionTests(unittest.TestCase):
             result = notes()
         self.assertIn("ignored Regressed-by on merge", warnings.getvalue())
         self.assertIn("#14", warnings.getvalue())
-        self.assertIn("Added feature by @alice, @bob, and @eve in #10, #11, #13", result)
+        self.assertIn("Add feature by @alice, @bob, and @eve in #10, #11, #13", result)
         self.assertIn("Unrelated by @bob and @eve in #11, #13", result)
         self.assertIn("No direct origin by @alice in #12", result)
         self.assertNotIn("Follow-up", result)
         self.assertIn("Ambiguous by @eve in #15", result)
+
+    def test_routine_groups(self):
+        commit("ci: first (#10)")
+        commit("ci: second (#11)")
+        commit("ci: third (#12)")
+        commit("test: fourth (#80)")
+        self.assertEqual(notes(newcomer=False), """## Other
+
+- Update CI workflows by @alice in #10, #12
+- Second by @bob in #11
+- Fourth by @alice in #80
+
+**Full Changelog**: https://github.com/example/test/compare/published...v2""")
 
     def test_dependencies(self):
         commit("build(deps): bump lib from 1.0.0 to 1.0.2 (#10)")

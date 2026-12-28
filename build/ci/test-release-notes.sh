@@ -50,11 +50,11 @@ EOF
 
 generate="$repo/build/ci/generate-release-notes.sh"
 "$generate"
-grep -F 'Fixed before draft' RELEASE_NOTES.md
-grep -F 'Fixed after draft' RELEASE_NOTES.md
-grep -F 'Fixed after orphaned tag' RELEASE_NOTES.md
+grep -F 'Fix before draft' RELEASE_NOTES.md
+grep -F 'Fix after draft' RELEASE_NOTES.md
+grep -F 'Fix after orphaned tag' RELEASE_NOTES.md
 grep -F '/compare/v0.10.3...v0.12.0' RELEASE_NOTES.md
-if grep -E 'Added initial feature|Fixed before stable release|Added off-branch change' RELEASE_NOTES.md; then
+if grep -E 'Add initial feature|Fix before stable release|Add off-branch change' RELEASE_NOTES.md; then
     exit 1
 fi
 
@@ -65,12 +65,16 @@ git commit --allow-empty -qm 'fix: preview crash (#11)' -m 'Regressed-by: #10'
 cp RELEASE_NOTES.md saved
 "$generate" auto > automatic
 cmp saved automatic
+for version in v0.12.0-alpha.1 v0.11.9; do
+    python3 "$repo/build/ci/release-notes.py" --preview auto "$version" > local
+    if [[ $version == v0.12.0-alpha.1 ]]; then cmp saved local; else grep -F '...v0.11.10' local; fi
+done
 tip=$(git rev-parse HEAD)
 ADVANCE_HEAD=yes "$generate" auto > snapshot
 test "$(git rev-parse HEAD^)" = "$tip"
 cmp saved snapshot
 git switch -q --detach "$tip"
-grep -Fx -- '- Added preview in #10, #11' automatic
+grep -Fx -- '- Add preview in #10, #11' automatic
 if grep -Fi 'preview crash' automatic; then exit 1; fi
 "$generate" preview > explicit
 grep -Fx -- '- Preview crash in #11' explicit
@@ -94,9 +98,9 @@ cmp saved RELEASE_NOTES.md
 rm bin/git-cliff
 
 "$generate" v0.10.3..v0.11.0 > historical
-grep -F 'Fixed before draft' historical
+grep -F 'Fix before draft' historical
 grep -F '/compare/v0.10.3...v0.11.0' historical
-if grep -E 'Fixed before stable release|Fixed after draft|Historical' historical; then exit 1; fi
+if grep -E 'Fix before stable release|Fix after draft|Historical' historical; then exit 1; fi
 for invalid in v0.10.3.. ..v0.11.0 v0.10.3...v0.11.0 v0.10.3..missing; do
     if "$generate" "$invalid"; then exit 1; fi
 done
@@ -125,8 +129,8 @@ if compgen -G 'RELEASE_NOTES.md.*'; then exit 1; fi
 
 printf '[]\n' > "$RELEASE_FIXTURE"
 "$generate"
-grep -F 'Added initial feature' RELEASE_NOTES.md
-grep -F 'Fixed after orphaned tag' RELEASE_NOTES.md
+grep -F 'Add initial feature' RELEASE_NOTES.md
+grep -F 'Fix after orphaned tag' RELEASE_NOTES.md
 grep -F '/commits/v0.12.0' RELEASE_NOTES.md
 
 rm RELEASE_NOTES.md

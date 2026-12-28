@@ -261,15 +261,10 @@ fn button_overlay_checks_width_and_blur() {
         ))
     };
     parse_button("width = 0.25, blur = 0").unwrap();
-    for (field, value) in [
-        ("width", "0"),
-        ("width", "-1"),
-        ("width", "inf"),
-        ("width", "nan"),
-        ("blur", "-0.1"),
-        ("blur", "nan"),
-        ("blur", "inf"),
-    ] {
+    for settings in ["width = inf", "width = nan", "blur = nan", "blur = inf"] {
+        assert!(parse_button(settings).is_err(), "{settings}");
+    }
+    for (field, value) in [("width", "0"), ("width", "-1"), ("blur", "-0.1")] {
         let error = parse_button(&format!("{field} = {value}")).unwrap_err();
         let message = error.message();
         assert!(
@@ -375,4 +370,29 @@ fn window_color_schema_offers_named_formats_and_loadable_completions() {
         }
     }
     assert!(expected.is_empty(), "Missing formats: {expected:?}");
+}
+
+#[test]
+fn window_style_rejects_non_finite_numbers() {
+    let style = include_str!("../../../assets/window-styles/macos.toml");
+    let input = style.replace("blur = 12", "blur = nan");
+    let error = toml::from_str::<WindowStyleConfig>(&input).unwrap_err();
+    assert!(error.to_string().contains("blur = nan"), "{error}");
+    assert!(error.message().contains("finite"), "{error}");
+
+    for (original, replacement) in [
+        ("offset = 16", "offset = -inf"),
+        ("gap = 0.25", "gap = 1e100"),
+        ("left = 32", "left = nan"),
+        ("cy = 4", "cy = nan"),
+        ("cy = 4", "cx = inf"),
+        ("rx = 11", "rx = -inf"),
+        ("ry = 7.5", "ry = nan"),
+    ] {
+        let input = style.replacen(original, replacement, 1);
+        assert!(
+            toml::from_str::<WindowStyleConfig>(&input).is_err(),
+            "{replacement}"
+        );
+    }
 }

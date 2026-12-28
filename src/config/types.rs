@@ -2,7 +2,7 @@
 use std::ops::{Add, Div, Mul, MulAssign, Sub};
 
 // third-party imports
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 // sub-modules
 pub mod dimension;
@@ -17,10 +17,18 @@ pub use dimension_with_initial::DimensionWithInitial;
 
 /// This type is needed to workaround issues with loading integer types as float in TOML format.
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, schemars::JsonSchema)]
-#[serde(untagged)]
+#[serde(untagged, expecting = "expected a finite number")]
 pub enum Number {
     Int(u16),
-    Float(f32),
+    Float(#[serde(deserialize_with = "deserialize_finite")] f32),
+}
+
+fn deserialize_finite<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    let value = f32::deserialize(deserializer)?;
+    if !value.is_finite() {
+        return Err(serde::de::Error::custom("expected a finite number"));
+    }
+    Ok(value)
 }
 
 impl Number {

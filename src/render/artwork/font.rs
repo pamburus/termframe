@@ -88,9 +88,9 @@ pub(in crate::render) fn css_family(name: &str) -> std::borrow::Cow<'_, str> {
     quoted.into()
 }
 
-pub(super) fn css_family_list(families: &[String]) -> String {
+pub(super) fn css_family_list<'a>(families: impl IntoIterator<Item = &'a String>) -> String {
     families
-        .iter()
+        .into_iter()
         .map(|family| css_family(family))
         .collect::<Vec<_>>()
         .join(", ")

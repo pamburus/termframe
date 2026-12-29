@@ -1,75 +1,75 @@
 <svg height="571.2" width="659.2" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="579.2" id="tff2ef2619-shadow" width="667.2" x="-36" y="-24">
+<filter filterUnits="userSpaceOnUse" height="579.2" id="tfddfe75f3-shadow" width="667.2" x="-36" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#00000066" filter="url(#tff2ef2619-shadow)" height="507.2" rx="16" ry="16" width="595.2" x="0" y="12"/>
+<rect fill="#00000066" filter="url(#tfddfe75f3-shadow)" height="507.2" rx="16" ry="16" width="595.2" x="0" y="12"/>
 <rect fill="#fafafa" height="507.2" rx="16" ry="16" width="595.2"/>
-<clipPath id="tff2ef2619-header">
+<clipPath id="tfddfe75f3-header">
 <rect height="32" width="595.2"/>
 </clipPath>
-<rect clip-path="url(#tff2ef2619-header)" fill="#ffffff" height="64" rx="16" ry="16" width="595.2"/>
+<rect clip-path="url(#tfddfe75f3-header)" fill="#ffffff" height="64" rx="16" ry="16" width="595.2"/>
 <line stroke="#0000001a" stroke-width="0.5" x1="0" x2="595.2" y1="31.75" y2="31.75"/>
 <g>
-<filter height="134%" id="tff2ef2619-blur-22b69353" width="134%" x="-17%" y="-17%">
+<filter height="134%" id="tfddfe75f3-blur-22b69353" width="134%" x="-17%" y="-17%">
 <feGaussianBlur stdDeviation="0.6"/>
 </filter>
-<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tff2ef2619-blur-22b69353)" r="5.5"/>
-<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tff2ef2619-blur-22b69353)" r="5.5"/>
-<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tff2ef2619-blur-22b69353)" r="5.5"/>
+<circle cx="16" cy="18.75" fill="#fa948c33" filter="url(#tfddfe75f3-blur-22b69353)" r="5.5"/>
+<circle cx="39" cy="18.75" fill="#fdd56033" filter="url(#tfddfe75f3-blur-22b69353)" r="5.5"/>
+<circle cx="62" cy="18.75" fill="#a6e08b33" filter="url(#tfddfe75f3-blur-22b69353)" r="5.5"/>
 <circle cx="16" cy="16" fill="#fc6d63" r="7"/>
-<clipPath id="tff2ef2619-clip-06cab632">
+<clipPath id="tfddfe75f3-clip-06cab632">
 <circle cx="16" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tff2ef2619-g-efd0848a">
+<radialGradient id="tfddfe75f3-g-efd0848a">
 <stop offset="22%" stop-color="#f58e87"/>
 <stop offset="100%" stop-color="#f58e87" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tff2ef2619-g-f28dbedc">
+<radialGradient id="tfddfe75f3-g-f28dbedc">
 <stop offset="87%" stop-color="#c10000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#c10000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#c10000"/>
 </radialGradient>
-<g clip-path="url(#tff2ef2619-clip-06cab632)">
-<ellipse cx="16" cy="20.1" fill="url(#tff2ef2619-g-efd0848a)" rx="11" ry="7.5"/>
-<ellipse cx="16" cy="16" fill="url(#tff2ef2619-g-f28dbedc)" rx="7" ry="7.9"/>
+<g clip-path="url(#tfddfe75f3-clip-06cab632)">
+<ellipse cx="16" cy="20.1" fill="url(#tfddfe75f3-g-efd0848a)" rx="11" ry="7.5"/>
+<ellipse cx="16" cy="16" fill="url(#tfddfe75f3-g-f28dbedc)" rx="7" ry="7.9"/>
 </g>
 <circle cx="39" cy="16" fill="#fcba27" r="7"/>
-<clipPath id="tff2ef2619-clip-b1523847">
+<clipPath id="tfddfe75f3-clip-b1523847">
 <circle cx="39" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tff2ef2619-g-a67da72c">
+<radialGradient id="tfddfe75f3-g-a67da72c">
 <stop offset="22%" stop-color="#ffd949"/>
 <stop offset="100%" stop-color="#ffd949" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tff2ef2619-g-24e5372c">
+<radialGradient id="tfddfe75f3-g-24e5372c">
 <stop offset="87%" stop-color="#970000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#970000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#970000" stop-opacity="0.92"/>
 </radialGradient>
-<g clip-path="url(#tff2ef2619-clip-b1523847)">
-<ellipse cx="39" cy="20.1" fill="url(#tff2ef2619-g-a67da72c)" rx="11" ry="7.5"/>
-<ellipse cx="39" cy="16" fill="url(#tff2ef2619-g-24e5372c)" rx="7" ry="7.9"/>
+<g clip-path="url(#tfddfe75f3-clip-b1523847)">
+<ellipse cx="39" cy="20.1" fill="url(#tfddfe75f3-g-a67da72c)" rx="11" ry="7.5"/>
+<ellipse cx="39" cy="16" fill="url(#tfddfe75f3-g-24e5372c)" rx="7" ry="7.9"/>
 </g>
 <circle cx="62" cy="16" fill="#63ce2c" r="7"/>
-<clipPath id="tff2ef2619-clip-326e2783">
+<clipPath id="tfddfe75f3-clip-326e2783">
 <circle cx="62" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tff2ef2619-g-783026ea">
+<radialGradient id="tfddfe75f3-g-783026ea">
 <stop offset="22%" stop-color="#a5df87"/>
 <stop offset="100%" stop-color="#a5df87" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tff2ef2619-g-23c43e26">
+<radialGradient id="tfddfe75f3-g-23c43e26">
 <stop offset="87%" stop-color="#005000" stop-opacity="0"/>
 <stop offset="90%" stop-color="#005000" stop-opacity="0.19"/>
 <stop offset="97%" stop-color="#005000" stop-opacity="0.95"/>
 </radialGradient>
-<g clip-path="url(#tff2ef2619-clip-326e2783)">
-<ellipse cx="62" cy="20.1" fill="url(#tff2ef2619-g-783026ea)" rx="11" ry="7.5"/>
-<ellipse cx="62" cy="16" fill="url(#tff2ef2619-g-23c43e26)" rx="7" ry="7.9"/>
+<g clip-path="url(#tfddfe75f3-clip-326e2783)">
+<ellipse cx="62" cy="20.1" fill="url(#tfddfe75f3-g-783026ea)" rx="11" ry="7.5"/>
+<ellipse cx="62" cy="16" fill="url(#tfddfe75f3-g-23c43e26)" rx="7" ry="7.9"/>
 </g>
 </g>
-<svg class="terminal" font-family="FixtureText, FixtureBraille, FixtureIcons, monospace" font-size="12" height="475.2" width="595.2" y="32">
+<svg class="terminal" font-family="FixtureText, FixtureBraille" font-size="12" height="475.2" width="595.2" y="32">
 <svg fill="#383a42" x="9.6" y="7.2">
 <g>
 <svg height="460.8" viewBox="0 0 48 38.4" width="576">

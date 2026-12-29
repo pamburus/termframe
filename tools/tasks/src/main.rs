@@ -9,6 +9,7 @@ mod tools;
 
 use anyhow::{Context, Result, bail};
 use command::CommandExt;
+use commands::docs::screenshots::Action;
 use commands::{build, check, docs, fmt, lint, nix, release, setup, test, themes};
 use std::{env, ffi::OsString, process::Command};
 
@@ -89,10 +90,12 @@ fn dispatch(task: &str, args: &[OsString]) -> Result<()> {
         "update-themes" => themes::update(),
         "tidy-themes" => themes::tidy(args),
         "install-man-pages" => docs::man::install(),
-        "help-for" => docs::screenshots::help(arg(0)?),
+        "help-for" => docs::screenshots::help(arg(0)?, Action::Write),
+        "dusk" => docs::screenshots::dusk(Action::Write),
+        "check-screenshots" => check::assets::check_screenshots(),
         "check-help" => check::assets::check_help(),
         "check-assets" => check::assets::check(),
-        "sample-for" => docs::screenshots::sample(arg(0)?),
+        "sample-for" => docs::screenshots::sample(arg(0)?, Action::Write),
         "color-table" => docs::screenshots::color_table(arg(0)?, arg(1)?),
         "coverage" => test::coverage::collect(),
         "uncovered" => test::coverage::uncovered(arg(0)?),

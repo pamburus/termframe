@@ -311,26 +311,53 @@ if [ "${SCAN_MODE:-}" = failed ]; then exit 2; fi
         )
         assert log.read_text().splitlines() == ["arch-lint on PATH"]
 
-        for task, args, script_args in (
-            ("sample-for", ["dark"], ["scripts/sample", "dark"]),
-            ("color-table", ["One Double", "Dark"], ["scripts/color-table.py"]),
+        log.write_text("")
+        subprocess.run([runner, "color-table", "color-table", "One Double", "Dark"], env=env, check=True)
+        assert log.read_text().splitlines() == ["uv", "run"]
+        forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
+        assert forwarded[-3:] == ["--", python, "scripts/color-table.py"]
+        for option, expected in (
+            ("--mode", "dark"),
+            ("--theme", "one-double"),
+            ("--title", "One Double (Dark)"),
+            ("--output", "doc/color-table-one-double-dark.svg"),
         ):
-            log.write_text("")
-            result = subprocess.run(
-                [runner, task, task, *args], env=env, check=True, capture_output=True
-            )
-            assert log.read_text().splitlines() == ["uv", "run"]
-            assert b"provisioning interpreter" in result.stderr
-            forwarded = argv.read_bytes().decode().rstrip("\0").split("\0")
-            assert forwarded[-len(script_args) - 2 :] == ["--", python, *script_args]
-            if task == "color-table":
-                for option, expected in (
-                    ("--mode", "dark"),
-                    ("--theme", "one-double"),
-                    ("--title", "One Double (Dark)"),
-                    ("--output", "doc/color-table-one-double-dark.svg"),
-                ):
-                    assert forwarded[forwarded.index(option) + 1] == expected
+            assert forwarded[forwarded.index(option) + 1] == expected
+
+        # Record each screenshot invocation even though the renderer clears its environment.
+        exe = root / "target/debug/termframe"
+        exe.parent.mkdir(parents=True)
+        exe.write_text('#!/bin/sh\nprintf "%s\\0" "$@" >> "$0.args"\nprintf "\\0" >> "$0.args"\nprintf svg\n')
+        exe.chmod(0o755)
+        screenshot_env = env | {"CARGO_TARGET_DIR": str(root / "target")}
+        (root / "doc/guide").mkdir(parents=True)
+        for task, args in (("help-for", ["dark"]), ("sample-for", ["dark"]), ("dusk", [])):
+            subprocess.run([runner, task, task, *args], cwd=root, env=screenshot_env, check=True)
+        calls = Path(f"{exe}.args").read_bytes().decode().split("\0\0")
+        assert len(calls) == 5 and not calls[-1]
+        for call, output in zip(calls, ("doc/help-dark.svg", "doc/sample-dark.svg",
+                                       "doc/guide/dusk-dark.svg", "doc/guide/dusk-light.svg")):
+            args = call.split("\0")
+            assert (root / output).read_text() == "svg"
+            for option in ("--embed-fonts", "--subset-fonts"):
+                assert args[args.index(option) + 1] == "true"
+            if "sample" in output:
+                assert args[-4:] == ["--", python, "scripts/sample", "dark"]
+            if "dusk" in output:
+                assert not Path(args[args.index("--cast") + 1]).exists()
+
+        sample = root / "doc/sample-dark.svg"
+        sample.write_text("local edit")
+        generate = [runner, "sample-for", "sample-for", "dark"]
+        renderer = exe.read_text()
+        exe.write_text("#!/bin/sh\nprintf partial\nexit 1\n")
+        result = subprocess.run(generate, cwd=root, env=screenshot_env, capture_output=True)
+        assert result.returncode != 0 and sample.read_text() == "local edit"
+        exe.write_text(renderer)
+        target = sample.rename(root / "unrelated")
+        sample.symlink_to(target)
+        result = subprocess.run(generate, cwd=root, env=screenshot_env, capture_output=True)
+        assert result.returncode != 0 and sample.is_symlink() and target.read_text() == "local edit"
 
         theme_checkout = root / "theme-checkout"
         themes = theme_checkout / "assets/themes"
@@ -400,13 +427,50 @@ fi
         assets.mkdir()
         asset = assets / "fixture"
         asset.write_text("committed")
-        subprocess.run(["git", "add", "assets"], cwd=asset_checkout, check=True)
+        screenshots = [
+            asset_checkout / f"doc/{stem}-{mode}.svg"
+            for stem in ("help", "sample", "guide/dusk")
+            for mode in ("dark", "light")
+        ]
+        for path in screenshots:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("svg")
+        subprocess.run(["git", "add", "assets", "doc"], cwd=asset_checkout, check=True)
         subprocess.run(
             ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
              "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture"],
             cwd=asset_checkout,
             check=True,
         )
+        check_screenshots = [runner, "check-screenshots", "check-screenshots"]
+        calls_log = Path(f"{exe}.args")
+        calls_log.write_bytes(b"")
+        subprocess.run(check_screenshots, cwd=asset_checkout, env=screenshot_env, check=True)
+        rendered = []
+        for call in calls_log.read_bytes().decode().split("\0\0"):
+            if call:
+                args = call.split("\0")
+                kind = "guide/dusk" if "--cast" in args else "sample" if "scripts/sample" in args else "help"
+                rendered.append(f"{kind}-{args[args.index('--mode') + 1]}.svg")
+        assert sorted(rendered) == sorted(path.relative_to(asset_checkout / "doc").as_posix() for path in screenshots)
+        for path in screenshots:
+            path.write_text("local edit")
+            result = subprocess.run(check_screenshots, cwd=asset_checkout, env=screenshot_env, capture_output=True)
+            assert result.returncode != 0 and path.name.encode() in result.stderr
+            assert path.read_text() == "local edit"
+            path.write_text("svg")
+        exe.write_text("#!/bin/sh\nprintf changed\n")
+        result = subprocess.run(check_screenshots, cwd=asset_checkout, env=screenshot_env, capture_output=True)
+        assert result.returncode != 0 and b"help-dark.svg is out of date" in result.stderr
+        assert all(path.read_text() == "svg" for path in screenshots)
+
+        # Correctly regenerated outputs can be checked before or after staging.
+        for path in screenshots:
+            path.write_text("changed")
+        subprocess.run(check_screenshots, cwd=asset_checkout, env=screenshot_env, check=True)
+        subprocess.run(["git", "add", "doc"], cwd=asset_checkout, check=True)
+        subprocess.run(check_screenshots, cwd=asset_checkout, env=screenshot_env, check=True)
+
         check_assets = [runner, "check-assets", "check-assets"]
         subprocess.run(check_assets, cwd=asset_checkout, env=env, check=True)
         asset.write_text("changed")

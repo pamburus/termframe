@@ -289,10 +289,9 @@ jobs:
         run: cargo run --locked
 
 
-      # The README shows these screenshots, so a change to the command-line options must regenerate them
-      - name: Check the help screenshots
+      - name: Check still and animated README screenshots
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
-        run: just check-help
+        run: just check-screenshots
 
       # The build regenerates the theme aliases and the schema directives, so they must be committed as the build writes them
       - name: Check the generated assets

@@ -12,7 +12,7 @@ The Rust toolchain version is pinned in `rust-toolchain.toml`. Common tasks are 
 | Run shared lint checks | `just lint-all` |
 | Format code | `just fmt` |
 | Show changed lines not covered by tests | `just uncovered` |
-| Regenerate the help screenshots | `just help` |
+| Regenerate the README screenshots | `just screenshots` |
 | Bump the version | `just bump`, `just bump minor` or `just bump major` |
 | Run the portable CI checks locally | `just ci` |
 

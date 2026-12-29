@@ -1,87 +1,87 @@
 <svg height="686.4" width="659.2" xmlns="http://www.w3.org/2000/svg">
 <g transform="translate(32,16)">
-<filter filterUnits="userSpaceOnUse" height="694.4" id="tf76ddd4bf-shadow" width="667.2" x="-36" y="-24">
+<filter filterUnits="userSpaceOnUse" height="694.4" id="tf887fb99d-shadow" width="667.2" x="-36" y="-24">
 <feGaussianBlur stdDeviation="12"/>
 </filter>
-<rect fill="#000000b3" filter="url(#tf76ddd4bf-shadow)" height="622.4" rx="16" ry="16" width="595.2" x="0" y="12"/>
+<rect fill="#000000b3" filter="url(#tf887fb99d-shadow)" height="622.4" rx="16" ry="16" width="595.2" x="0" y="12"/>
 <rect fill="#282c34" height="622.4" rx="16" ry="16" width="595.2"/>
-<clipPath id="tf76ddd4bf-header">
+<clipPath id="tf887fb99d-header">
 <rect height="32" width="595.2"/>
 </clipPath>
-<rect clip-path="url(#tf76ddd4bf-header)" fill="#2a2a2d" height="64" rx="16" ry="16" width="595.2"/>
+<rect clip-path="url(#tf887fb99d-header)" fill="#2a2a2d" height="64" rx="16" ry="16" width="595.2"/>
 <line stroke="#ffffff08" stroke-width="0.5" x1="0" x2="595.2" y1="31.75" y2="31.75"/>
 <g>
 <circle cx="16" cy="16" fill="#f54e46" r="7"/>
-<clipPath id="tf76ddd4bf-clip-06cab632">
+<clipPath id="tf887fb99d-clip-06cab632">
 <circle cx="16" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tf76ddd4bf-g-e18cb382">
+<radialGradient id="tf887fb99d-g-e18cb382">
 <stop offset="40%" stop-color="#ef6961"/>
 <stop offset="100%" stop-color="#ef6961" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-a92465a6">
+<radialGradient id="tf887fb99d-g-a92465a6">
 <stop offset="0%" stop-color="#fb6a5c"/>
 <stop offset="100%" stop-color="#fb6a5c" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-2f71c568">
+<radialGradient id="tf887fb99d-g-2f71c568">
 <stop offset="87%" stop-color="#fffdf9" stop-opacity="0"/>
 <stop offset="90%" stop-color="#fffdf9" stop-opacity="0.4"/>
 <stop offset="96%" stop-color="#fffdf9" stop-opacity="0.7"/>
 </radialGradient>
-<g clip-path="url(#tf76ddd4bf-clip-06cab632)">
-<ellipse cx="16" cy="20" fill="url(#tf76ddd4bf-g-e18cb382)" rx="5.35" ry="5.45"/>
-<ellipse cx="16" cy="8" fill="url(#tf76ddd4bf-g-a92465a6)" rx="15" ry="5.9"/>
-<ellipse cx="16" cy="17.4" fill="url(#tf76ddd4bf-g-2f71c568)" rx="8.2" ry="8.6"/>
-<ellipse cx="16" cy="14.6" fill="url(#tf76ddd4bf-g-2f71c568)" rx="8.2" ry="8.6"/>
+<g clip-path="url(#tf887fb99d-clip-06cab632)">
+<ellipse cx="16" cy="20" fill="url(#tf887fb99d-g-e18cb382)" rx="5.35" ry="5.45"/>
+<ellipse cx="16" cy="8" fill="url(#tf887fb99d-g-a92465a6)" rx="15" ry="5.9"/>
+<ellipse cx="16" cy="17.4" fill="url(#tf887fb99d-g-2f71c568)" rx="8.2" ry="8.6"/>
+<ellipse cx="16" cy="14.6" fill="url(#tf887fb99d-g-2f71c568)" rx="8.2" ry="8.6"/>
 </g>
 <circle cx="39" cy="16" fill="#fcb300" r="7"/>
-<clipPath id="tf76ddd4bf-clip-b1523847">
+<clipPath id="tf887fb99d-clip-b1523847">
 <circle cx="39" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tf76ddd4bf-g-658bf6b4">
+<radialGradient id="tf887fb99d-g-658bf6b4">
 <stop offset="40%" stop-color="#fece2e"/>
 <stop offset="100%" stop-color="#fece2e" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-d4ef172c">
+<radialGradient id="tf887fb99d-g-d4ef172c">
 <stop offset="0%" stop-color="#fdb800"/>
 <stop offset="100%" stop-color="#fdb800" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-849a8139">
+<radialGradient id="tf887fb99d-g-849a8139">
 <stop offset="87%" stop-color="#f9ff91" stop-opacity="0"/>
 <stop offset="89%" stop-color="#f9ff91" stop-opacity="0.46"/>
 <stop offset="94%" stop-color="#f9ff91" stop-opacity="0.77"/>
 </radialGradient>
-<g clip-path="url(#tf76ddd4bf-clip-b1523847)">
-<ellipse cx="39" cy="20" fill="url(#tf76ddd4bf-g-658bf6b4)" rx="5.35" ry="5.45"/>
-<ellipse cx="39" cy="8" fill="url(#tf76ddd4bf-g-d4ef172c)" rx="15" ry="5.9"/>
-<ellipse cx="39" cy="17.4" fill="url(#tf76ddd4bf-g-849a8139)" rx="8.2" ry="8.6"/>
-<ellipse cx="39" cy="14.6" fill="url(#tf76ddd4bf-g-849a8139)" rx="8.2" ry="8.6"/>
+<g clip-path="url(#tf887fb99d-clip-b1523847)">
+<ellipse cx="39" cy="20" fill="url(#tf887fb99d-g-658bf6b4)" rx="5.35" ry="5.45"/>
+<ellipse cx="39" cy="8" fill="url(#tf887fb99d-g-d4ef172c)" rx="15" ry="5.9"/>
+<ellipse cx="39" cy="17.4" fill="url(#tf887fb99d-g-849a8139)" rx="8.2" ry="8.6"/>
+<ellipse cx="39" cy="14.6" fill="url(#tf887fb99d-g-849a8139)" rx="8.2" ry="8.6"/>
 </g>
 <circle cx="62" cy="16" fill="#00bb00" r="7"/>
-<clipPath id="tf76ddd4bf-clip-326e2783">
+<clipPath id="tf887fb99d-clip-326e2783">
 <circle cx="62" cy="16" r="7"/>
 </clipPath>
-<radialGradient id="tf76ddd4bf-g-7cab9ce8">
+<radialGradient id="tf887fb99d-g-7cab9ce8">
 <stop offset="40%" stop-color="#4ec538"/>
 <stop offset="100%" stop-color="#4ec538" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-caca8ae0">
+<radialGradient id="tf887fb99d-g-caca8ae0">
 <stop offset="0%" stop-color="#6bca39"/>
 <stop offset="100%" stop-color="#6bca39" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="tf76ddd4bf-g-31132a17">
+<radialGradient id="tf887fb99d-g-31132a17">
 <stop offset="87%" stop-color="#cbffac" stop-opacity="0"/>
 <stop offset="89%" stop-color="#cbffac" stop-opacity="0.46"/>
 <stop offset="94%" stop-color="#cbffac" stop-opacity="0.77"/>
 </radialGradient>
-<g clip-path="url(#tf76ddd4bf-clip-326e2783)">
-<ellipse cx="62" cy="20" fill="url(#tf76ddd4bf-g-7cab9ce8)" rx="5.35" ry="5.45"/>
-<ellipse cx="62" cy="8" fill="url(#tf76ddd4bf-g-caca8ae0)" rx="15" ry="5.9"/>
-<ellipse cx="62" cy="17.4" fill="url(#tf76ddd4bf-g-31132a17)" rx="8.2" ry="8.6"/>
-<ellipse cx="62" cy="14.6" fill="url(#tf76ddd4bf-g-31132a17)" rx="8.2" ry="8.6"/>
+<g clip-path="url(#tf887fb99d-clip-326e2783)">
+<ellipse cx="62" cy="20" fill="url(#tf887fb99d-g-7cab9ce8)" rx="5.35" ry="5.45"/>
+<ellipse cx="62" cy="8" fill="url(#tf887fb99d-g-caca8ae0)" rx="15" ry="5.9"/>
+<ellipse cx="62" cy="17.4" fill="url(#tf887fb99d-g-31132a17)" rx="8.2" ry="8.6"/>
+<ellipse cx="62" cy="14.6" fill="url(#tf887fb99d-g-31132a17)" rx="8.2" ry="8.6"/>
 </g>
 </g>
-<svg class="terminal" font-family="FixtureText, FixtureBraille, FixtureIcons, monospace" font-size="12" height="590.4" width="595.2" y="32">
+<svg class="terminal" font-family="FixtureText" font-size="12" height="590.4" width="595.2" y="32">
 <svg fill="#dcdfe4" x="9.6" y="7.2">
 <g>
 <svg height="576" viewBox="0 0 48 48" width="576">

@@ -34,9 +34,18 @@ at `/termframe/themes/` after Release succeeds on the default branch or
 the release merge-back PR merges. For a documentation fix between releases,
 dispatch the theme gallery workflow from main with a blank tag.
 
-## Help screenshots
+## README screenshots
 
-The README shows the output of `termframe --help` as screenshots in `doc/help-dark.svg` and `doc/help-light.svg`. A change that affects the help output, such as adding, removing or renaming a command-line option or changing its help text, must regenerate them with `just help` and commit the updated files in the same pull request.
+Run `just screenshots` after changing the renderer, fonts, CLI help or sample scripts.
+Commit the updated SVGs with the change. Both `just ci` and Linux CI run
+`just check-screenshots` to compare fresh renders with all six files in the checkout without overwriting local edits.
+Each screenshot embeds only the font subsets it needs.
+
+| Recipe | Input | Light and dark outputs |
+| --- | --- | --- |
+| `just help` | The current build’s `--help` | `doc/help-*.svg` |
+| `just sample` | `scripts/sample` | `doc/sample-*.svg` for reduced motion |
+| `just dusk` | `doc/guide/wave.py` | `doc/guide/dusk-*.svg` animations |
 
 ## Offline integration fonts
 

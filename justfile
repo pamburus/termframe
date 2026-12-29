@@ -70,7 +70,7 @@ previous-tag:
     @previous-tag
 
 [doc('Run the portable CI checks locally')]
-ci: check-schema check-help check-assets test-docs test-scripts check-architecture check-platform-implementations lint-all coverage
+ci: check-schema check-screenshots check-assets test-docs test-scripts check-architecture check-platform-implementations lint-all coverage
 
 [doc('Run workspace tests with Nextest')]
 test *ARGS:
@@ -184,8 +184,19 @@ help-for mode: (build "--locked")
     @help-for
 
 [doc('Check that the help screenshots match the current command-line options')]
-check-help: help
+check-help: (build "--locked")
     @check-help
+
+[doc('Generate the animated README screenshots')]
+dusk: (build "--locked")
+    @dusk
+
+[doc('Regenerate the README screenshots')]
+screenshots: help sample dusk
+
+[doc('Check the generated README screenshots')]
+check-screenshots: (build "--locked")
+    @check-screenshots
 
 [doc('Check that the build leaves the committed assets as they are')]
 check-assets:
@@ -195,7 +206,7 @@ check-assets:
 sample: (sample-for "dark") (sample-for "light")
 
 [private]
-sample-for mode:
+sample-for mode: (build "--locked")
     @sample-for
 
 [doc('Generate color table screenshot')]

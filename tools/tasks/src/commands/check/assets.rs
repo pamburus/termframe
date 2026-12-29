@@ -1,4 +1,7 @@
-use crate::command::CommandExt;
+use crate::{
+    command::CommandExt,
+    commands::docs::screenshots::{self, Action},
+};
 use anyhow::{Result, bail};
 use std::process::Command;
 
@@ -45,8 +48,16 @@ pub(crate) fn check() -> Result<()> {
 }
 
 pub(crate) fn check_help() -> Result<()> {
-    unchanged(
-        &["doc/help-dark.svg", "doc/help-light.svg"],
-        "the help screenshots are out of date; run 'just help' and commit the updated screenshots",
-    )
+    for mode in ["dark", "light"] {
+        screenshots::help(mode, Action::Check)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn check_screenshots() -> Result<()> {
+    check_help()?;
+    for mode in ["dark", "light"] {
+        screenshots::sample(mode, Action::Check)?;
+    }
+    screenshots::dusk(Action::Check)
 }

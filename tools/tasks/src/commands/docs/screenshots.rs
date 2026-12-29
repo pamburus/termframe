@@ -1,8 +1,13 @@
-use crate::command::CommandExt;
-use anyhow::Result;
-use std::{env, path::Path, process::Command};
+use crate::{command::CommandExt, file::stage_file};
+use anyhow::{Result, ensure};
+use std::{
+    env,
+    fs::{self, File},
+    path::Path,
+    process::Command,
+};
 
-pub(crate) fn help(mode: &str) -> Result<()> {
+fn renderer() -> Result<Command> {
     let target = env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into());
     let exe = Path::new(&target)
         .join("debug")
@@ -16,16 +21,51 @@ pub(crate) fn help(mode: &str) -> Result<()> {
             command.env(key, value);
         }
     }
+    command.args([
+        "--config",
+        "-",
+        "--embed-fonts",
+        "true",
+        "--subset-fonts",
+        "true",
+    ]);
+    Ok(command)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Action {
+    Write,
+    Check,
+}
+
+impl Action {
+    fn render(self, command: &mut Command, output: &str) -> Result<()> {
+        let path = Path::new(output);
+        ensure!(!path.is_symlink(), "refusing screenshot symlink {output}");
+        let svg = command.read_stdout()?;
+        ensure!(!svg.is_empty(), "empty screenshot for {output}");
+        match self {
+            Self::Check => ensure!(
+                fs::read(path)? == svg.as_bytes(),
+                "{output} is out of date. Run 'just screenshots' and commit the updated SVGs"
+            ),
+            Self::Write => {
+                stage_file(path, svg.as_bytes())?.persist(path)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn help(mode: &str, action: Action) -> Result<()> {
+    let mut command = renderer()?;
+    let exe = command.get_program().to_owned();
     command
         .args([
-            "--config",
-            "-",
             "--title",
             "termframe --help",
             "--mode",
             mode,
-            "-o",
-            &format!("doc/help-{mode}.svg"),
             "-W",
             "107",
             "-H",
@@ -33,13 +73,13 @@ pub(crate) fn help(mode: &str) -> Result<()> {
             "--",
         ])
         .arg(&exe)
-        .args(["--config", "-", "--help"])
-        .run()
+        .args(["--config", "-", "--help"]);
+    action.render(&mut command, &format!("doc/help-{mode}.svg"))
 }
 
 const FONTS: &str = "JetBrains Mono, Fira Code, Cascadia Code, Source Code Pro, Consolas, Menlo, Monaco, DejaVu Sans Mono, monospace";
 
-fn screenshot(mode: &str, theme: Option<&str>, title: &str) -> Result<()> {
+fn python() -> Result<String> {
     // Resolve or provision the interpreter before termframe starts capturing output.
     let python = Command::new("uv")
         .args([
@@ -53,71 +93,94 @@ fn screenshot(mode: &str, theme: Option<&str>, title: &str) -> Result<()> {
         ])
         .read_stdout()?;
     anyhow::ensure!(!python.is_empty(), "uv returned no Python executable");
-    let mut command = Command::new("cargo");
-    command.args([
-        "run",
-        "--locked",
-        "--",
-        "--config",
-        "-",
-        "--embed-fonts",
-        "true",
-        "--font-family",
-        FONTS,
-        "--mode",
-        mode,
-    ]);
-    if let Some(theme) = theme {
-        command.args([
-            "-W",
-            "80",
-            "-H",
-            "40",
-            "--theme",
-            theme,
-            "--bold-is-bright",
-            "true",
-            "--bold-font-weight",
-            "normal",
-            "--title",
-            title,
-            "--output",
-            &format!("doc/color-table-{theme}-{mode}.svg"),
-            "--",
-            &python,
-            "scripts/color-table.py",
-        ]);
-    } else {
-        command.args([
+    Ok(python)
+}
+
+pub(crate) fn sample(mode: &str, action: Action) -> Result<()> {
+    let mut command = renderer()?;
+    command
+        .args(["--font-family", FONTS, "--mode", mode])
+        .args([
             "-W",
             "79",
             "-H",
             "24",
             "--title",
             "termframe sample",
-            "--output",
-            &format!("doc/sample-{mode}.svg"),
             "--",
-            &python,
+            &python()?,
             "scripts/sample",
             mode,
         ]);
-    }
-    command.run()
+    action.render(&mut command, &format!("doc/sample-{mode}.svg"))
 }
 
 fn kebabcase(value: &str) -> String {
     heck::ToKebabCase::to_kebab_case(value)
 }
 
-pub(crate) fn sample(mode: &str) -> Result<()> {
-    screenshot(mode, None, "")
+pub(crate) fn color_table(theme: &str, mode: &str) -> Result<()> {
+    let title = format!("{theme} ({mode})");
+    let theme = kebabcase(theme);
+    let mode = kebabcase(mode);
+    Command::new("cargo")
+        .args([
+            "run",
+            "--locked",
+            "--",
+            "--config",
+            "-",
+            "--embed-fonts",
+            "true",
+            "--font-family",
+            FONTS,
+            "--mode",
+            &mode,
+        ])
+        .args([
+            "-W",
+            "80",
+            "-H",
+            "40",
+            "--theme",
+            &theme,
+            "--bold-is-bright",
+            "true",
+            "--bold-font-weight",
+            "normal",
+            "--title",
+            &title,
+            "--output",
+            &format!("doc/color-table-{theme}-{mode}.svg"),
+            "--",
+            &python()?,
+            "scripts/color-table.py",
+        ])
+        .run()
 }
 
-pub(crate) fn color_table(theme: &str, mode: &str) -> Result<()> {
-    screenshot(
-        &kebabcase(mode),
-        Some(&kebabcase(theme)),
-        &format!("{theme} ({mode})"),
-    )
+pub(crate) fn dusk(action: Action) -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cast = dir.path().join("dusk.cast");
+    Command::new("uv")
+        .args(["run", "--script", "doc/guide/wave.py"])
+        .stdout(File::create(&cast)?)
+        .run()?;
+    for mode in ["dark", "light"] {
+        let mut command = renderer()?;
+        command.arg("--cast").arg(&cast).args([
+            "--title",
+            "pacific dusk",
+            "--mode",
+            mode,
+            "--font-size",
+            "16",
+            "--fps",
+            "10",
+            "--max-idle",
+            "0.1",
+        ]);
+        action.render(&mut command, &format!("doc/guide/dusk-{mode}.svg"))?;
+    }
+    Ok(())
 }

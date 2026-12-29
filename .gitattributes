@@ -4,3 +4,7 @@ assets/test/input/fonts/*.woff2 binary -eol
 assets/test/input/fonts/*.ttf binary -eol
 # Templates are compiled into the binary, so a CRLF checkout would put CR characters into the generated SVG files.
 templates/** text eol=lf
+# README screenshots must match the renderer's output byte for byte.
+doc/help-*.svg text eol=lf
+doc/sample-*.svg text eol=lf
+doc/guide/dusk-*.svg text eol=lf

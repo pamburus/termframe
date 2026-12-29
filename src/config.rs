@@ -16,15 +16,24 @@ use crate::appdirs::AppDirs;
 
 // sub-modules
 pub mod animation;
+mod color;
+mod gradient;
 pub mod load;
 pub mod mode;
+pub mod ordered;
 mod schema;
+pub mod selective;
+mod shape;
 pub mod theme;
 pub mod types;
 pub mod winstyle;
 
 // re-exports
+pub use color::CssColor;
+pub use gradient::GradientStops;
 pub use load::Load;
+pub use ordered::{ByIndex, Ordered};
+pub use selective::Selective;
 pub use types::{Dimension, DimensionWithInitial, Number};
 
 pub const APP_NAME: &str = "termframe";

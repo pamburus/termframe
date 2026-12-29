@@ -8,8 +8,9 @@ use std::{
 };
 
 // third-party imports
-use csscolorparser::Color;
-use enumset::{EnumSet, EnumSetType};
+use derive_more::{Deref, DerefMut};
+use enumset::EnumSetType;
+use enumset_ext::convert::str::EnumSet;
 use rust_embed::RustEmbed;
 use serde::Deserialize;
 use strum::Display;
@@ -17,6 +18,7 @@ use thiserror::Error;
 
 // local imports
 use super::{
+    CssColor,
     load::{self, Categorize, ErrorCategory, Load},
     mode::Mode,
 };
@@ -107,15 +109,19 @@ impl FromStr for Tag {
     }
 }
 
+/// A theme tag list. The loader also accepts comma-separated names.
+#[derive(Debug, Clone, Deserialize, Deref, DerefMut, schemars::JsonSchema)]
+#[serde(transparent)]
+#[schemars(inline, with = "Vec<Tag>")]
+pub struct Tags(EnumSet<Tag>);
+
 /// Configuration for a theme.
 #[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct ThemeConfig {
     /// Tags associated with the theme.
-    #[serde(deserialize_with = "enumset_serde::deserialize")]
-    #[schemars(with = "Vec<Tag>")]
-    pub tags: EnumSet<Tag>,
+    pub tags: Tags,
     /// The theme itself.
     pub theme: Theme,
 }
@@ -197,24 +203,18 @@ pub struct Modes {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct Colors {
-    #[schemars(with = "super::schema::HexColor")]
-    pub background: Color,
-    #[schemars(with = "super::schema::HexColor")]
-    pub foreground: Color,
-    #[schemars(with = "Option<super::schema::HexColor>")]
-    pub bright_foreground: Option<Color>,
-    #[schemars(
-        with = "HashMap<String, super::schema::HexColor>",
-        extend("propertyNames" = {"pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"})
-    )]
+    pub background: CssColor,
+    pub foreground: CssColor,
+    pub bright_foreground: Option<CssColor>,
     pub palette: Palette,
 }
 
-pub type Palette = HashMap<PaletteIndex, Color>;
+pub type Palette = HashMap<PaletteIndex, CssColor>;
 
 /// Index for a color in the palette.
 #[derive(Debug, Deserialize, Clone, Hash, Eq, PartialEq, PartialOrd, Ord, schemars::JsonSchema)]
 #[serde(untagged)]
+#[schemars(with = "String", extend("pattern" = "^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"))]
 pub enum PaletteIndex {
     U8(u8),
     String(String),

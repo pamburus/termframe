@@ -1,4 +1,6 @@
+use super::load::{Format, parse as load_value};
 use super::*;
+use crate::config::mode::Mode;
 
 fn f(values: &[Number]) -> Vec<f32> {
     values.iter().map(|&v| f32::from(v)).collect()
@@ -6,7 +8,7 @@ fn f(values: &[Number]) -> Vec<f32> {
 
 #[derive(Debug, Deserialize)]
 struct Wrapper {
-    overlay: Selective<Layers<BlurredEllipse>>,
+    overlay: Selective<Vec<EllipseOverlay>>,
 }
 
 fn parse(text: &str) -> Result<Wrapper, toml::de::Error> {
@@ -56,19 +58,20 @@ fn adaptive_button_values_report_unknown_keys() {
 }
 
 #[test]
-fn test_overlay_one_or_many_with_defaults() {
-    let one = parse(r##"overlay = { ellipse = { rx = 2, ry = 3 }, color = "#ffffff" }"##).unwrap();
-    let layers = &one.overlay.resolve(Mode::Dark).0;
+fn test_overlay_arrays_with_defaults() {
+    let one =
+        parse(r##"overlay = [{ ellipse = { rx = 2, ry = 3 }, color = "#ffffff" }]"##).unwrap();
+    let layers = one.overlay.resolve(Mode::Dark);
     assert_eq!(layers.len(), 1);
     let ellipse = &layers[0];
     // Centered on the shape, filled and not blurred.
     let geometry = &ellipse.ellipse;
     assert_eq!(
-        f(&[geometry.cx, geometry.cy, geometry.rx, geometry.ry]),
+        f(&[geometry.cx, geometry.cy, *geometry.rx, *geometry.ry]),
         [0.0, 0.0, 2.0, 3.0]
     );
     assert!(ellipse.width.is_none());
-    assert_eq!(f32::from(ellipse.blur), 0.0);
+    assert_eq!(ellipse.blur.f32(), 0.0);
 
     let many = parse(
         r##"
@@ -81,13 +84,13 @@ fn test_overlay_one_or_many_with_defaults() {
         "##,
     )
     .unwrap();
-    let dark = &many.overlay.resolve(Mode::Dark).0;
+    let dark = many.overlay.resolve(Mode::Dark);
     assert_eq!(dark.len(), 2);
     let geometry = &dark[0].ellipse;
     assert_eq!(f(&[geometry.cx, geometry.cy]), [-1.0, 2.5]);
-    assert_eq!(dark[0].width.map(f32::from), Some(1.0));
-    assert_eq!(f32::from(dark[0].blur), 0.25);
-    assert!(many.overlay.resolve(Mode::Light).0.is_empty());
+    assert_eq!(dark[0].width.map(|width| width.f32()), Some(1.0));
+    assert_eq!(dark[0].blur.f32(), 0.25);
+    assert!(many.overlay.resolve(Mode::Light).is_empty());
 }
 
 #[test]
@@ -98,7 +101,7 @@ fn test_overlay_ellipse_requires_positive_radii() {
         "rx = -0.2, ry = 1",
         "rx = 1",
     ] {
-        let toml = format!(r##"overlay = {{ ellipse = {{ {ellipse} }}, color = "#ffffff" }}"##);
+        let toml = format!(r##"overlay = [{{ ellipse = {{ {ellipse} }}, color = "#ffffff" }}]"##);
         let result = parse(&toml);
         assert!(result.is_err(), "{ellipse}: {result:?}");
     }
@@ -110,7 +113,7 @@ fn test_overlay_rejects_unknown_fields() {
         r##"{ ellipse = { rx = 1, ry = 1, r = 1 }, color = "#ffffff" }"##,
         r##"{ ellipse = { rx = 1, ry = 1 }, color = "#ffffff", stops = [] }"##,
     ] {
-        let result = parse(&format!("overlay = {overlay}"));
+        let result = parse(&format!("overlay = [{overlay}]"));
         assert!(result.is_err(), "{overlay}: {result:?}");
     }
 }
@@ -119,32 +122,32 @@ fn test_overlay_rejects_unknown_fields() {
 fn overlay_schema_and_loader_agree_on_ellipse_radii() {
     use serde_json::json;
 
-    let schema = schemars::schema_for!(BlurredEllipse);
+    let schema = schemars::schema_for!(EllipseOverlay);
     let schema = serde_json::to_value(schema).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     let mut overlay = json!({"ellipse": {"rx": 0.5, "ry": 1}, "color": "#aabbccdd"});
     assert!(validator.is_valid(&overlay));
-    assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_ok());
+    assert!(serde_json::from_value::<EllipseOverlay>(overlay.clone()).is_ok());
 
     for radius in [0.0, -0.5] {
         overlay["ellipse"]["rx"] = json!(radius);
         assert!(!validator.is_valid(&overlay));
-        assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_err());
+        assert!(serde_json::from_value::<EllipseOverlay>(overlay.clone()).is_err());
     }
 
     overlay["ellipse"]["rx"] = json!(0.5);
     overlay["color"] = json!("red");
     assert!(validator.is_valid(&overlay));
-    assert!(serde_json::from_value::<BlurredEllipse>(overlay.clone()).is_ok());
+    assert!(serde_json::from_value::<EllipseOverlay>(overlay.clone()).is_ok());
 
     overlay["color"] = json!("not-a-color");
     assert!(!validator.is_valid(&overlay));
-    assert!(serde_json::from_value::<BlurredEllipse>(overlay).is_err());
+    assert!(serde_json::from_value::<EllipseOverlay>(overlay).is_err());
 }
 
 #[test]
 fn overlay_schema_checks_stroke_width_and_blur() {
-    let schema = serde_json::to_value(schemars::schema_for!(BlurredEllipse)).unwrap();
+    let schema = serde_json::to_value(schemars::schema_for!(EllipseOverlay)).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     let mut overlay = serde_json::json!({
         "ellipse": {"rx": 1, "ry": 1}, "color": "#aabbcc", "width": 1, "blur": 0
@@ -173,20 +176,22 @@ fn window_border_schema_rejects_unknown_settings() {
 fn radial_opacity_requires_pairs_of_percentages() {
     use serde_json::json;
 
-    let schema = serde_json::to_value(schemars::schema_for!(BlurredEllipse)).unwrap();
+    let schema = serde_json::to_value(schemars::schema_for!(EllipseOverlay)).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     for (stops, valid) in [
         (json!([[0, 100], [100, 0]]), true),
         (json!([[101, 0]]), false),
         (json!([[0, 101]]), false),
         (json!([[50]]), false),
+        (json!([[]]), false),
+        (json!([[0, 1, 2]]), false),
     ] {
         let overlay = json!({
             "ellipse": {"rx": 1, "ry": 1}, "color": "#ffffff", "radial-opacity": stops
         });
         assert_eq!(validator.is_valid(&overlay), valid, "{overlay}");
         assert_eq!(
-            serde_json::from_value::<BlurredEllipse>(overlay).is_ok(),
+            serde_json::from_value::<EllipseOverlay>(overlay).is_ok(),
             valid
         );
     }
@@ -202,25 +207,32 @@ fn button_overlay_offsets_may_repeat_but_must_not_decrease() {
     });
     let mut invalid = valid.clone();
     invalid["radial-opacity"] = json!([[80, 100], [20, 0], [10, 0]]);
-    let button =
-        |overlay| serde_json::from_value::<WindowButton>(json!({"offset": 0, "overlay": overlay}));
+    let button = |overlay| {
+        load_value::<WindowButton>(
+            &json!({"offset": 0, "overlay": overlay}).to_string(),
+            Format::Json,
+        )
+    };
     assert!(button(json!(null)).unwrap().overlay.is_none());
-    assert!(button(valid.clone()).is_ok());
+    assert!(button(json!([valid])).is_ok());
     for (overlay, location) in [
-        (invalid.clone(), "overlay layer 1"),
+        (json!([invalid]), "overlay[0]"),
         (
-            json!({"light": [valid, invalid], "dark": valid}),
-            "overlay.light layer 2",
+            json!({"light": [valid, invalid], "dark": [valid]}),
+            "overlay.light[1]",
         ),
         (
-            json!({"light": valid, "dark": invalid}),
-            "overlay.dark layer 1",
+            json!({"light": [valid], "dark": [invalid]}),
+            "overlay.dark[0]",
         ),
     ] {
         let error = button(overlay).unwrap_err().to_string();
-        assert!(error.contains(location), "{error}");
         assert!(
-            error.contains("radial-opacity pair 2 decreases from 80% to 20%"),
+            error.contains(&format!("{location}.radial-opacity[1][0]")),
+            "{error}"
+        );
+        assert!(
+            error.contains("offset decreases from 80% to 20%"),
             "{error}"
         );
     }
@@ -228,28 +240,32 @@ fn button_overlay_offsets_may_repeat_but_must_not_decrease() {
 
 #[test]
 fn toml_overlay_reports_a_late_decrease() {
-    let error = toml::from_str::<WindowButton>(
-        r##"
-        offset = 10
-        [overlay]
-        ellipse = { rx = 8, ry = 9 }
-        color = "#abcdef"
-        radial-opacity = [[0, 100], [80, 100], [20, 0]]
-        "##,
-    )
-    .unwrap_err();
+    let input = r##"offset = 10
+[[overlay]]
+ellipse = { rx = 8, ry = 9 }
+color = "#abcdef"
+radial-opacity = [
+    [0, 100], [80, 100],
+    [20, 0],
+]
+"##;
+    let error = load_value::<WindowButton>(input, Format::Toml)
+        .unwrap_err()
+        .to_string();
     assert!(
-        error
-            .message()
-            .contains("overlay layer 1 radial-opacity pair 3 decreases from 80% to 20%")
+        error.contains("overlay[0].radial-opacity[2][0]")
+            && error.contains("line 7, column 6")
+            && error.contains("offset decreases from 80% to 20%"),
+        "{error}"
     );
 }
 
 #[test]
 fn button_overlay_checks_width_and_blur() {
     let parse_button = |settings: &str| {
-        toml::from_str::<WindowButton>(&format!(
-            r##"
+        load_value::<WindowButton>(
+            &format!(
+                r##"
             offset = 0
             [overlay]
             light = []
@@ -258,7 +274,9 @@ fn button_overlay_checks_width_and_blur() {
                 {{ ellipse = {{ rx = 1, ry = 1 }}, color = "#ffffff", {settings} }},
             ]
             "##
-        ))
+            ),
+            Format::Toml,
+        )
     };
     parse_button("width = 0.25, blur = 0").unwrap();
     for settings in ["width = inf", "width = nan", "blur = nan", "blur = inf"] {
@@ -266,9 +284,9 @@ fn button_overlay_checks_width_and_blur() {
     }
     for (field, value) in [("width", "0"), ("width", "-1"), ("blur", "-0.1")] {
         let error = parse_button(&format!("{field} = {value}")).unwrap_err();
-        let message = error.message();
+        let message = error.to_string();
         assert!(
-            message.contains(&format!("overlay.dark layer 2 {field}")),
+            message.contains(&format!("overlay.dark[1].{field}")),
             "{message}"
         );
         assert!(
@@ -321,8 +339,6 @@ fn window_schema_and_loader_agree_on_color_forms() {
 fn window_color_schema_offers_named_formats_and_loadable_completions() {
     use std::collections::BTreeSet;
 
-    use crate::config::schema::CssColor;
-
     let schema = serde_json::to_value(schemars::schema_for!(CssColor)).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     let formats = schema["anyOf"].as_array().unwrap();
@@ -364,7 +380,7 @@ fn window_color_schema_offers_named_formats_and_loadable_completions() {
             assert!(validator.is_valid(value), "{reference}: {value}");
             assert!(variant.is_valid(value), "{reference}: {value}");
             assert!(
-                serde_json::from_value::<Color>(value.clone()).is_ok(),
+                serde_json::from_value::<CssColor>(value.clone()).is_ok(),
                 "{reference}: {value}"
             );
         }
@@ -402,27 +418,276 @@ fn button_overlay_preserves_layer_errors() {
     let valid = "{ ellipse = { rx = 2, ry = 1 }, color = 'red' }";
     let invalid = valid.replace("rx = 2", "rx = 0");
     for (value, location, cause) in [
-        (
-            invalid.clone(),
-            "overlay layer 1",
-            "radii of an ellipse must be positive",
-        ),
+        (format!("[{invalid}]"), "overlay[0]", "must be positive"),
         (
             format!("{{ light = [], dark = [{valid}, {invalid}] }}"),
-            "overlay.dark layer 2",
-            "radii of an ellipse must be positive",
+            "overlay.dark[1]",
+            "must be positive",
         ),
         (
-            "{ dark = [], light = { ellipse = { rx = 1 } } }".to_owned(),
-            "overlay.light layer 1",
+            "{ dark = [], light = [{ ellipse = { rx = 1 } }] }".to_owned(),
+            "overlay.light[0]",
             "missing field `ry`",
         ),
     ] {
         let error =
-            toml::from_str::<WindowButton>(&format!("offset = 0\noverlay = {value}")).unwrap_err();
+            load_value::<WindowButton>(&format!("offset = 0\noverlay = {value}"), Format::Toml)
+                .unwrap_err();
         assert!(
-            error.message().contains(location) && error.message().contains(cause),
+            error.to_string().contains(location) && error.to_string().contains(cause),
             "{error}"
+        );
+    }
+}
+
+#[test]
+fn toml_loader_keeps_value_spans_and_paths() {
+    let input = "offset = 0\n[overlay]\nlight = []\ndark = [\n    { ellipse = { rx = 2, ry = 1 }, color = \"red\" },\n    { ellipse = { rx = 0, ry = 1 }, color = \"red\" },\n]\n";
+    for value in ["0", "'oops'", "-2", "inf", "nan"] {
+        let s = input.replace("rx = 0", &format!("rx = {value}"));
+        let error = load_value::<WindowButton>(&s, Format::Toml)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("overlay.dark[1].ellipse.rx") && error.contains("line 6, column 24"),
+            "{error}"
+        );
+        assert!(!error.contains("untagged"), "{error}");
+    }
+    let s =
+        include_str!("../../../assets/window-styles/macos.toml").replacen("rx = 15,", "rx = 0,", 1);
+    let error = WindowStyleConfig::from_buf(s.as_bytes(), Format::Toml)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("window.buttons.items[0].overlay.dark[1].ellipse.rx"),
+        "{error}"
+    );
+    let s = "offset=0\n'é'=1\noverlay=[{color='ré',ellipse={rx=1,ry=1}}]";
+    let error = load_value::<WindowButton>(s, Format::Toml)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("overlay[0].color") && error.contains("line 3, column 17"),
+        "{error}"
+    );
+}
+
+#[test]
+fn loader_reports_adaptive_fill_and_rejects_mixed_maps() {
+    for (format, input) in [
+        (
+            Format::Toml,
+            "offset=0\nfill={light='red',dark='bad-color'}",
+        ),
+        (
+            Format::Json,
+            r#"{"offset":0,"fill":{"light":"red","dark":"bad-color"}}"#,
+        ),
+        (
+            Format::Yaml,
+            "offset: 0\nfill:\n  light: red\n  dark: bad-color\n",
+        ),
+    ] {
+        let native = match format {
+            Format::Toml => toml::from_str::<WindowButton>(input)
+                .unwrap_err()
+                .to_string(),
+            Format::Json => serde_json::from_str::<WindowButton>(input)
+                .unwrap_err()
+                .to_string(),
+            // The loader can add a position even when the color parser
+            // supplied only the cause.
+            Format::Yaml => {
+                yaml_peg::serde::from_str::<WindowButton>(input)
+                    .unwrap_err()
+                    .msg
+            }
+        };
+        let error = load_value::<WindowButton>(input, format).unwrap_err();
+        assert!(
+            matches!(&error,load::ParseError::Setting{path,..} if path=="fill.dark"),
+            "{error}"
+        );
+        assert!(
+            error.to_string().contains(&native) && !native.contains("untagged"),
+            "{error} vs {native}"
+        );
+    }
+    for value in [
+        "{light=[]}",
+        "{dark=[],light=[],color='red'}",
+        "{ellipse={rx=1,ry=1},color='red',dark=[]}",
+        "42",
+        "'bad-layer'",
+        "['oops']",
+    ] {
+        let error = load_value::<WindowButton>(&format!("offset=0\noverlay={value}"), Format::Toml)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("overlay") && !error.contains("untagged"),
+            "{error}"
+        );
+    }
+    let syntax = "offset = [";
+    assert_eq!(
+        load_value::<WindowButton>(syntax, Format::Toml)
+            .unwrap_err()
+            .to_string(),
+        toml::from_str::<WindowButton>(syntax)
+            .unwrap_err()
+            .to_string()
+    );
+    assert!(load_value::<WindowButton>("offset=0\nfuture=true", Format::Toml).is_ok());
+}
+
+#[test]
+fn selective_accepts_scalar_inputs() {
+    let number = serde_json::from_str::<Selective<u8>>("7").unwrap();
+    assert_eq!(*number.resolve(Mode::Light), 7);
+}
+
+#[test]
+fn color_maps_report_unknown_keys_in_any_order() {
+    for field in ["fill", "stroke"] {
+        for entries in [
+            r#""ligt":"red","light":"red","dark":"blue""#,
+            r#""light":"red","dark":"blue","ligt":"red""#,
+        ] {
+            let input = format!(r#"{{"offset":0,"{field}":{{{entries}}}}}"#);
+            let error = load_value::<WindowButton>(&input, Format::Json).unwrap_err();
+            assert!(
+                error.to_string().contains("unknown field `ligt`"),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn gradient_types_are_diagnosed_at_the_correct_level() {
+    for (stops, cause) in [
+        ("42", "a list of gradient stops"),
+        ("[42]", "an offset and opacity pair"),
+        ("[[true, 1]]", "an integer percentage"),
+        ("[[0,101]]", "percentage exceeds 100"),
+    ] {
+        let input = format!(
+            "offset=0\n[[overlay]]\nellipse={{rx=1,ry=1}}\ncolor='red'\nradial-opacity={stops}"
+        );
+        let error = load_value::<WindowButton>(&input, Format::Toml)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(cause), "{error}");
+    }
+}
+
+#[test]
+fn gradient_percentages_keep_scalar_positions() {
+    for (pair, column) in [("[101, 0]", 20), ("[0, 101]", 23), ("[-1, 0]", 20)] {
+        let input = format!(
+            "offset=0\n[[overlay]]\nellipse={{rx=1,ry=1}}\ncolor='red'\nradial-opacity = [{pair}]"
+        );
+        let error = load_value::<WindowButton>(&input, Format::Toml)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(&format!("line 5, column {column}")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn yaml_button_colors_require_strings() {
+    load_value::<WindowButton>("offset: 0\nfill: '123'\n", Format::Yaml).unwrap();
+    for (setting, path) in [
+        ("fill: {light: red, dark: 123}", "fill.dark"),
+        ("stroke: {light: 123, dark: blue}", "stroke.light"),
+        (
+            "overlay: {dark: [], light: [{ellipse: {rx: 1, ry: 1}, color: 123}]}",
+            "overlay.light[0].color",
+        ),
+        (
+            "overlay: [{ellipse: {rx: 1, ry: 1}, color: 123}]",
+            "overlay[0].color",
+        ),
+    ] {
+        let input = format!("offset: 0\n{setting}\n");
+        load_value::<WindowButton>(&input.replace("123", "'123'"), Format::Yaml).unwrap();
+        let error = load_value::<WindowButton>(&input, Format::Yaml).unwrap_err();
+        assert!(error.to_string().contains(path), "{error}");
+    }
+}
+
+#[test]
+fn yaml_gradient_percentages_reject_wrapping_integers() {
+    let parse = |pair: &str| {
+        load_value::<WindowButton>(
+            &format!(
+                "offset: 0\noverlay:\n- ellipse: {{rx: 1, ry: 1}}\n  color: red\n  radial-opacity: [{pair}]\n"
+            ),
+            Format::Yaml,
+        )
+    };
+    parse("[0, 100], [100, 0]").unwrap();
+    for invalid in [300, -256] {
+        for (index, pair) in [format!("[{invalid}, 0]"), format!("[0, {invalid}]")]
+            .iter()
+            .enumerate()
+        {
+            let error = parse(pair).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("overlay[0].radial-opacity[0][{index}]")),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn window_border_colors_keep_the_mode_and_native_location() {
+    let input = "inner = 'red'\nouter = { light = 'white', dark = 123 }";
+    let error = load_value::<WindowBorderColors>(input, Format::Toml)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("outer.dark")
+            && error.contains("valid css color")
+            && error.contains("line 2, column 35"),
+        "{error}"
+    );
+    let yaml = "inner: '123'\nouter: {light: white, dark: 123}\n";
+    let error = load_value::<WindowBorderColors>(yaml, Format::Yaml)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("outer.dark") && error.contains("valid css color"),
+        "{error}"
+    );
+}
+
+#[test]
+fn overlay_requires_arrays_in_both_forms() {
+    use serde_json::json;
+    let schema = serde_json::to_value(schemars::schema_for!(WindowButton)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let layer = json!({"ellipse":{"rx":2,"ry":3},"color":"red","blur":1});
+    for (overlay, valid) in [
+        (json!([layer]), true),
+        (json!({"light":[layer],"dark":[]}), true),
+        (layer.clone(), false),
+        (json!({"light":layer,"dark":[]}), false),
+        (json!({"light":[],"dark":layer}), false),
+        (json!({"light":[],"dark":[],"ellipse":{}}), false),
+    ] {
+        let input = json!({"offset":0,"overlay":overlay});
+        assert_eq!(validator.is_valid(&input), valid, "{input}");
+        assert_eq!(
+            load_value::<WindowButton>(&input.to_string(), Format::Json).is_ok(),
+            valid,
+            "{input}"
         );
     }
 }

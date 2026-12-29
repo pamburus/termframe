@@ -1,29 +1,27 @@
 // std imports
 use std::{
-    collections::BTreeMap,
     io,
     path::PathBuf,
     sync::{Arc, LazyLock},
 };
 
 // third-party imports
-use csscolorparser::Color;
 use rust_embed::RustEmbed;
-use serde::{Deserialize, Deserializer, de::IgnoredAny};
+use serde::Deserialize;
 use thiserror::Error;
 
 // local imports
 use super::{
+    CssColor, GradientStops,
     load::{self, Categorize, ErrorCategory, Load},
-    mode::Mode,
-    types::Number,
+    types::{NonNegativeNumber, Number, PositiveNumber},
 };
 use crate::xerr::{HighlightQuoted, Suggestions};
 
 // ---
 
 // re-exports
-pub use super::PaddingOption;
+pub use super::{PaddingOption, Selective, types::Percentage};
 
 // ---
 
@@ -158,9 +156,7 @@ pub struct WindowBorder {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowBorderColors {
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub outer: SelectiveColor,
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub inner: SelectiveColor,
 }
 
@@ -169,7 +165,6 @@ pub struct WindowBorderColors {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowHeader {
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub height: Number,
     pub border: Option<WindowHeaderBorder>,
@@ -183,7 +178,6 @@ pub struct WindowHeaderBorder {
     /// Draw the border inside the header instead of centering it on the bottom edge.
     #[serde(default)]
     pub inset: bool,
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub width: Number,
 }
@@ -193,7 +187,6 @@ pub struct WindowHeaderBorder {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowTitle {
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub font: Font,
 }
@@ -226,100 +219,14 @@ pub struct WindowButtons {
 #[schemars(deny_unknown_fields)]
 pub struct WindowButton {
     pub offset: Number,
-    #[schemars(with = "Option<Selective<super::schema::CssColor>>")]
     pub fill: Option<SelectiveColor>,
-    #[schemars(with = "Option<Selective<super::schema::CssColor>>")]
     pub stroke: Option<SelectiveColor>,
     pub stroke_width: Option<Number>,
-    /// Blurred ellipses drawn in order over the fill within the button's shape, for shading,
-    /// the same in both modes or separate ones for the dark and the light mode.
-    #[serde(default, deserialize_with = "deserialize_overlay")]
-    pub overlay: Option<Selective<Layers<BlurredEllipse>>>,
+    /// Ellipses drawn in order over the button fill. Use an array even for one
+    /// ellipse, or provide separate arrays for light and dark modes.
+    pub overlay: Option<Selective<Vec<EllipseOverlay>>>,
     pub shadow: Option<WindowButtonShadow>,
     pub icon: Option<WindowButtonIcon>,
-}
-
-// Serde discards errors from untagged variants. Keep each layer's result
-// until we know the mode and layer number to include in the diagnostic.
-struct OverlayLayer(Result<BlurredEllipse, String>);
-
-impl<'de> Deserialize<'de> for OverlayLayer {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Self(
-            BlurredEllipse::deserialize(deserializer).map_err(|error| error.to_string()),
-        ))
-    }
-}
-
-fn deserialize_overlay<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Selective<Layers<BlurredEllipse>>>, D::Error> {
-    let overlay = Option::<Selective<Layers<OverlayLayer>>>::deserialize(deserializer)?;
-    let validate = |Layers(layers): Layers<OverlayLayer>, name: &str| {
-        let mut validated = Vec::with_capacity(layers.len());
-        for (index, layer) in layers.into_iter().enumerate() {
-            let number = index + 1;
-            let layer = layer.0.map_err(|error| {
-                <D::Error as serde::de::Error>::custom(format!("{name} layer {number}: {error}"))
-            })?;
-            if let Some(width) = layer.width
-                && width.f32() <= 0.0
-            {
-                return Err(serde::de::Error::custom(format!(
-                    "{name} layer {number} width must be positive, got {width}"
-                )));
-            }
-            let blur = layer.blur.f32();
-            if blur < 0.0 {
-                return Err(serde::de::Error::custom(format!(
-                    "{name} layer {number} blur must be non-negative, got {blur}"
-                )));
-            }
-            for (i, pair) in layer.radial_opacity.windows(2).enumerate() {
-                if pair[1][0].get() < pair[0][0].get() {
-                    return Err(serde::de::Error::custom(format!(
-                        "{name} layer {number} radial-opacity pair {} decreases from {}% to {}%",
-                        i + 2,
-                        pair[0][0].get(),
-                        pair[1][0].get()
-                    )));
-                }
-            }
-            validated.push(layer);
-        }
-        Ok::<_, D::Error>(Layers(validated))
-    };
-    overlay
-        .map(|value| match value {
-            Selective::Uniform(layers) => validate(layers, "overlay").map(Selective::Uniform),
-            Selective::Adaptive { light, dark } => Ok(Selective::Adaptive {
-                light: validate(light, "overlay.light")?,
-                dark: validate(dark, "overlay.dark")?,
-            }),
-        })
-        .transpose()
-}
-
-/// One item or a list of items drawn in order.
-#[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
-#[serde(from = "OneOrMany<T>")]
-pub struct Layers<T>(pub Vec<T>);
-
-impl<T> From<OneOrMany<T>> for Layers<T> {
-    fn from(value: OneOrMany<T>) -> Self {
-        match value {
-            OneOrMany::One(item) => Self(vec![item]),
-            OneOrMany::Many(items) => Self(items),
-        }
-    }
-}
-
-#[derive(Deserialize, schemars::JsonSchema)]
-#[serde(untagged)]
-enum OneOrMany<T> {
-    // OverlayLayer captures errors even for non-maps, so try lists first.
-    Many(Vec<T>),
-    One(T),
 }
 
 /// Shadow of a window button: a blurred copy of its shape under it.
@@ -327,7 +234,6 @@ enum OneOrMany<T> {
 #[serde(rename_all = "kebab-case")]
 #[schemars(deny_unknown_fields)]
 pub struct WindowButtonShadow {
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     #[serde(default)]
     pub x: Number,
@@ -363,7 +269,6 @@ pub enum WindowButtonShape {
 pub struct WindowButtonIcon {
     pub kind: WindowButtonIconKind,
     pub size: Number,
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub stroke: SelectiveColor,
     pub stroke_width: Option<Number>,
     pub stroke_linecap: Option<LineCap>,
@@ -394,149 +299,42 @@ pub enum LineCap {
 #[schemars(deny_unknown_fields)]
 pub struct WindowShadow {
     pub enabled: bool,
-    #[schemars(with = "Selective<super::schema::CssColor>")]
     pub color: SelectiveColor,
     pub x: Number,
     pub y: Number,
     pub blur: Number,
 }
 
-/// Value that can be either uniform or adaptive based on the mode.
-#[derive(Debug, Clone, schemars::JsonSchema)]
-#[schemars(untagged)]
-pub enum Selective<T> {
-    Uniform(T),
-    #[schemars(extend("additionalProperties" = false))]
-    Adaptive {
-        light: T,
-        dark: T,
-    },
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Selective<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        // Untagged matching discards variant errors. Report extra keys after matching
-        // so the diagnostic names the offending key.
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Value<T> {
-            Adaptive {
-                light: T,
-                dark: T,
-                #[serde(flatten)]
-                extra: BTreeMap<String, IgnoredAny>,
-            },
-            // Overlay decoding retains layer errors, so try the mode map first.
-            Uniform(T),
-        }
-
-        match Value::deserialize(deserializer)? {
-            Value::Uniform(value) => Ok(Self::Uniform(value)),
-            Value::Adaptive { light, dark, extra } => {
-                if let Some(key) = extra.keys().next() {
-                    return Err(serde::de::Error::unknown_field(key, &["light", "dark"]));
-                }
-                Ok(Self::Adaptive { light, dark })
-            }
-        }
-    }
-}
-
-impl<T> Selective<T> {
-    /// Resolves the value based on the mode.
-    pub fn resolve(&self, mode: Mode) -> &T {
-        match self {
-            Self::Uniform(value) => value,
-            Self::Adaptive { light, dark } => match mode {
-                Mode::Light => light,
-                Mode::Dark => dark,
-            },
-        }
-    }
-}
-
 /// Color that can be either uniform or adaptive based on the mode.
-pub type SelectiveColor = Selective<Color>;
+pub type SelectiveColor = Selective<CssColor>;
 
-/// Ellipse blurred and clipped to the shape it is drawn over.
+/// Ellipse optionally blurred and clipped to the shape it is drawn over.
 #[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
-pub struct BlurredEllipse {
+pub struct EllipseOverlay {
     pub ellipse: Ellipse,
-    #[schemars(with = "super::schema::CssColor")]
-    pub color: Color,
+    pub color: CssColor,
     /// Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.
     /// Opacity multiplies the color's alpha. An empty list leaves the color uniform.
     #[serde(default)]
-    pub radial_opacity: Vec<[Percentage; 2]>,
+    pub radial_opacity: GradientStops,
     /// Width of the outline in points, or none for a filled ellipse.
-    #[schemars(extend("exclusiveMinimum" = 0))]
-    pub width: Option<Number>,
+    pub width: Option<PositiveNumber>,
     /// Standard deviation of the blur in points.
-    #[schemars(extend("minimum" = 0))]
     #[serde(default)]
-    pub blur: Number,
-}
-
-/// A whole percentage from 0 to 100.
-#[derive(Debug, Deserialize, Clone, Copy, schemars::JsonSchema)]
-#[serde(try_from = "u8")]
-#[schemars(extend("maximum" = 100))]
-pub struct Percentage(u8);
-
-impl Percentage {
-    pub fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for Percentage {
-    type Error = &'static str;
-
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        if value > 100 {
-            return Err("percentage exceeds 100");
-        }
-        Ok(Self(value))
-    }
+    pub blur: NonNegativeNumber,
 }
 
 /// Ellipse in points, with its center relative to the center of the shape it is drawn over, and positive radii.
 #[derive(Debug, Deserialize, Clone, schemars::JsonSchema)]
-#[serde(try_from = "EllipseSpec")]
+#[serde(deny_unknown_fields)]
 pub struct Ellipse {
+    #[serde(default)]
     pub cx: Number,
+    #[serde(default)]
     pub cy: Number,
-    pub rx: Number,
-    pub ry: Number,
-}
-
-/// Ellipse as written in a window style file.
-#[derive(Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
-struct EllipseSpec {
-    #[serde(default)]
-    cx: Number,
-    #[serde(default)]
-    cy: Number,
-    #[schemars(extend("exclusiveMinimum" = MIN_ELLIPSE_RADIUS))]
-    rx: Number,
-    #[schemars(extend("exclusiveMinimum" = MIN_ELLIPSE_RADIUS))]
-    ry: Number,
-}
-
-const MIN_ELLIPSE_RADIUS: f32 = 0.0;
-
-impl TryFrom<EllipseSpec> for Ellipse {
-    type Error = &'static str;
-
-    fn try_from(spec: EllipseSpec) -> Result<Self, Self::Error> {
-        if f32::from(spec.rx) <= MIN_ELLIPSE_RADIUS || f32::from(spec.ry) <= MIN_ELLIPSE_RADIUS {
-            return Err("the radii of an ellipse must be positive");
-        }
-        let EllipseSpec { cx, cy, rx, ry } = spec;
-        Ok(Self { cx, cy, rx, ry })
-    }
+    pub rx: PositiveNumber,
+    pub ry: PositiveNumber,
 }
 
 // ---

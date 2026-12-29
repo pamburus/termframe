@@ -1,11 +1,8 @@
 //! Schema rules for settings merged with the bundled defaults.
 
-use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use super::PaddingOption;
-
-mod color;
-pub(super) use color::CssColor;
 
 /// These tables may be supplied as partial overrides in user config files.
 pub(super) fn allow_partial(schema: &mut Schema) {
@@ -28,17 +25,4 @@ pub(super) fn settings_padding(generator: &mut SchemaGenerator) -> Schema {
         <&mut Schema>::try_from(symmetric).expect("symmetric padding should be a schema"),
     );
     schema
-}
-
-/// Theme colors use six hexadecimal digits.
-pub(super) struct HexColor;
-
-impl JsonSchema for HexColor {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "HexColor".into()
-    }
-
-    fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        json_schema!({"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"})
-    }
 }

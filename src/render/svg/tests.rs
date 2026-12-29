@@ -27,13 +27,17 @@ use crate::{
         Number, PaddingOption,
         mode::Mode,
         winstyle::{
-            Font, Layers, Selective, SelectiveColor, Window, WindowBorder, WindowBorderColors,
+            Font, Selective, SelectiveColor, Window, WindowBorder, WindowBorderColors,
             WindowButtonIcon, WindowButtons, WindowHeader, WindowShadow, WindowStyleConfig,
             WindowTitle,
         },
     },
     render::{FontMetrics, FontOptions, FontWeights},
 };
+
+fn uniform_color(r: u8, g: u8, b: u8, a: u8) -> SelectiveColor {
+    Selective::Uniform(Color::from_rgba8(r, g, b, a).into())
+}
 
 #[test]
 fn test_estimate_char_width_narrow_chars() {
@@ -462,17 +466,17 @@ fn test_make_window_integration_with_title() {
             radius: Number::from(4.0),
             gap: None,
             colors: WindowBorderColors {
-                outer: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 255)),
-                inner: SelectiveColor::Uniform(Color::from_rgba8(100, 100, 100, 255)),
+                outer: uniform_color(0, 0, 0, 255),
+                inner: uniform_color(100, 100, 100, 255),
             },
         },
         header: WindowHeader {
             height: Number::from(24.0),
-            color: SelectiveColor::Uniform(Color::from_rgba8(200, 200, 200, 255)),
+            color: uniform_color(200, 200, 200, 255),
             border: None,
         },
         title: WindowTitle {
-            color: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 255)),
+            color: uniform_color(0, 0, 0, 255),
             font: Font {
                 family: vec!["Monospace".to_string()],
                 size: Number::from(12.0),
@@ -485,7 +489,7 @@ fn test_make_window_integration_with_title() {
             x: Number::from(0.0),
             y: Number::from(0.0),
             blur: Number::from(0.0),
-            color: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 100)),
+            color: uniform_color(0, 0, 0, 100),
         },
     };
 
@@ -550,17 +554,17 @@ fn test_make_window_integration_no_title() {
             radius: Number::from(4.0),
             gap: None,
             colors: WindowBorderColors {
-                outer: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 255)),
-                inner: SelectiveColor::Uniform(Color::from_rgba8(100, 100, 100, 255)),
+                outer: uniform_color(0, 0, 0, 255),
+                inner: uniform_color(100, 100, 100, 255),
             },
         },
         header: WindowHeader {
             height: Number::from(24.0),
-            color: SelectiveColor::Uniform(Color::from_rgba8(200, 200, 200, 255)),
+            color: uniform_color(200, 200, 200, 255),
             border: None,
         },
         title: WindowTitle {
-            color: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 255)),
+            color: uniform_color(0, 0, 0, 255),
             font: Font {
                 family: vec!["Monospace".to_string()],
                 size: Number::from(12.0),
@@ -573,7 +577,7 @@ fn test_make_window_integration_no_title() {
             x: Number::from(0.0),
             y: Number::from(0.0),
             blur: Number::from(0.0),
-            color: SelectiveColor::Uniform(Color::from_rgba8(0, 0, 0, 100)),
+            color: uniform_color(0, 0, 0, 100),
         },
     };
 
@@ -712,7 +716,7 @@ fn test_make_buttons_icon_kinds() {
         Some(WindowButtonIcon {
             kind,
             size: Number::from(6.0),
-            stroke: SelectiveColor::Uniform(Color::from_rgba8(0x12, 0x34, 0x56, 255)),
+            stroke: uniform_color(0x12, 0x34, 0x56, 255),
             stroke_width: None,
             stroke_linecap: Some(LineCap::Round),
             roundness: None,
@@ -765,7 +769,7 @@ fn test_make_buttons_icon_stroke() {
             icon: Some(WindowButtonIcon {
                 kind: WindowButtonIconKind::Maximize,
                 size: Number::from(6.0),
-                stroke: SelectiveColor::Uniform(Color::from_rgba8(0x12, 0x34, 0x56, 255)),
+                stroke: uniform_color(0x12, 0x34, 0x56, 255),
                 stroke_width: Some(Number::from(2.0)),
                 stroke_linecap: Some(LineCap::Square),
                 roundness: None,
@@ -1097,9 +1101,7 @@ fn test_make_buttons_square_paint() {
         roundness: Some(Number::from(2.0)),
         items: vec![WindowButton {
             offset: Number::from(10.0),
-            fill: Some(SelectiveColor::Uniform(Color::from_rgba8(
-                0x12, 0x34, 0x56, 255,
-            ))),
+            fill: Some(uniform_color(0x12, 0x34, 0x56, 255)),
             stroke: None,
             stroke_width: None,
             overlay: Default::default(),
@@ -1272,7 +1274,7 @@ fn test_make_buttons_overlay_per_mode() {
             { ellipse = { rx = 1, ry = 1 }, color = "#ff0000" },
             { ellipse = { rx = 2, ry = 2 }, blur = 2, color = "#00ff00" },
         ]
-        dark = { ellipse = { rx = 2, ry = 2 }, blur = 1, color = "#0000ff" }
+        dark = [{ ellipse = { rx = 2, ry = 2 }, blur = 1, color = "#0000ff" }]
         "##,
     );
 
@@ -1357,16 +1359,16 @@ fn test_make_buttons_overlay_under_stroke() {
         roundness: None,
         items: vec![WindowButton {
             offset: Number::from(10.0),
-            fill: Some(SelectiveColor::Uniform(Color::from_rgba8(0xff, 0, 0, 255))),
-            stroke: Some(SelectiveColor::Uniform(Color::from_rgba8(0, 0xff, 0, 255))),
+            fill: Some(uniform_color(0xff, 0, 0, 255)),
+            stroke: Some(uniform_color(0, 0xff, 0, 255)),
             stroke_width: Some(Number::from(2.0)),
-            overlay: Some(Selective::Uniform(Layers(vec![
+            overlay: Some(Selective::Uniform(vec![
                 toml::from_str(
                     r##"ellipse = { rx = 6, ry = 6 }
                     color = "#0000ff""##,
                 )
                 .unwrap(),
-            ]))),
+            ])),
             shadow: None,
             icon: None,
         }],
@@ -1920,7 +1922,7 @@ fn radial_outline_multiplies_stop_opacity_by_color_alpha() {
         r##"
         [[window.buttons.items]]
         offset = 10
-        [window.buttons.items.overlay]
+        [[window.buttons.items.overlay]]
         ellipse = { rx = 8, ry = 9 }
         width = 1
         color = "#abcdef33"

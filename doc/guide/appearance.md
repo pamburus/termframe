@@ -36,6 +36,21 @@ Create these subfolders in your [user configuration folder](configuration.md#con
 
 Both accept TOML, YAML (.yaml or .yml) and JSON.
 
+For editor validation and completion outside the checkout, add the matching
+directive at the top of the copied TOML file or replace the existing directive.
+
+**Themes**
+
+```toml
+#:schema https://raw.githubusercontent.com/pamburus/termframe/main/schema/json/theme.schema.json
+```
+
+**Window styles**
+
+```toml
+#:schema https://raw.githubusercontent.com/pamburus/termframe/main/schema/json/window-style.schema.json
+```
+
 ```sh
 termframe --list-themes=dark
 termframe --list-window-styles
@@ -44,3 +59,30 @@ termframe --list-syntax-themes
 ```
 
 [Bundled themes](themes/) track [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes). Only the default `one-double` is guaranteed to remain available. For other themes, save a local copy of the [theme file](https://github.com/pamburus/termframe/tree/main/assets/themes).
+
+## Button overlays
+
+Each button draws its overlay ellipses in array order. Use an array even for
+a single ellipse. For example, this button uses the same overlay in both modes.
+
+```toml
+[[window.buttons.items]]
+offset = 10
+overlay = [{ ellipse = { rx = 5, ry = 5 }, color = "red", blur = 1 }]
+```
+
+For separate modes, replace the `overlay` line with an inline table containing
+both arrays. An empty array draws no ellipses in that mode.
+
+```toml
+overlay = { light = [], dark = [{ ellipse = { rx = 5, ry = 5 }, color = "red", blur = 1 }] }
+```
+
+To migrate an older style, keep the ellipse fields, including any blur.
+
+- For a single inline ellipse, put brackets around its table as shown above.
+- For a mode pair, keep the outer table. Wrap each single ellipse under
+  `light` or `dark` separately. Leave existing arrays unchanged.
+- For a single ellipse written as a TOML table, double the brackets around
+  its header, for example `[[window.buttons.items.overlay.dark]]`. Keep
+  single brackets on a header that groups the two modes.

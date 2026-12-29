@@ -10,14 +10,16 @@ use std::{
 
 // third-party imports
 use rust_embed::RustEmbed;
-use serde::de::DeserializeOwned;
+use serde::{Deserializer, de::DeserializeOwned};
 use serde_json as json;
 use strum::{Display, EnumIter, IntoEnumIterator};
 use thiserror::Error;
-use yaml_peg::serde as yaml;
+use yaml_peg::{repr::RcRepr, serde::SerdeError};
 
 // local imports
 use crate::xerr::{Highlight, Suggestions};
+
+mod yaml;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -67,9 +69,15 @@ pub enum Error {
 /// Custom error type for handling parsing errors.
 #[derive(Error, Debug)]
 pub enum ParseError {
+    #[error("{path}: {source}")]
+    Setting {
+        path: String,
+        source: Box<ParseError>,
+    },
+
     /// Error for parsing YAML.
     #[error("failed to parse yaml: {0}")]
-    Yaml(#[from] yaml::SerdeError),
+    Yaml(#[from] SerdeError),
 
     /// Error for parsing TOML.
     #[error(transparent)]
@@ -99,6 +107,54 @@ pub trait Categorize {
 pub enum ErrorCategory {
     ItemNotFound,
     Other,
+}
+
+pub(super) fn parse<T: DeserializeOwned>(s: &str, format: Format) -> Result<T, ParseError> {
+    match format {
+        Format::Yaml => {
+            let nodes =
+                yaml_peg::parse::<RcRepr>(s).map_err(|e| SerdeError::from(e.to_string()))?;
+            // yaml-peg always parses a first document, even for empty input.
+            let mut documents = nodes.iter().map(yaml::input).map(decode_strict);
+            let first = documents.next().expect("first YAML document")?;
+            // As in yaml_peg::serde::from_str, validate the remaining documents too.
+            for document in documents {
+                document?;
+            }
+            Ok(first)
+        }
+        Format::Toml => decode_strict(toml::Deserializer::parse(s)?),
+        Format::Json => {
+            let mut input = json::Deserializer::from_str(s);
+            // JSON already preserves scalar types and knows how to decode
+            // typed map keys from the required string representation.
+            let result = serde_path_to_error::deserialize(&mut input).map_err(setting_error)?;
+            input.end()?;
+            Ok(result)
+        }
+    }
+}
+
+fn decode_strict<'de, T: DeserializeOwned, D: Deserializer<'de>>(input: D) -> Result<T, ParseError>
+where
+    ParseError: From<D::Error>,
+{
+    let mut track = serde_path_to_error::Track::new();
+    let input = serde_path_to_error::Deserializer::new(input, &mut track);
+    super::shape::strict(input)
+        .map_err(|error| setting_error(serde_path_to_error::Error::new(track.path(), error)))
+}
+
+fn setting_error<E: Into<ParseError>>(error: serde_path_to_error::Error<E>) -> ParseError {
+    let path = error.path().to_string();
+    let source = error.into_inner().into();
+    if path == "." {
+        return source;
+    }
+    ParseError::Setting {
+        path,
+        source: Box::new(source),
+    }
 }
 
 /// Trait for loading assets.
@@ -171,11 +227,7 @@ pub trait Load {
         Self: DeserializeOwned + Sized,
     {
         let s = std::str::from_utf8(data)?;
-        match format {
-            Format::Yaml => Ok(yaml::from_str(s)?.remove(0)),
-            Format::Toml => Ok(toml::from_str(s)?),
-            Format::Json => Ok(json::from_str(s)?),
-        }
+        parse(s, format)
     }
 
     /// Load an asset from a directory.

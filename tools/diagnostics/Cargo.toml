@@ -1,0 +1,19 @@
+[package]
+name = "diagnostics"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+garde = { version = "0.23", features = ["derive"], optional = true }
+jsonschema = { version = "0.67", default-features = false, optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+termframe = { path = "../.." }
+toml = "1.2.3"
+
+[workspace]
+
+[profile.release]
+strip = true

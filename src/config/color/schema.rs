@@ -1,17 +1,16 @@
-//! Editor completions for window colors parsed by csscolorparser.
+//! Editor completions for configuration colors parsed by csscolorparser.
 
 use std::borrow::Cow;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
-/// CSS color. The loader validates function arguments, including nested colors.
 #[derive(JsonSchema)]
 #[schemars(untagged, extend("not" = {"pattern": "\\uFEFF"}))]
 #[expect(
     dead_code,
     reason = "Schema only. The loader uses csscolorparser::Color."
 )]
-pub(in crate::config) enum CssColor {
+pub(super) enum Format {
     Hex(CssHexColor),
     Named(NamedColor),
     NonCanonical(NonCanonicalColorName),
@@ -34,7 +33,7 @@ macro_rules! color_format {
         color_format!($name, function($pattern, $description, $example));
     };
     ($name:ident, $schema:expr) => {
-        pub(in crate::config) struct $name;
+        pub(super) struct $name;
 
         impl JsonSchema for $name {
             fn schema_name() -> Cow<'static, str> {

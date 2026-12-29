@@ -239,14 +239,29 @@ pub struct WindowButton {
     pub icon: Option<WindowButtonIcon>,
 }
 
-// Validate after the untagged mode and layer choices so serde preserves the error.
+// Serde discards errors from untagged variants. Keep each layer's result
+// until we know the mode and layer number to include in the diagnostic.
+struct OverlayLayer(Result<BlurredEllipse, String>);
+
+impl<'de> Deserialize<'de> for OverlayLayer {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self(
+            BlurredEllipse::deserialize(deserializer).map_err(|error| error.to_string()),
+        ))
+    }
+}
+
 fn deserialize_overlay<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Selective<Layers<BlurredEllipse>>>, D::Error> {
-    let overlay = Option::<Selective<Layers<BlurredEllipse>>>::deserialize(deserializer)?;
-    let validate = |layers: &Layers<BlurredEllipse>, name: &str| {
-        for (index, layer) in layers.0.iter().enumerate() {
+    let overlay = Option::<Selective<Layers<OverlayLayer>>>::deserialize(deserializer)?;
+    let validate = |Layers(layers): Layers<OverlayLayer>, name: &str| {
+        let mut validated = Vec::with_capacity(layers.len());
+        for (index, layer) in layers.into_iter().enumerate() {
             let number = index + 1;
+            let layer = layer.0.map_err(|error| {
+                <D::Error as serde::de::Error>::custom(format!("{name} layer {number}: {error}"))
+            })?;
             if let Some(width) = layer.width
                 && width.f32() <= 0.0
             {
@@ -270,18 +285,19 @@ fn deserialize_overlay<'de, D: Deserializer<'de>>(
                     )));
                 }
             }
+            validated.push(layer);
         }
-        Ok::<_, D::Error>(())
+        Ok::<_, D::Error>(Layers(validated))
     };
-    match &overlay {
-        Some(Selective::Uniform(layers)) => validate(layers, "overlay")?,
-        Some(Selective::Adaptive { light, dark }) => {
-            validate(light, "overlay.light")?;
-            validate(dark, "overlay.dark")?;
-        }
-        None => {}
-    }
-    Ok(overlay)
+    overlay
+        .map(|value| match value {
+            Selective::Uniform(layers) => validate(layers, "overlay").map(Selective::Uniform),
+            Selective::Adaptive { light, dark } => Ok(Selective::Adaptive {
+                light: validate(light, "overlay.light")?,
+                dark: validate(dark, "overlay.dark")?,
+            }),
+        })
+        .transpose()
 }
 
 /// One item or a list of items drawn in order.
@@ -301,8 +317,9 @@ impl<T> From<OneOrMany<T>> for Layers<T> {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 enum OneOrMany<T> {
-    One(T),
+    // OverlayLayer captures errors even for non-maps, so try lists first.
     Many(Vec<T>),
+    One(T),
 }
 
 /// Shadow of a window button: a blurred copy of its shape under it.
@@ -403,13 +420,14 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Selective<T> {
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum Value<T> {
-            Uniform(T),
             Adaptive {
                 light: T,
                 dark: T,
                 #[serde(flatten)]
                 extra: BTreeMap<String, IgnoredAny>,
             },
+            // Overlay decoding retains layer errors, so try the mode map first.
+            Uniform(T),
         }
 
         match Value::deserialize(deserializer)? {

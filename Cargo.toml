@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.14.0-alpha.12"
+version = "0.14.0-alpha.13"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal screenshots in SVG and PNG, and animated SVGs"

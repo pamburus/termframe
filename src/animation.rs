@@ -17,8 +17,11 @@ use crate::{
     term::{self, ScreenRef, Terminal},
 };
 
+mod budget;
 mod playback;
 mod values;
+
+use budget::Budget;
 
 pub use playback::{CapturedPlayback, Playback};
 
@@ -104,6 +107,8 @@ pub struct CaptureOptions<'a> {
     pub fps: Fps,
     /// Recording timestamp where playback starts, in seconds.
     pub start_at: f64,
+    /// Maximum estimated bytes retained across captured frames.
+    pub max_capture_bytes: u64,
 }
 
 /// Why a recording could not be captured.
@@ -129,7 +134,10 @@ pub fn capture(recording: &Recording, options: &CaptureOptions<'_>) -> anyhow::R
         recording,
         options.fps.get(),
         options.start_at,
-        MAX_CAPTURED_CELLS,
+        Budget {
+            cells: MAX_CAPTURED_CELLS,
+            bytes: options.max_capture_bytes,
+        },
     )
 }
 
@@ -142,7 +150,7 @@ fn sample(
     recording: &Recording,
     fps: f64,
     start: f64,
-    cell_budget: usize,
+    mut budget: Budget,
 ) -> anyhow::Result<Capture> {
     let sample_time = |time: f64| {
         if time <= start {
@@ -159,20 +167,24 @@ fn sample(
         let sample = start + tick / fps;
         if sample.is_finite() { sample } else { time }
     };
-    let snapshot = |screen: ScreenRef<'_>, time| Frame {
-        time,
-        screen: screen.surface.clone(),
-        foreground: screen.foreground,
-        background: screen.background,
-    };
-    let max_frames = cell_budget / (usize::from(recording.width) * usize::from(recording.height));
+    let mut snapshot =
+        |frames: &mut Vec<Frame>, screen: ScreenRef<'_>, time| -> Result<(), Error> {
+            budget.reserve(frames, screen.surface)?;
+            frames.push(Frame {
+                time,
+                screen: screen.surface.clone(),
+                foreground: screen.foreground,
+                background: screen.background,
+            });
+            Ok(())
+        };
     let mut frames: Vec<Frame> = Vec::new();
     if recording
         .events
         .first()
         .is_none_or(|event| event.time > start)
     {
-        frames.push(snapshot(terminal.screen(), start));
+        snapshot(&mut frames, terminal.screen(), start)?;
     }
     let mut time = start;
     terminal.replay(
@@ -197,17 +209,15 @@ fn sample(
             }) {
                 return Ok(());
             }
-            if frames.len() >= max_frames {
-                return Err(Error::TooManyFrames.into());
-            }
-            frames.push(snapshot(
+            snapshot(
+                &mut frames,
                 ScreenRef {
                     surface: screen,
                     foreground,
                     background,
                 },
                 time,
-            ));
+            )?;
             Ok(())
         },
     )?;

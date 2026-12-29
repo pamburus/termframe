@@ -66,6 +66,7 @@ pub fn capture_at_fps(events: &[(f64, &str)], fps: f64) -> Capture {
             foreground: theme.fg.convert(),
             env: &env,
             fps: fps.try_into().unwrap(),
+            max_capture_bytes: u64::MAX,
             start_at: 0.0,
         },
     )

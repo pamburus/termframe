@@ -193,6 +193,7 @@ impl Terminal {
     }
 
     /// Replays output and visits only the event boundaries selected by the caller.
+    /// Replay disables scrollback because samples use only the visible grid.
     /// A split grapheme's visible prefix is rendered only for selected boundaries.
     pub fn replay<'a, T>(
         &mut self,
@@ -201,6 +202,10 @@ impl Terminal {
         mut visit: impl FnMut(T, &Surface, SrgbaTuple, SrgbaTuple) -> Result<()>,
     ) -> Result<()> {
         let mut parser = std::mem::take(&mut self.parser);
+        let scrollback_limit = std::mem::replace(&mut self.state.scrollback_limit, 0);
+        if let Some((_, primary)) = &mut self.primary_screen {
+            primary.scrollback_limit = 0;
+        }
         let event_count = events.len();
         let mut actions = events
             .enumerate()
@@ -222,13 +227,13 @@ impl Terminal {
             let preview = (!prefix.is_empty()).then(|| {
                 let mut surface = terminal.surface.clone();
                 let mut state = terminal.state.new_screen(surface.dimensions().1);
-                state.scrollback_limit = 0;
                 Self::apply_action_with_autowrap(
                     &mut surface,
                     &mut state,
                     &mut io::sink(),
                     Action::PrintString(prefix.to_owned()),
                 );
+                surface.flush_changes_older_than(surface.current_seqno());
                 surface
             });
             for selection in selections {
@@ -251,6 +256,10 @@ impl Terminal {
             })
         });
         self.parser = parser;
+        self.state.scrollback_limit = scrollback_limit;
+        if let Some((_, primary)) = &mut self.primary_screen {
+            primary.scrollback_limit = scrollback_limit;
+        }
         result
     }
 
@@ -288,7 +297,12 @@ impl Terminal {
                     writer,
                     action,
                 );
-                self.surface.flush_changes_older_than(seq);
+                // Snapshots only need the grid. Discard the last text change too.
+                self.surface.flush_changes_older_than(if replay {
+                    self.surface.current_seqno()
+                } else {
+                    seq
+                });
             }
         }
     }
@@ -1106,6 +1120,7 @@ impl State {
             attributes: self.attributes.clone(),
             background: self.background,
             foreground: self.foreground,
+            scrollback_limit: self.scrollback_limit,
             ..Self::new(self.initial_background, self.initial_foreground, height)
         }
     }
@@ -1123,6 +1138,14 @@ impl State {
         if !self.wrap_flags.is_empty() {
             self.wrap_flags.remove(0);
             self.wrap_flags.push(false);
+        }
+    }
+
+    fn capture_top_row(&mut self, surface: &Surface) {
+        if self.scrollback_limit > 0
+            && let Some(row) = surface.screen_lines().first()
+        {
+            self.push_scrollback_line(row.clone().into_owned());
         }
     }
 
@@ -1248,9 +1271,7 @@ impl Terminal {
                         let cap = w.saturating_sub(x0);
                         if y0 == h.saturating_sub(1) && ch_width > cap {
                             // one row will scroll out from the top
-                            if let Some(cow) = surface.screen_lines().first() {
-                                st.push_scrollback_line(cow.clone().into_owned());
-                            }
+                            st.capture_top_row(surface);
                         }
                     }
                 }
@@ -1274,8 +1295,8 @@ impl Terminal {
                             // at a time here so even an overwide emoji advances.
                             for grapheme in Graphemes::new(s) {
                                 let wraps = surface.cursor_position().0 >= w;
-                                if wraps && let Some(row) = surface.screen_lines().first() {
-                                    st.push_scrollback_line(row.clone().into_owned());
+                                if wraps {
+                                    st.capture_top_row(surface);
                                 }
                                 let seq = surface.add_change(grapheme);
                                 if wraps {
@@ -1290,21 +1311,14 @@ impl Terminal {
                             return surface.current_seqno();
                         } else if total_wraps == 1 && y0 >= h.saturating_sub(1) {
                             // Single bottom scroll: capture top row (standard behavior)
-                            if let Some(cow) = surface.screen_lines().first() {
-                                st.push_scrollback_line(cow.clone().into_owned());
-                            }
+                            st.capture_top_row(surface);
                         }
                     }
                 }
-                Action::Control(code) => {
-                    if matches!(
-                        code,
-                        ControlCode::LineFeed | ControlCode::VerticalTab | ControlCode::FormFeed
-                    ) && y0 == h.saturating_sub(1)
-                        && let Some(cow) = surface.screen_lines().first()
-                    {
-                        st.push_scrollback_line(cow.clone().into_owned());
-                    }
+                Action::Control(
+                    ControlCode::LineFeed | ControlCode::VerticalTab | ControlCode::FormFeed,
+                ) if y0 == h.saturating_sub(1) => {
+                    st.capture_top_row(surface);
                 }
                 _ => {}
             }

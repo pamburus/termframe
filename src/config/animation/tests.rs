@@ -6,6 +6,7 @@ use crate::config::Settings;
 #[test]
 fn default_settings_hold_the_animation_defaults() {
     let animation = Settings::default().animation;
+    assert_eq!(animation.max_capture_size.bytes(), 268_435_456);
     assert_eq!(animation.fps.get(), 20.0);
     assert_eq!(animation.crossfade, Crossfade::try_from(0.0).unwrap());
     assert_eq!(animation.max_idle.get(), Duration::from_secs(1));
@@ -150,5 +151,51 @@ fn max_idle_schema_checks_seconds_and_settings_check_rounded_duration() {
                 .map(|settings| settings.animation.max_idle.get());
             assert_eq!(duration, expected_duration, "{value}");
         }
+    }
+}
+
+#[test]
+fn capture_size_uses_binary_units_and_positive_bytes() {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../../../schema/json/config.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    for (value, expected) in [
+        ("1", 1),
+        ("512k", 524_288),
+        ("256m", 268_435_456),
+        ("256 MiB", 268_435_456),
+        ("1G", 1_073_741_824),
+        ("1.5g", 1_610_612_736),
+    ] {
+        let config = serde_json::json!({"animation": {"max-capture-size": value}});
+        assert!(validator.is_valid(&config), "{value}");
+        let settings = Settings::load([crate::config::Source::string(
+            format!("[animation]\nmax-capture-size = \"{value}\""),
+            ::config::FileFormat::Toml,
+        )])
+        .unwrap();
+        assert_eq!(
+            settings.animation.max_capture_size.bytes(),
+            expected,
+            "{value}"
+        );
+    }
+    for value in [
+        "1",
+        "true",
+        r#""""#,
+        r#""0m""#,
+        r#""-1g""#,
+        r#""bogus""#,
+        r#""18446744073709551616""#,
+    ] {
+        assert!(
+            Settings::load([crate::config::Source::string(
+                format!("[animation]\nmax-capture-size = {value}"),
+                ::config::FileFormat::Toml,
+            )])
+            .is_err(),
+            "{value}"
+        );
     }
 }

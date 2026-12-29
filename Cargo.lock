@@ -2824,6 +2824,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "parse-size"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "487f2ccd1e17ce8c1bfab3a65c89525af41cfad4c8659021a1e9a2aacd73b89b"
+
+[[package]]
 name = "pathdiff"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4117,7 +4123,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.14.0-alpha.13"
+version = "0.14.0-alpha.14"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -4154,6 +4160,7 @@ dependencies = [
  "num-integer",
  "num-traits",
  "owo-colors",
+ "parse-size",
  "png",
  "portable-pty",
  "rayon",

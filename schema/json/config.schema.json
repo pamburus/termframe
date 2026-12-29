@@ -92,6 +92,14 @@
             }
           ]
         },
+        "max-capture-size": {
+          "description": "Maximum estimated size of retained animation frames, for example \"256m\" for 256 MiB.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ByteSize"
+            }
+          ]
+        },
         "max-idle": {
           "description": "Longest time a screen is held.",
           "allOf": [
@@ -102,6 +110,11 @@
         }
       },
       "additionalProperties": false
+    },
+    "ByteSize": {
+      "description": "A positive byte count. Unit prefixes are binary, including short forms like 256m.",
+      "type": "string",
+      "minLength": 1
     },
     "Command": {
       "description": "Command display settings structure.",

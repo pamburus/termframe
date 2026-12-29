@@ -69,4 +69,18 @@ Crossfades blend screen content and recorded background changes. The window and 
 fps = 10
 crossfade = 0.5
 max-idle = 2
+max-capture-size = "256m"
 ```
+
+`max-capture-size` limits the estimated memory used by retained animation
+frames. The default is 256 MiB. Write the size as a string. Units are
+case-insensitive and use powers of 1024. For example, `"512k"`, `"256 MiB"`
+and `"1.5g"` specify 512 KiB, 256 MiB and 1.5 GiB. A string of digits
+counts bytes. The size must round to at least one byte.
+
+Replay counts reserved frame slots and each retained screen’s rows, cells,
+attributes and text.
+Consecutive identical samples share a frame. The estimate excludes allocator
+overhead, the input recording and rendering memory, so the process can use
+more than this amount. The separate limits of 2 million cells per screen
+and 8 million cells across captured screens still apply.

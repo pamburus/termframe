@@ -5,6 +5,7 @@ use std::ops::{Add, Div, Mul, MulAssign, Sub};
 use serde::{Deserialize, Deserializer};
 
 // sub-modules
+mod byte_size;
 pub mod dimension;
 pub mod dimension_with_initial;
 pub mod range;
@@ -12,6 +13,7 @@ pub mod snap;
 pub mod stepped_range;
 
 // re-exports
+pub use byte_size::ByteSize;
 pub use dimension::Dimension;
 pub use dimension_with_initial::DimensionWithInitial;
 

@@ -8,6 +8,9 @@ use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
+// local imports
+use super::types::ByteSize;
+
 /// Animation settings structure.
 #[derive(Debug, Deserialize, Clone, Copy, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -19,6 +22,8 @@ pub struct Animation {
     pub crossfade: Crossfade,
     /// Longest time a screen is held.
     pub max_idle: MaxIdle,
+    /// Maximum estimated size of retained animation frames, for example "256m" for 256 MiB.
+    pub max_capture_size: ByteSize,
 }
 
 /// Screen samples per second.

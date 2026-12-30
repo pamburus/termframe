@@ -436,6 +436,125 @@ fn still_and_animated_svg_embed_faces_in_their_respective_priority_order() {
 }
 
 #[test]
+fn still_and_animated_svg_trim_only_fully_embedded_terminal_text() {
+    let options = test_render_options();
+    let embedded = "data:font/woff2;base64,QUJD";
+    let full = "First, Unused, Last";
+    for (text, last_url, covers_space, expected) in [
+        ("BA", embedded, false, "First, Last"),
+        ("B", embedded, false, "Last"),
+        (" \x1b[31mA", embedded, false, full),
+        (" \x1b[31mB", embedded, true, full),
+        (" \x1b[31mA", embedded, true, "First"),
+        ("BA", "last.woff2", false, full),
+        ("BA?", embedded, false, full),
+    ] {
+        let capture = capture_events(&[(0.0, text), (0.2, "\r\x1b[2KA")]);
+        let mut font = test_font();
+        font.family = vec!["First".into(), "Unused".into(), "Last".into()];
+        let face = |family: &str, url: &str, letter| render::FontFace {
+            family: family.into(),
+            weight: render::FontWeight::Normal,
+            style: None,
+            url: url.into(),
+            format: None,
+            chars: Rc::new(render::CharSetFn::new(move |ch| {
+                ch == letter || (covers_space && letter == 'A' && ch == ' ')
+            })),
+            metrics_match: true,
+        };
+        font.faces = vec![
+            face("Last", last_url, 'B'),
+            face("Unused", "unused.woff2", 'X'),
+            face("First", embedded, 'A'),
+        ];
+        let still = SvgRenderer::from(renderer_options(&options, font.clone()))
+            .render_screen(capture.frames[0].screen())
+            .unwrap();
+        let animation = render(&capture, &options, font).unwrap();
+        let attribute = format!(r#"font-family="{expected}""#);
+        assert!(still.contains(&attribute));
+        assert!(animation.contains(&attribute));
+        assert!(animation.contains(r#"font-family="First""#));
+    }
+}
+
+#[test]
+fn keep_fallback_when_a_competing_face_lacks_a_glyph() {
+    let options = test_render_options();
+    let bold = render::FontWeight::Variable(600, 700);
+    let normal = render::FontWeight::Normal;
+    for (text, weight, style, family, regular, variant) in [
+        ("\x1b[1mABA", bold, None, "First", "AB", "A"),
+        (
+            "\x1b[3mABA",
+            normal,
+            Some(render::FontStyle::Italic),
+            "First",
+            "AB",
+            "A",
+        ),
+        ("ABA", normal, None, "First", "AB", "A"),
+        ("\x1b[1mABA", bold, None, "FIRST", "B", "A"),
+        (" \x1b[1mA\x1b[0mB", bold, None, "First", "B", "A "),
+    ] {
+        let capture = capture_events(&[(0.0, text), (0.2, "A")]);
+        let mut font = test_font();
+        font.family = vec!["First".into(), "FIRST".into(), "monospace".into()];
+        let face = |family: &str, weight, style, letters: &'static str| render::FontFace {
+            family: family.into(),
+            weight,
+            style,
+            url: "data:font/woff2;base64,QUJD".into(),
+            format: None,
+            chars: Rc::new(render::CharSetFn::new(move |ch| letters.contains(ch))),
+            metrics_match: true,
+        };
+        font.faces = vec![
+            face("First", normal, None, regular),
+            face(family, weight, style, variant),
+        ];
+        let still = SvgRenderer::from(renderer_options(&options, font.clone()))
+            .render_screen(capture.frames[0].screen())
+            .unwrap();
+        let animation = render(&capture, &options, font).unwrap();
+        for svg in [still, animation] {
+            assert_eq!(svg.matches("@font-face").count(), 2, "{text:?}");
+            assert!(
+                svg.contains(r#"font-family="First, FIRST, monospace""#),
+                "{text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn linked_italic_face_in_a_later_frame_can_override_an_embedded_match() {
+    let capture = capture_events(&[(0.0, "\x1b[3mA"), (0.2, "B")]);
+    let mut font = test_font();
+    font.family = vec!["First".into(), "monospace".into()];
+    let linked = render::FontFace {
+        family: "First".into(),
+        weight: render::FontWeight::Normal,
+        style: Some(render::FontStyle::Italic),
+        url: "italic.woff2".into(),
+        format: None,
+        chars: Rc::new(render::CharSetFn::new(|_| true)),
+        metrics_match: true,
+    };
+    let embedded = render::FontFace {
+        style: None,
+        url: "data:font/woff2;base64,QUJD".into(),
+        chars: Rc::new(render::CharSetFn::new(|ch| ch == 'A')),
+        ..linked.clone()
+    };
+    font.faces = vec![linked, embedded];
+    let svg = render(&capture, &test_render_options(), font).unwrap();
+    assert_eq!(svg.matches("@font-face").count(), 2);
+    assert_eq!(svg.matches(r#"font-family="First, monospace""#).count(), 2);
+}
+
+#[test]
 fn render_capture_shares_font_faces_without_rewriting_urls() {
     let capture = capture_events(&[(0.0, "A"), (0.2, "B")]);
     for url in [

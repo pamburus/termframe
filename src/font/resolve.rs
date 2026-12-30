@@ -95,6 +95,37 @@ fn find_matching_face(
         .map(|(index, _)| index)
 }
 
+/// CSS selects a face before checking glyph coverage. A better or tied face
+/// in the same family can therefore hide an otherwise usable glyph.
+/// Consider all configured variants, since another frame can emit them.
+pub(crate) fn family_covers_glyph(
+    fonts: &FontOptions,
+    matched: usize,
+    ch: char,
+    weight: FontWeight,
+    style: FontStyle,
+) -> bool {
+    let selected = &fonts.faces[matched];
+    // SVG writes the upper endpoint for a variable text weight.
+    let request = FontWeight::Fixed(weight.range().1);
+    let rank = |face: &FontFace| {
+        let candidate = face.style.unwrap_or(FontStyle::Normal);
+        // Terminal text requests normal or italic. Oblique is the next choice for either.
+        (
+            candidate != style,
+            candidate != FontStyle::Oblique,
+            weight_rank(request, face.weight),
+        )
+    };
+    let selected_rank = rank(selected);
+    fonts.faces.iter().enumerate().all(|(i, face)| {
+        i == matched
+            || !unicase::eq(&face.family, &selected.family)
+            || rank(face) > selected_rank
+            || (face.url.starts_with("data:") && face.chars.has_char(ch))
+    })
+}
+
 /// CSS weight matching within a family, with overlapping ranges first.
 fn weight_rank(request: FontWeight, candidate: FontWeight) -> (u8, u16) {
     let (low, high) = request.range();

@@ -25,8 +25,8 @@ mod variable;
 
 pub use resolve::family_stack;
 pub(crate) use resolve::{
-    FontMatcher, ResolvedFace, find_matching_font, find_matching_font_in, match_style_first,
-    resolve_face,
+    FontMatcher, ResolvedFace, family_covers_glyph, find_matching_font, find_matching_font_in,
+    match_style_first, resolve_face,
 };
 
 pub use download::CachedDownloader;

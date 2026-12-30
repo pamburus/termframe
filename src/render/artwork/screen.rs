@@ -1,4 +1,4 @@
-use crate::font::FontMatcher;
+use crate::font::{FontMatcher, family_covers_glyph};
 use std::{borrow::Cow, collections::HashSet};
 
 use csscolorparser::Color;
@@ -116,6 +116,8 @@ pub(super) fn paint(
     }
 
     let mut used_font_faces = HashSet::new();
+    let mut has_padding = false;
+    let mut covered = true;
 
     let mut group = element::Group::new();
 
@@ -231,6 +233,7 @@ pub(super) fn paint(
                 let x = range.start;
                 let padding = cursor.padding(x);
                 if padding > 0 {
+                    has_padding = true;
                     tl = tl.add(element::TSpan::new(" ".repeat(padding)));
                 }
 
@@ -297,6 +300,7 @@ pub(super) fn paint(
                                 "using font face #{i:02} because it is required at least by character {ch:?} with weight={weight:?} style={style:?}",
                             );
                         }
+                        covered = covered && family_covers_glyph(&opt.font, i, ch, weight, style);
                         let face = &opt.font.faces[i];
                         // An earlier family may be installed at the point of display.
                         if !face.metrics_match || opt.font.family.first() != Some(&face.family) {
@@ -356,8 +360,27 @@ pub(super) fn paint(
     let width = (size_p.0 + pad.left + pad.right).r2p(fp);
     let height = (size_p.1 + pad.top + pad.bottom).r2p(fp);
 
-    let font_family_list =
-        xml_text(&css_family_list(&opt.font.family), "font family", "").into_owned();
+    // A linked face or a missing glyph may need a viewer-side fallback.
+    let used = used_font_faces.iter().map(|&i| &opt.font.faces[i]);
+    // Padding spans inherit the terminal defaults. Their face must also be emitted.
+    let padding_covered = !has_padding
+        || match_font(' ', default_weight, FontStyle::Normal, &opt.font).is_some_and(|i| {
+            used_font_faces.contains(&i)
+                && family_covers_glyph(&opt.font, i, ' ', default_weight, FontStyle::Normal)
+        });
+    let trim = covered
+        && padding_covered
+        && unresolved.is_empty()
+        && !used_font_faces.is_empty()
+        && used
+            .clone()
+            .all(|face| face.url.starts_with("data:") && opt.font.family.contains(&face.family));
+    let families = opt
+        .font
+        .family
+        .iter()
+        .filter(|family| !trim || used.clone().any(|face| &face.family == *family));
+    let font_family_list = xml_text(&css_family_list(families), "font family", "").into_owned();
 
     Ok((
         Layers {

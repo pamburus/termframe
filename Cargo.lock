@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.14.0-alpha.16"
+version = "0.14.0-alpha.17"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -4201,6 +4201,7 @@ dependencies = [
  "tiny-skia",
  "toml",
  "ttf-parser",
+ "unicase",
  "unicode-bidi",
  "unicode-script",
  "unicode-segmentation",

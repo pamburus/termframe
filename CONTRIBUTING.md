@@ -28,7 +28,7 @@ See [adding contributor tasks](doc/guidelines/development.md#adding-contributor-
 | Write Rust or add tests | [Imports, platform modules and test conventions](doc/guidelines/rust.md) |
 | Fix a bug | [Reproduce it on the previous release](doc/guidelines/fixes.md) |
 | Change configuration | [Regenerate the schemas](doc/guidelines/assets.md#configuration-schemas) |
-| Change CLI help | [Refresh the screenshots](doc/guidelines/assets.md#help-screenshots) |
+| Change CLI help or rendered output | [Refresh the screenshots](doc/guidelines/assets.md#readme-screenshots) |
 | Edit or publish the guide | [Preview the book and theme gallery](doc/guidelines/assets.md#user-guide) |
 | Run or troubleshoot lint checks | [Choose a check](doc/guidelines/lint.md) |
 | Change which CI jobs run | [Update the classifier and replay job selection](doc/guidelines/ci.md) |

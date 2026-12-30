@@ -265,3 +265,17 @@ fn a_cell_with_split_font_coverage_has_its_own_grid_extent() {
     assert_eq!(spans[0].parent(), spans[1].parent());
     assert_eq!(spans[1].parent(), spans[2].parent());
 }
+
+#[test]
+fn indexed_line_preserves_wide_cell_columns() {
+    let mut surface = Surface::new(4, 1);
+    surface.add_change(Change::Text("a界b".into()));
+    let lines = surface.screen_lines();
+    let line = IndexedLine::new(&lines[0]);
+
+    assert_eq!(line.get_cell(3).unwrap().str(), "b");
+    assert!(line.get_cell(2).is_none());
+    assert_eq!(line.get_cell(1).unwrap().width(), 2);
+    assert_eq!(line.get_cell(0).unwrap().str(), "a");
+    assert!(line.get_cell(4).is_none());
+}

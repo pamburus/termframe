@@ -1,15 +1,12 @@
 use crate::font::FontMatcher;
-use std::{borrow::Cow, ops::Range};
+use std::ops::Range;
 
 use svgkit::node::element;
-use termwiz::{
-    cell::CellAttributes,
-    cellcluster::CellCluster,
-    surface::{Line, line::CellRef},
-};
+use termwiz::{cell::CellAttributes, cellcluster::CellCluster, surface::line::CellRef};
 
 use super::{
     super::{font::font_params, resources::RoundToPrecision},
+    IndexedLine,
     palette::ColorStyle,
 };
 use crate::render::{DrawingOptions, FontOptions, FontStyle, FontWeight, glyphs, tracing};
@@ -55,7 +52,7 @@ pub(super) fn build_svg_path(
 /// between two opacities is then an inner part of every layer below it. The opacity of a layer
 /// is applied to all of its shapes as a whole, so that their overlaps are not painted twice.
 pub(super) fn build_glyph_group(
-    lines: &[Cow<'_, Line>],
+    lines: &[IndexedLine<'_>],
     cols: usize,
     cell: glyphs::Cell,
     drawing: &DrawingOptions,
@@ -71,7 +68,7 @@ pub(super) fn build_glyph_group(
     let mut colors: Vec<(ColorStyle, Vec<f32>)> = Vec::new();
     let mut items = Vec::new();
     for (row, line) in lines.iter().enumerate() {
-        for cell_ref in line.visible_cells() {
+        for cell_ref in line.cells.iter().flatten() {
             let Some(glyph) =
                 glyphs::builtin_char(cell_ref.str()).and_then(|ch| glyphs::glyph(ch, cell))
             else {
@@ -308,7 +305,7 @@ pub(super) fn build_glyph_group(
 }
 
 pub(super) fn subdivide<'a>(
-    line: &'a Line,
+    line: &'a IndexedLine<'a>,
     cluster: &'a CellCluster,
     font_options: &'a FontOptions,
     builtin_glyphs: bool,
@@ -334,7 +331,7 @@ pub(super) fn subdivide<'a>(
 
 /// An iterator for iterating over subclusters of a cell cluster.
 pub(super) struct Subclusters<'a> {
-    line: &'a Line,
+    line: &'a IndexedLine<'a>,
     cluster: &'a CellCluster,
     font_options: &'a FontOptions,
     builtin_glyphs: bool,

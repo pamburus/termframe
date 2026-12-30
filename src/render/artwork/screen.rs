@@ -7,7 +7,7 @@ use svgkit::{Node, node::element};
 use termwiz::{
     cell::{CellAttributes, Intensity, Underline},
     color::ColorAttribute,
-    surface::Surface,
+    surface::{Line, Surface, line::CellRef},
 };
 
 use super::{
@@ -77,6 +77,26 @@ impl Screen {
 /// Class of the terminal screen element.
 pub(in crate::render) const TERMINAL_CLASS: &str = "terminal";
 
+/// Termwiz scans from the start for each lookup. Index visible cells once
+/// for tracing and text layout, leaving wide character continuations empty.
+struct IndexedLine<'a> {
+    cells: Vec<Option<CellRef<'a>>>,
+}
+
+impl<'a> IndexedLine<'a> {
+    fn new(line: &'a Line) -> Self {
+        let mut cells = vec![None; line.len()];
+        for cell in line.visible_cells() {
+            cells[cell.cell_index()] = Some(cell);
+        }
+        Self { cells }
+    }
+
+    fn get_cell(&self, column: usize) -> Option<CellRef<'a>> {
+        self.cells.get(column).copied().flatten()
+    }
+}
+
 pub(super) fn paint(
     opt: &PaintOptions,
     bg: &Color,
@@ -135,9 +155,10 @@ pub(super) fn paint(
     };
 
     let lines = surface.screen_lines();
+    let indexed: Vec<_> = lines.iter().map(|line| IndexedLine::new(line)).collect();
 
     let shapes = tracing::trace(dimensions.0, dimensions.1, |x, y| {
-        palette.cell_background(lines[y].get_cell(x)?.attrs(), cfg.bold_is_bright)
+        palette.cell_background(indexed[y].get_cell(x)?.attrs(), cfg.bold_is_bright)
     });
 
     let mut bg_group = element::Group::new();
@@ -180,7 +201,7 @@ pub(super) fn paint(
         width: fw,
         height: lh,
     };
-    let glyph_group = build_glyph_group(&lines, dimensions.0, cell, cfg, |attrs| {
+    let glyph_group = build_glyph_group(&indexed, dimensions.0, cell, cfg, |attrs| {
         (
             palette.text(attrs, cfg.bold_is_bright),
             resolve_opacity(attrs),
@@ -194,7 +215,7 @@ pub(super) fn paint(
 
     let mut unresolved = IndexSet::new();
 
-    for (row, line) in lines.iter().enumerate() {
+    for (row, (line, cells)) in lines.iter().zip(&indexed).enumerate() {
         if line.is_whitespace() {
             continue;
         }
@@ -220,7 +241,7 @@ pub(super) fn paint(
                 text,
                 mut range,
                 mixed_face,
-            } in subdivide(line, &cluster, &opt.font, cfg.builtin_glyphs, match_font)
+            } in subdivide(cells, &cluster, &opt.font, cfg.builtin_glyphs, match_font)
             {
                 // A space keeps the cell of a dropped character, so the text after it keeps its column.
                 let text = xml_text(text, "terminal text", " ");
@@ -237,7 +258,7 @@ pub(super) fn paint(
                     tl = tl.add(element::TSpan::new(" ".repeat(padding)));
                 }
 
-                if line.get_cell(x).map(|cell| cell.width()).unwrap_or(0) > 1 {
+                if cells.get_cell(x).is_some_and(|cell| cell.width() > 1) {
                     // Make width invalid to force space padding before the next span.
                     // This is needed because characters with width > 1 are not monospaced and can overlap
                     // with the next character.

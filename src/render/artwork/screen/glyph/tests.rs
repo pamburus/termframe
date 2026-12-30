@@ -21,13 +21,14 @@ fn test_subclusters_plain() {
     assert_eq!(line.get_cell(0).unwrap().str(), "a");
 
     let clusters = line.cluster(None);
+    let indexed = IndexedLine::new(line);
     assert_eq!(clusters.len(), 2);
 
     let cluster = &clusters[0];
     assert_eq!(cluster.width, 2);
     assert_eq!(&cluster.text, "a ");
     let subclusters = subdivide(
-        line,
+        &indexed,
         cluster,
         &options.font,
         options.drawing.builtin_glyphs,
@@ -42,7 +43,7 @@ fn test_subclusters_plain() {
     assert_eq!(cluster.width, 3);
     assert_eq!(&cluster.text, "   ");
     let subclusters = subdivide(
-        line,
+        &indexed,
         cluster,
         &options.font,
         options.drawing.builtin_glyphs,
@@ -63,10 +64,11 @@ fn test_subclusters_skip_builtin_glyphs() {
     let lines = surface.screen_lines();
     let line = &lines[0];
     let clusters = line.cluster(None);
+    let indexed = IndexedLine::new(line);
     assert_eq!(clusters.len(), 1);
 
     let subclusters = subdivide(
-        line,
+        &indexed,
         &clusters[0],
         &options.font,
         options.drawing.builtin_glyphs,
@@ -96,13 +98,14 @@ fn test_subclusters_combining_characters() {
     assert_eq!(line.get_cell(0).unwrap().str(), "◌́");
 
     let clusters = line.cluster(None);
+    let indexed = IndexedLine::new(line);
     assert_eq!(clusters.len(), 2);
 
     let cluster = &clusters[0];
     assert_eq!(cluster.width, 2);
     assert_eq!(&cluster.text, "◌́ ");
     let subclusters = subdivide(
-        line,
+        &indexed,
         cluster,
         &options.font,
         options.drawing.builtin_glyphs,
@@ -134,9 +137,13 @@ fn draws_centered_filled_and_hollow_geometric_outlines_without_stroke() {
         width: 0.6,
         height: 1.2,
     };
-    let svg = build_glyph_group(&surface.screen_lines(), 4, cell, &drawing, |_| {
-        (ColorStyle::Themed(ColorStyleId::DefaultForeground), 1.0)
-    })
+    let svg = build_glyph_group(
+        &[IndexedLine::new(&surface.screen_lines()[0])],
+        4,
+        cell,
+        &drawing,
+        |_| (ColorStyle::Themed(ColorStyleId::DefaultForeground), 1.0),
+    )
     .unwrap()
     .to_string();
 

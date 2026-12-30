@@ -1,12 +1,9 @@
 // std imports
-use std::{
-    ops::{Deref, DerefMut},
-    rc::Rc,
-    sync::LazyLock,
-};
+use std::{rc::Rc, sync::LazyLock};
 
 // third-party imports
 use csscolorparser::Color;
+use derive_more::{Deref, DerefMut};
 use termwiz::color::ColorAttribute;
 
 // local imports
@@ -153,9 +150,9 @@ impl Theme {
     ///
     /// The created theme.
     pub fn from_config(cfg: &config::theme::Colors) -> Self {
-        let bg = cfg.background;
-        let fg = cfg.foreground;
-        let bright_fg = cfg.bright_foreground;
+        let bg = *cfg.background;
+        let fg = *cfg.foreground;
+        let bright_fg = cfg.bright_foreground.map(|color| *color);
         let palette = Palette::from_config(&cfg.palette);
         Self {
             bg,
@@ -189,24 +186,8 @@ impl Theme {
 // ---
 
 /// Represents a color palette with 256 colors.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deref, DerefMut)]
 pub struct Palette([Color; 256]);
-
-impl Deref for Palette {
-    type Target = [Color; 256];
-
-    #[inline]
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for Palette {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
 
 impl Palette {
     /// Creates a new `Palette` with the given colors.
@@ -232,13 +213,13 @@ impl Palette {
     ///
     /// The created palette.
     pub fn from_config(cfg: &config::theme::Palette) -> Self {
-        let mut colors = Self::make_default().0;
+        let mut colors = Self::make_default();
         for (i, c) in cfg.iter() {
             if let Some(i) = i.resolve() {
-                colors[i as usize] = *c;
+                colors[i as usize] = **c;
             }
         }
-        Self::new(colors)
+        colors
     }
 
     /// Creates a default `Palette` with predefined colors.

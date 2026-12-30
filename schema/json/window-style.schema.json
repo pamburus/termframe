@@ -13,56 +13,6 @@
     "window"
   ],
   "definitions": {
-    "BlurredEllipse": {
-      "description": "Ellipse blurred and clipped to the shape it is drawn over.",
-      "type": "object",
-      "properties": {
-        "blur": {
-          "description": "Standard deviation of the blur in points.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/Number"
-            }
-          ],
-          "minimum": 0
-        },
-        "color": {
-          "$ref": "#/definitions/CssColor"
-        },
-        "ellipse": {
-          "$ref": "#/definitions/Ellipse"
-        },
-        "radial-opacity": {
-          "description": "Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.\nOpacity multiplies the color's alpha. An empty list leaves the color uniform.",
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/Percentage"
-            },
-            "maxItems": 2,
-            "minItems": 2
-          }
-        },
-        "width": {
-          "description": "Width of the outline in points, or none for a filled ellipse.",
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "exclusiveMinimum": 0
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "ellipse",
-        "color"
-      ]
-    },
     "ColorFunction": {
       "description": "Components in a named color space.",
       "type": "string",
@@ -137,26 +87,64 @@
           "$ref": "#/definitions/Number"
         },
         "rx": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/Number"
-            }
-          ],
-          "exclusiveMinimum": 0.0
+          "$ref": "#/definitions/PositiveNumber"
         },
         "ry": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/Number"
-            }
-          ],
-          "exclusiveMinimum": 0.0
+          "$ref": "#/definitions/PositiveNumber"
         }
       },
       "additionalProperties": false,
       "required": [
         "rx",
         "ry"
+      ]
+    },
+    "EllipseOverlay": {
+      "description": "Ellipse optionally blurred and clipped to the shape it is drawn over.",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "description": "Standard deviation of the blur in points.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NonNegativeNumber"
+            }
+          ]
+        },
+        "color": {
+          "$ref": "#/definitions/CssColor"
+        },
+        "ellipse": {
+          "$ref": "#/definitions/Ellipse"
+        },
+        "radial-opacity": {
+          "description": "Radial gradient as [offset, opacity] percentage pairs, in nondecreasing offset order.\nOpacity multiplies the color's alpha. An empty list leaves the color uniform.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Percentage"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          }
+        },
+        "width": {
+          "description": "Width of the outline in points, or none for a filled ellipse.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PositiveNumber"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "ellipse",
+        "color"
       ]
     },
     "Font": {
@@ -216,20 +204,6 @@
         "lab(50% 20 30)"
       ],
       "pattern": "^[\\s\\u0085]*[lL][aA][bB][\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
-    },
-    "Layers": {
-      "description": "One item or a list of items drawn in order.",
-      "anyOf": [
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/BlurredEllipse"
-          }
-        },
-        {
-          "$ref": "#/definitions/BlurredEllipse"
-        }
-      ]
     },
     "LchColor": {
       "description": "CIE LCH color.",
@@ -414,8 +388,24 @@
       },
       "pattern": "^[\\s\\u0085]*[a-fA-F]*[g-zG-Z][a-zA-Z]*[\\s\\u0085]*$"
     },
+    "NonNegativeNumber": {
+      "description": "A finite number written as an integer or a decimal.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        {
+          "type": "number",
+          "format": "float"
+        }
+      ],
+      "minimum": 0
+    },
     "Number": {
-      "description": "This type is needed to workaround issues with loading integer types as float in TOML format.",
+      "description": "A finite number written as an integer or a decimal.",
       "anyOf": [
         {
           "type": "integer",
@@ -502,6 +492,22 @@
       "maximum": 100,
       "minimum": 0
     },
+    "PositiveNumber": {
+      "description": "A finite number written as an integer or a decimal.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        {
+          "type": "number",
+          "format": "float"
+        }
+      ],
+      "exclusiveMinimum": 0
+    },
     "RgbColor": {
       "description": "Red, green, blue and optional alpha.",
       "type": "string",
@@ -511,7 +517,7 @@
       "pattern": "^[\\s\\u0085]*[rR][gG][bB][aA]?[\\s\\u0085]*\\([\\s\\S]+\\)[\\s\\u0085]*$"
     },
     "Selective": {
-      "description": "Value that can be either uniform or adaptive based on the mode.",
+      "description": "A scalar or array shared by both modes, or an object with both values.\nT must never deserialize from an object.",
       "anyOf": [
         {
           "$ref": "#/definitions/CssColor"
@@ -535,19 +541,28 @@
       ]
     },
     "Selective2": {
-      "description": "Value that can be either uniform or adaptive based on the mode.",
+      "description": "A scalar or array shared by both modes, or an object with both values.\nT must never deserialize from an object.",
       "anyOf": [
         {
-          "$ref": "#/definitions/Layers"
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EllipseOverlay"
+          }
         },
         {
           "type": "object",
           "properties": {
             "dark": {
-              "$ref": "#/definitions/Layers"
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EllipseOverlay"
+              }
             },
             "light": {
-              "$ref": "#/definitions/Layers"
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/EllipseOverlay"
+              }
             }
           },
           "additionalProperties": false,
@@ -666,7 +681,7 @@
           "$ref": "#/definitions/Number"
         },
         "overlay": {
-          "description": "Blurred ellipses drawn in order over the fill within the button's shape, for shading,\nthe same in both modes or separate ones for the dark and the light mode.",
+          "description": "Ellipses drawn in order over the button fill. Use an array even for one\nellipse, or provide separate arrays for light and dark modes.",
           "anyOf": [
             {
               "$ref": "#/definitions/Selective2"

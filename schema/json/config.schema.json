@@ -342,7 +342,7 @@
       ]
     },
     "Number": {
-      "description": "This type is needed to workaround issues with loading integer types as float in TOML format.",
+      "description": "A finite number written as an integer or a decimal.",
       "anyOf": [
         {
           "type": "integer",

@@ -227,7 +227,7 @@ fn settings_schema_accepts_a_one_axis_padding_override() {
 }
 
 #[test]
-fn theme_schema_checks_hex_colors_and_palette_indices() {
+fn theme_schema_checks_css_colors_and_palette_indices() {
     use serde_json::json;
 
     let schema = serde_json::from_str(include_str!("../../schema/json/theme.schema.json")).unwrap();
@@ -235,13 +235,24 @@ fn theme_schema_checks_hex_colors_and_palette_indices() {
     let mut theme = json!({
         "tags": ["dark"],
         "theme": {"colors": {
-            "background": "#112233",
-            "foreground": "#ffffff",
-            "palette": {"0": "#000000", "255": "#ffffff"}
+            "background": "rebeccapurple",
+            "foreground": "rgb(255, 255, 255)",
+            "bright-foreground": "#abc",
+            "palette": {"0": "lime", "255": "hsl(0 100% 50%)"}
         }}
     });
     assert!(validator.is_valid(&theme));
-    assert!(serde_json::from_value::<ThemeConfig>(theme.clone()).is_ok());
+    let parsed = serde_json::from_value::<ThemeConfig>(theme.clone()).unwrap();
+    let colors = parsed.theme.resolve(super::mode::Mode::Dark);
+    let rendered = crate::theme::Theme::from_config(colors);
+    assert_eq!(rendered.bg.to_css_hex().to_string(), "#663399");
+    assert_eq!(rendered.fg.to_css_hex().to_string(), "#ffffff");
+    assert_eq!(
+        rendered.bright_fg.unwrap().to_css_hex().to_string(),
+        "#aabbcc"
+    );
+    assert_eq!(rendered.palette[0].to_css_hex().to_string(), "#00ff00");
+    assert_eq!(rendered.palette[255].to_css_hex().to_string(), "#ff0000");
 
     theme["theme"]["colors"]["bright-forground"] = json!("#ffffff");
     assert!(!validator.is_valid(&theme));
@@ -288,4 +299,367 @@ fn user_directory_override_requires_only_an_absolute_path() {
             Some(absolute)
         );
     }
+}
+
+#[test]
+fn yaml_theme_colors_require_strings_in_every_position() {
+    use super::{
+        load::{Format, parse},
+        theme::Colors,
+    };
+
+    let colors =
+        "background: red\nforeground: white\nbright-foreground: blue\npalette: {0: green}\n";
+    for (name, path) in [
+        ("red", "background"),
+        ("white", "foreground"),
+        ("blue", "bright-foreground"),
+        ("green", "palette.0"),
+    ] {
+        let quoted = colors.replace(name, "'123'");
+        parse::<Colors>(&quoted, Format::Yaml).unwrap();
+        let error = parse::<Colors>(&colors.replace(name, "123"), Format::Yaml)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(path) && error.contains("valid css color"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn selective_forwards_uniform_scalars() {
+    use super::{Selective, mode::Mode};
+    use serde_json::Value;
+    for input in ["true", "null", "-1", "1.5", r#""abc""#] {
+        let setting: Selective<Value> = serde_json::from_str(input).unwrap();
+        assert_eq!(
+            setting.resolve(Mode::Light),
+            &serde_json::from_str::<Value>(input).unwrap()
+        );
+    }
+    let borrowed: Selective<&str> = serde_json::from_str(r#""abc""#).unwrap();
+    assert_eq!(*borrowed.resolve(Mode::Dark), "abc");
+}
+
+#[test]
+fn wrapped_yaml_numbers_keep_their_original_type_and_width() {
+    use super::{
+        Selective,
+        load::{Format, parse},
+    };
+    for input in ["300\n", "{light: 1, dark: 300}\n"] {
+        assert!(
+            parse::<Selective<u8>>(input, Format::Yaml).is_err(),
+            "{input}"
+        );
+    }
+    for input in ["[300]\n", "{light: [], dark: [300]}\n"] {
+        assert!(
+            parse::<Selective<Vec<u8>>>(input, Format::Yaml).is_err(),
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn raw_bytes_are_not_configuration_strings() {
+    use serde::{
+        Deserialize,
+        de::value::{BytesDeserializer, Error},
+    };
+    let input = BytesDeserializer::<Error>::new(b"red");
+    let error = super::Selective::<String>::deserialize(input).unwrap_err();
+    assert!(
+        error.to_string().contains("expected a configuration value"),
+        "{error}"
+    );
+}
+
+#[test]
+fn wrappers_preserve_optional_values_and_newtypes() {
+    use super::{Selective, mode::Mode};
+    use serde::Deserialize;
+
+    #[derive(Debug, Deserialize, PartialEq)]
+    struct Size(u8);
+
+    let uniform: Selective<Option<u8>> = serde_json::from_str("7").unwrap();
+    assert_eq!(uniform.resolve(Mode::Dark), &Some(7));
+    let layers: Selective<Vec<Option<Size>>> = serde_json::from_str("[7,null]").unwrap();
+    assert_eq!(layers.resolve(Mode::Dark).as_slice(), [Some(Size(7)), None]);
+    let one: Selective<Size> = serde_json::from_str("7").unwrap();
+    assert_eq!(one.resolve(Mode::Dark), &Size(7));
+    let adaptive: Selective<Option<Size>> =
+        serde_json::from_str(r#"{"light":7,"dark":null}"#).unwrap();
+    assert_eq!(adaptive.resolve(Mode::Light), &Some(Size(7)));
+    assert_eq!(adaptive.resolve(Mode::Dark), &None);
+}
+
+#[test]
+fn wrappers_preserve_enum_inputs() {
+    use super::{Selective, mode::Mode};
+    #[derive(Debug, serde::Deserialize, PartialEq)]
+    enum Kind {
+        Solid,
+        Width(u8),
+    }
+    let items: Selective<Vec<Kind>> = serde_json::from_str(r#"["Solid",{"Width":2}]"#).unwrap();
+    assert_eq!(
+        items.resolve(Mode::Dark).as_slice(),
+        [Kind::Solid, Kind::Width(2)]
+    );
+}
+
+#[test]
+fn wrappers_preserve_newtypes_around_null() {
+    use super::{Selective, mode::Mode};
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    struct Maybe(Option<u8>);
+    let uniform: Selective<Maybe> = serde_json::from_str("null").unwrap();
+    assert_eq!(uniform.resolve(Mode::Light), &Maybe(None));
+    let list: Selective<Vec<Maybe>> = serde_json::from_str("[null,7]").unwrap();
+    assert_eq!(
+        list.resolve(Mode::Dark).as_slice(),
+        [Maybe(None), Maybe(Some(7))]
+    );
+}
+
+#[test]
+fn wrappers_reject_trailing_enum_entries() {
+    use super::{
+        Selective,
+        load::{Format, parse},
+    };
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    enum Kind {
+        Width(u8),
+    }
+    for key in ["dark", "other"] {
+        let input = format!("[{{Width: 3, {key}: 2}}]\n");
+        assert!(parse::<Selective<Vec<Kind>>>(&input, Format::Yaml).is_err());
+    }
+}
+
+#[test]
+fn wrappers_preserve_nested_yaml_numbers() {
+    use super::{
+        Selective,
+        load::{Format, parse},
+    };
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Row {
+        sizes: Vec<u8>,
+    }
+    let valid = parse::<Selective<Vec<Row>>>("[{sizes: [44]}]\n", Format::Yaml).unwrap();
+    assert_eq!(valid.resolve(super::mode::Mode::Dark)[0].sizes, [44]);
+    for n in [300, -256] {
+        for input in [
+            format!("{{sizes: [{n}]}}\n"),
+            format!("[{{sizes: [{n}]}}]\n"),
+        ] {
+            assert!(parse::<Selective<Vec<Row>>>(&input, Format::Yaml).is_err());
+        }
+    }
+}
+
+#[test]
+fn wrapped_fixed_arrays_require_exact_length() {
+    use super::{
+        Selective,
+        load::{Format, parse},
+    };
+    #[derive(serde::Deserialize)]
+    struct Config {
+        rows: Selective<Vec<Row>>,
+        pair: Selective<[u8; 2]>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Row {
+        pair: [u8; 2],
+    }
+    for (format, inputs) in [
+        (
+            Format::Yaml,
+            [
+                "rows: [{pair: [1,2]}]\npair: [3,4]\n",
+                "rows: [{pair: [1,2,3]}]\npair: [3,4]\n",
+                "rows: [{pair: [1,2]}]\npair: [3,4,5]\n",
+            ],
+        ),
+        (
+            Format::Toml,
+            [
+                "rows=[{pair=[1,2]}]\npair=[3,4]",
+                "rows=[{pair=[1,2,3]}]\npair=[3,4]",
+                "rows=[{pair=[1,2]}]\npair=[3,4,5]",
+            ],
+        ),
+    ] {
+        let value = parse::<Config>(inputs[0], format).unwrap();
+        assert_eq!(value.rows.resolve(super::mode::Mode::Dark)[0].pair, [1, 2]);
+        assert!(matches!(value.pair, Selective::Uniform([3, 4])));
+        for input in &inputs[1..] {
+            assert!(parse::<Config>(input, format).is_err(), "{input}");
+        }
+    }
+}
+
+#[test]
+fn wrapped_yaml_map_keys_keep_their_width() {
+    use super::{
+        Selective,
+        load::{Format, parse},
+    };
+    type Maps = Selective<Vec<std::collections::HashMap<u8, u8>>>;
+    let maps = parse::<Maps>("[{44: 1}]\n", Format::Yaml).unwrap();
+    assert_eq!(maps.resolve(super::mode::Mode::Dark)[0][&44], 1);
+    assert!(parse::<Maps>("[{300: 1}]\n", Format::Yaml).is_err());
+}
+
+#[test]
+fn optional_mode_values_still_require_both_keys() {
+    type Setting = super::Selective<Option<u8>>;
+    let schema = serde_json::to_value(schemars::schema_for!(Setting)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    for (input, valid) in [
+        (r#"{"light":7}"#, false),
+        (r#"{"dark":null}"#, false),
+        (r#"{}"#, false),
+        (r#"{"light":7,"dark":null}"#, true),
+        (r#"{"light":null,"dark":7}"#, true),
+        ("null", true),
+    ] {
+        assert_eq!(
+            serde_json::from_str::<Setting>(input).is_ok(),
+            valid,
+            "{input}"
+        );
+        assert_eq!(
+            validator.is_valid(&serde_json::from_str(input).unwrap()),
+            valid,
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn css_colors_compose_without_field_adapters() {
+    use super::{
+        CssColor,
+        load::{Format, parse},
+    };
+    use std::collections::HashMap;
+
+    #[derive(serde::Deserialize, schemars::JsonSchema)]
+    struct Swatches {
+        colors: HashMap<String, Vec<Option<CssColor>>>,
+        accent: Option<CssColor>,
+    }
+
+    let sample = "colors: {brand: [red, null, '#123']}\n";
+    let swatches = parse::<Swatches>(sample, Format::Yaml).unwrap();
+    assert!(swatches.accent.is_none());
+    let colors = &swatches.colors["brand"];
+    assert_eq!(colors[0].unwrap().to_css_hex().to_string(), "#ff0000");
+    assert!(colors[1].is_none());
+    assert_eq!(colors[2].unwrap().to_css_hex().to_string(), "#112233");
+    assert!(parse::<Swatches>(&sample.replace("'#123'", "123"), Format::Yaml).is_err());
+    let schema = serde_json::to_value(schemars::schema_for!(Swatches)).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    assert!(validator.is_valid(&serde_json::json!({"colors":{"brand":["red",null,"#123"]}})));
+    assert!(!validator.is_valid(&serde_json::json!({"colors":{"brand":[123]}})));
+}
+
+#[test]
+fn theme_tags_accept_lists_and_comma_separated_names() {
+    use super::theme::{Tag, Tags};
+    for input in [r#"["dark","light"]"#, r#""dark, light""#] {
+        let tags: Tags = serde_json::from_str(input).unwrap();
+        assert!(tags.contains(Tag::Dark) && tags.contains(Tag::Light));
+    }
+}
+
+#[test]
+fn percentages_validate_yaml_before_narrowing() {
+    use super::{
+        load::{Format, parse},
+        types::Percentage,
+    };
+    for input in ["-256", "101", "300", "0.5", "'50'"] {
+        assert!(
+            parse::<Percentage>(&format!("{input}\n"), Format::Yaml).is_err(),
+            "{input}"
+        );
+    }
+    assert_eq!(
+        parse::<Percentage>("100\n", Format::Yaml).unwrap().get(),
+        100
+    );
+}
+
+#[test]
+fn window_style_percentages_keep_checked_construction() {
+    use super::winstyle::Percentage;
+    assert_eq!(Percentage::try_from(100u8).unwrap().get(), 100);
+    assert_eq!(
+        Percentage::try_from(101u8).unwrap_err(),
+        "percentage exceeds 100"
+    );
+}
+
+#[test]
+fn ordered_lists_compare_only_the_selected_component() {
+    use super::{
+        ByIndex, Ordered,
+        load::{Format, parse},
+    };
+    type Pairs = Ordered<[i16; 2], ByIndex<1>>;
+    let values = parse::<Pairs>("[[5,-2],[3,-2],[1,0]]", Format::Json).unwrap();
+    assert_eq!(&*values, &[[5, -2], [3, -2], [1, 0]]);
+    let error = parse::<Pairs>("[[1,3],[2,1]]", Format::Json)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("[1][1]") && error.contains("key decreases"),
+        "{error}"
+    );
+    let error = parse::<Ordered<i16>>("[2,1]", Format::Json)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("[1]") && error.contains("value decreases"),
+        "{error}"
+    );
+    assert!(parse::<Ordered<i16>>("false", Format::Json).is_err());
+    assert!(parse::<Pairs>("[1]", Format::Json).is_err());
+}
+
+#[test]
+fn ordering_requires_comparable_keys() {
+    use super::{Ordered, types::Bounded};
+    #[derive(serde::Deserialize)]
+    struct Samples {
+        values: Ordered<f64>,
+    }
+    for values in ["[nan]", "[1.0, nan]"] {
+        assert!(toml::from_str::<Samples>(&format!("values = {values}")).is_err());
+    }
+    let samples: Samples = toml::from_str("values = [1.0, 1.0]").unwrap();
+    assert_eq!(&*samples.values, &[1.0, 1.0]);
+    let ticks = serde_json::from_str::<Ordered<super::types::PositiveNumber>>("[1,1.0,2]").unwrap();
+    assert_eq!(ticks[0], ticks[1]);
+    let error = serde_json::from_str::<Ordered<Bounded<u8, 1, 10>>>("[4,2]").unwrap_err();
+    assert!(error.to_string().contains("value decreases from 4 to 2"));
+}
+
+mod composition;
+
+#[test]
+fn css_color_supports_mutable_access_without_exposing_its_storage() {
+    let mut color: super::CssColor = serde_json::from_str(r#""red""#).unwrap();
+    color.a = 0.5;
+    assert_eq!(color.to_rgba8(), [255, 0, 0, 128]);
 }

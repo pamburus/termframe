@@ -2,10 +2,12 @@
 use std::ops::{Add, Div, Mul, MulAssign, Sub};
 
 // third-party imports
+use derive_more::{Deref, DerefMut};
 use serde::{Deserialize, Deserializer};
 
 // sub-modules
 mod byte_size;
+pub mod constrained;
 pub mod dimension;
 pub mod dimension_with_initial;
 pub mod range;
@@ -14,10 +16,11 @@ pub mod stepped_range;
 
 // re-exports
 pub use byte_size::ByteSize;
+pub use constrained::{Bounded, NonNegative, Positive};
 pub use dimension::Dimension;
 pub use dimension_with_initial::DimensionWithInitial;
 
-/// This type is needed to workaround issues with loading integer types as float in TOML format.
+/// A finite number written as an integer or a decimal.
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(untagged, expecting = "expected a finite number")]
 pub enum Number {
@@ -31,6 +34,55 @@ fn deserialize_finite<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32,
         return Err(serde::de::Error::custom("expected a finite number"));
     }
     Ok(value)
+}
+
+pub type PositiveNumber = Positive<Number>;
+pub type NonNegativeNumber = NonNegative<Number>;
+
+impl From<Number> for f64 {
+    fn from(value: Number) -> Self {
+        Self::from(value.f32())
+    }
+}
+
+/// A whole percentage from 0 to 100.
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Deref, DerefMut, schemars::JsonSchema)]
+#[schemars(with = "Bounded<u8, 0, 100>")]
+pub struct Percentage(Bounded<u8, 0, 100>);
+
+impl std::fmt::Display for Percentage {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}%", self.get())
+    }
+}
+
+impl Percentage {
+    pub fn get(self) -> u8 {
+        *self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for Percentage {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // Report the domain and range instead of the storage type for non-integers.
+        #[derive(Deserialize)]
+        #[serde(untagged, expecting = "an integer percentage from 0 to 100")]
+        enum Input {
+            Integer(u8),
+        }
+        let Input::Integer(value) = Input::deserialize(d)?;
+        Self::try_from(value).map_err(serde::de::Error::custom)
+    }
+}
+
+impl TryFrom<u8> for Percentage {
+    type Error = &'static str;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Bounded::new(value)
+            .map(Self)
+            .map_err(|_| "percentage exceeds 100")
+    }
 }
 
 impl Number {

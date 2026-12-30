@@ -21,10 +21,11 @@ fn test_palette_from_config_skips_unresolved_indices() {
     use csscolorparser::Color;
 
     let red = Color::from_rgba8(0xff, 0, 0, 0xff);
+    let color = crate::config::CssColor::from(red);
     let cfg = PaletteConfig::from([
-        (PaletteIndex::U8(1), red),
-        (PaletteIndex::String("2".into()), red),
-        (PaletteIndex::String("red".into()), red),
+        (PaletteIndex::U8(1), color),
+        (PaletteIndex::String("2".into()), color),
+        (PaletteIndex::String("red".into()), color),
     ]);
 
     let default = Palette::from_config(&PaletteConfig::new());

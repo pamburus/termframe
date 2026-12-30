@@ -7,7 +7,7 @@ use super::resources::{RoundToPrecision, background_opacity, fnv1a, id, url, xml
 use crate::{
     config::types::Number,
     config::winstyle::{
-        BlurredEllipse, LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape,
+        EllipseOverlay, LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape,
         WindowButtonsPosition,
     },
     render::{Padding, PaintOptions},
@@ -750,7 +750,8 @@ fn append_button_shape<N: svgkit::Node + Clone>(
     let fill = (cfg.fill.as_ref()).map_or("none".into(), |fill| {
         fill.resolve(opt.mode).to_css_hex().to_string()
     });
-    let layers = (cfg.overlay.as_ref()).map_or(&[][..], |overlay| &overlay.resolve(opt.mode).0);
+    let layers =
+        (cfg.overlay.as_ref()).map_or(&[][..], |overlay| overlay.resolve(opt.mode).as_slice());
     if layers.is_empty() {
         let mut node = shape;
         node.assign("fill", fill);
@@ -767,7 +768,7 @@ fn append_button_shape<N: svgkit::Node + Clone>(
     let clip = append_shared("clip", clip, shared, group);
     let mut overlays = element::Group::new().set("clip-path", url(&clip));
     for layer in layers {
-        if let Some(ellipse) = blurred_ellipse(layer, bounds, fp, shared, group) {
+        if let Some(ellipse) = ellipse_overlay(layer, bounds, fp, shared, group) {
             overlays.append(ellipse);
         }
     }
@@ -783,7 +784,7 @@ fn append_button_shape<N: svgkit::Node + Clone>(
 
 /// Object bounding box coordinates let different ellipses share one gradient.
 fn ellipse_paint(
-    cfg: &BlurredEllipse,
+    cfg: &EllipseOverlay,
     shared: &mut SharedNames,
     group: &mut element::Group,
 ) -> String {
@@ -793,12 +794,12 @@ fn ellipse_paint(
 
     let color = Color {
         a: 1.0,
-        ..cfg.color
+        ..*cfg.color
     }
     .to_css_hex()
     .to_string();
     let mut gradient = element::RadialGradient::new();
-    for [offset, opacity] in &cfg.radial_opacity {
+    for [offset, opacity] in cfg.radial_opacity.iter() {
         let mut stop = element::Stop::new()
             .set("offset", format!("{}%", offset.get()))
             .set("stop-color", color.as_str());
@@ -811,12 +812,12 @@ fn ellipse_paint(
     url(&append_shared("g", gradient, shared, group))
 }
 
-/// Returns a blurred ellipse placed relative to the center of `bounds` `[left, top, right, bottom]`,
+/// Returns an ellipse overlay placed relative to the center of `bounds` `[left, top, right, bottom]`,
 /// and appends its filter to `group` unless `shared` says it is there already.
 ///
 /// Returns none for an ellipse that a radius rounded to zero at the precision setting makes invisible.
-fn blurred_ellipse(
-    cfg: &BlurredEllipse,
+fn ellipse_overlay(
+    cfg: &EllipseOverlay,
     bounds: [f32; 4],
     fp: u8,
     shared: &mut SharedNames,
@@ -826,7 +827,7 @@ fn blurred_ellipse(
     let geometry = &cfg.ellipse;
     let cx = ((left + right) / 2.0 + f32::from(geometry.cx)).r2p(fp);
     let cy = ((top + bottom) / 2.0 + f32::from(geometry.cy)).r2p(fp);
-    let radii = (f32::from(geometry.rx), f32::from(geometry.ry));
+    let radii = (geometry.rx.f32(), geometry.ry.f32());
     let (rx, ry) = (radii.0.r2p(fp), radii.1.r2p(fp));
     if rx <= 0.0 || ry <= 0.0 {
         log::warn!("leaving out a button overlay ellipse with radii {radii:?} rounded to zero");

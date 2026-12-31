@@ -187,7 +187,7 @@ fn sample(
         snapshot(&mut frames, terminal.screen(), start)?;
     }
     let mut time = start;
-    terminal.replay(
+    terminal.try_replay(
         recording.events.iter().map(|event| event.data.as_str()),
         |index| {
             // Preserve replay order even if timestamps in the recording go backward.
@@ -217,8 +217,7 @@ fn sample(
                     background,
                 },
                 time,
-            )?;
-            Ok(())
+            )
         },
     )?;
 

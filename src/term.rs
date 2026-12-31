@@ -1,10 +1,11 @@
 use std::{
     collections::{HashMap, VecDeque},
+    convert::Infallible,
     io::{self, BufRead},
     time::Duration,
 };
 
-use anyhow::{Context, Result};
+use anyhow::Context;
 use finl_unicode::grapheme_clusters::Graphemes;
 use num_traits::FromPrimitive;
 use portable_pty::CommandBuilder;
@@ -24,7 +25,10 @@ use termwiz::{
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod error;
 mod session;
+
+pub use error::{Error, Result};
 
 /// Options for configuring the terminal.
 #[derive(Debug, Default)]
@@ -78,10 +82,10 @@ fn parse_actions(parser: &mut Parser, bytes: &[u8]) -> Vec<Action> {
 
 /// Separates complete graphemes from prefixes visible at event boundaries.
 /// Controls retain their original positions and end printable runs.
-fn replay_printable_runs(
+fn replay_printable_runs<E>(
     actions: impl Iterator<Item = (usize, Action)>,
-    mut apply: impl FnMut(Option<usize>, Option<Action>, &str) -> Result<()>,
-) -> Result<()> {
+    mut apply: impl FnMut(Option<usize>, Option<Action>, &str) -> Result<(), E>,
+) -> Result<(), E> {
     let is_print = |action: &Action| matches!(action, Action::Print(_) | Action::PrintString(_));
     let mut actions = actions.peekable();
     let mut text = String::new();
@@ -198,9 +202,22 @@ impl Terminal {
     pub fn replay<'a, T>(
         &mut self,
         events: impl ExactSizeIterator<Item = &'a str>,
+        select: impl FnMut(usize) -> Option<T>,
+        mut visit: impl FnMut(T, &Surface, SrgbaTuple, SrgbaTuple),
+    ) {
+        let Ok(()) = self.try_replay(events, select, |sample, screen, fg, bg| {
+            visit(sample, screen, fg, bg);
+            Ok::<_, Infallible>(())
+        });
+    }
+
+    /// Like [`Self::replay`], but stops and returns the first visitor error.
+    pub fn try_replay<'a, T, E>(
+        &mut self,
+        events: impl ExactSizeIterator<Item = &'a str>,
         mut select: impl FnMut(usize) -> Option<T>,
-        mut visit: impl FnMut(T, &Surface, SrgbaTuple, SrgbaTuple) -> Result<()>,
-    ) -> Result<()> {
+        mut visit: impl FnMut(T, &Surface, SrgbaTuple, SrgbaTuple) -> Result<(), E>,
+    ) -> Result<(), E> {
         let mut parser = std::mem::take(&mut self.parser);
         let scrollback_limit = std::mem::replace(&mut self.state.scrollback_limit, 0);
         if let Some((_, primary)) = &mut self.primary_screen {
@@ -218,7 +235,7 @@ impl Terminal {
 
         let mut next_visit = 0;
         let mut sink = io::sink();
-        let mut visit_events = |end, terminal: &Self, prefix: &str| -> Result<()> {
+        let mut visit_events = |end, terminal: &Self, prefix: &str| -> Result<(), E> {
             let mut selections = (next_visit..end).filter_map(&mut select).peekable();
             next_visit = end;
             if selections.peek().is_none() {
@@ -307,7 +324,7 @@ impl Terminal {
         }
     }
 
-    /// Runs a command in the terminal with an optional timeout.
+    /// Runs a command, retaining partial output on [`Error::Timeout`].
     pub fn run(&mut self, mut cmd: CommandBuilder, timeout: Option<Duration>) -> Result<()> {
         for (key, value) in &self.env {
             cmd.env(key, value);

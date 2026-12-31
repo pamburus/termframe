@@ -124,3 +124,53 @@ fn command_uses_pty_output_with_redirected_stdin() {
     assert!(output.contains("pty output"), "{output}");
     assert!(!output.contains("hello"), "{output}");
 }
+
+fn timed_command() -> Termframe {
+    Termframe::new([
+        "--mode",
+        "dark",
+        "--show-command=false",
+        "--window=false",
+        "--timeout",
+        "1",
+        "--",
+        "sh",
+        "-c",
+        "printf partial; exec sleep 10",
+    ])
+    .default_logging()
+}
+
+#[test]
+fn timeout_warns_on_stderr_and_preserves_partial_output() {
+    let (svg, stderr) = timed_command().success();
+    assert!(svg.contains("partial"), "{svg}");
+    assert!(!svg.contains("timed out"), "{svg}");
+    assert!(stderr.contains("command timed out after 1s"), "{stderr}");
+    assert!(stderr.contains("--timeout"), "{stderr}");
+}
+
+#[test]
+fn timeout_preserves_partial_output_when_stderr_is_full() {
+    let (_reader, stderr) = crate::support::termframe::full_pipe();
+    let output = timed_command().recording().stderr(stderr).run();
+    assert!(output.status.success());
+    let svg = String::from_utf8(output.stdout).unwrap();
+    assert!(svg.contains("partial"), "{svg}");
+}
+
+#[test]
+fn failed_spawn_is_not_recovered_as_a_timeout() {
+    let output = Termframe::new([
+        "--mode",
+        "dark",
+        "--",
+        "/nonexistent/termframe-session-test",
+    ])
+    .default_logging()
+    .run();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(!stderr.contains("timed out"), "{stderr}");
+}

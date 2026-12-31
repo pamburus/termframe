@@ -18,6 +18,10 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 /// Error is an error which may occur in the application.
 #[derive(Error, Debug)]
 pub enum Error {
+    /// Terminal capture failed.
+    #[error(transparent)]
+    Terminal(#[from] crate::term::Error),
+
     /// I/O error
     #[error(transparent)]
     Io(#[from] io::Error),

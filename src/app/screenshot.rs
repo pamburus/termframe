@@ -40,6 +40,8 @@ pub enum Source<'a> {
         prompt: Option<&'a str>,
         /// Time limit for the command.
         timeout: Duration,
+        /// Reports a command timeout after the partial screenshot is written.
+        on_timeout: fn(term::Error),
     },
 }
 
@@ -145,6 +147,7 @@ fn run_with<F>(
         env,
     });
 
+    let mut notice = None;
     let title = match source {
         Source::Redirected(reader) => {
             terminal.feed(reader, io::sink())?;
@@ -155,6 +158,7 @@ fn run_with<F>(
             args,
             prompt,
             timeout,
+            on_timeout,
         } => {
             if let Some(prompt) = prompt {
                 let theme: Option<syntax::Theme> = syntax
@@ -173,7 +177,11 @@ fn run_with<F>(
             }
             let mut command = CommandBuilder::new(program);
             command.args(args);
-            terminal.run(command, Some(timeout))?;
+            match terminal.run(command, Some(timeout)) {
+                Ok(()) => {}
+                Err(error @ term::Error::Timeout { .. }) => notice = Some((on_timeout, error)),
+                Err(error) => return Err(error.into()),
+            }
             title.or_else(|| command::to_title(Some(program), args))
         }
     };
@@ -210,7 +218,11 @@ fn run_with<F>(
     let window_title = appearance.visible_title(title.as_deref());
     let fonts = fonts(&content, window_title)?;
     let bytes = encode(appearance, title, fonts, screen)?;
-    publish(output, &bytes)
+    publish(output, &bytes)?;
+    if let Some((report, error)) = notice {
+        report(error);
+    }
+    Ok(())
 }
 
 fn write_png(path: &Path, bytes: &[u8]) -> io::Result<()> {

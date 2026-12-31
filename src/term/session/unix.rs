@@ -5,7 +5,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::Result;
 use nix::{
     errno::Errno,
     fcntl::{FcntlArg, OFlag, fcntl},
@@ -13,7 +12,7 @@ use nix::{
 };
 use portable_pty::{Child, CommandBuilder, ExitStatus, MasterPty, PtyPair, SlavePty};
 
-use super::{PtyIo, StartedPty};
+use super::{PtyIo, Result, StartedPty};
 
 pub(super) fn start(pair: PtyPair, cmd: CommandBuilder) -> Result<StartedPty> {
     let fd = nonblocking(pair.master.as_ref())?;

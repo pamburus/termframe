@@ -3,6 +3,8 @@ use std::{
     io::{self, IsTerminal, stdout},
     process,
     rc::Rc,
+    sync::mpsc::channel,
+    thread,
     time::Duration,
 };
 
@@ -184,6 +186,7 @@ impl App {
                 args: &opt.args,
                 prompt: opt.show_command.then_some(opt.command_prompt.as_str()),
                 timeout: Duration::from_secs(opt.timeout),
+                on_timeout: warn_timeout,
             }
         } else {
             let stdin = io::stdin();
@@ -344,6 +347,17 @@ fn list_assets(items: impl IntoIterator<Item = (String, ItemInfo)>) -> Result<()
             .map(|(origin, group)| (origin, group.map(|x| x.0))),
     )?;
     Ok(())
+}
+
+// A caller may wait for the screenshot before draining stderr. Give the logger
+// a chance to finish without holding up the screenshot on a full pipe.
+fn warn_timeout(error: termframe::term::Error) {
+    let (done, completion) = channel();
+    let _ = thread::Builder::new().spawn(move || {
+        log::warn!("{error}. Output may be incomplete. Increase --timeout to allow more time.");
+        let _ = done.send(());
+    });
+    let _ = completion.recv_timeout(Duration::from_millis(250));
 }
 
 /// Bootstraps the application settings

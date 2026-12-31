@@ -400,7 +400,12 @@ pub(super) fn paint(
         .font
         .family
         .iter()
-        .filter(|family| !trim || used.clone().any(|face| &face.family == *family));
+        // Viewers may block embedded fonts even when they cover every glyph.
+        .filter(|family| {
+            !trim
+                || family.eq_ignore_ascii_case("monospace")
+                || used.clone().any(|face| &face.family == *family)
+        });
     let font_family_list = xml_text(&css_family_list(families), "font family", "").into_owned();
 
     Ok((

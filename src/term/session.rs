@@ -284,6 +284,10 @@ fn wait_for_child(
         if stop.recv_timeout(interval).is_ok()
             || timeout.is_some_and(|limit| start.elapsed() >= limit)
         {
+            // The child may have exited while we waited for a stop request or deadline.
+            if let Some(status) = imp::poll_child_exit(child)? {
+                return Ok(status);
+            }
             // Only this thread reaps the child, so its PID is still reserved here.
             let _ = child.kill();
             return child.wait();

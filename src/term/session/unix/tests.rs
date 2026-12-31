@@ -127,6 +127,7 @@ fn released_writer_stops_on_backpressure_without_polling() {
     let io = PtyIo {
         child: Box::new(super::super::tests::ChildProbe {
             calls: Vec::new(),
+            exit_on_second_poll: false,
             kill_result: Ok(()),
         }),
         input: Box::new(io::empty()),

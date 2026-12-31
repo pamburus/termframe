@@ -164,6 +164,7 @@ fn shutdown_handles_missing_response_results_and_preserves_wait_errors() {
 pub(super) struct ChildProbe {
     pub(super) calls: Vec<&'static str>,
     pub(super) kill_result: io::Result<()>,
+    pub(super) exit_on_second_poll: bool,
 }
 
 impl ChildKiller for ChildProbe {
@@ -180,7 +181,8 @@ impl ChildKiller for ChildProbe {
 impl Child for ChildProbe {
     fn try_wait(&mut self) -> io::Result<Option<portable_pty::ExitStatus>> {
         self.calls.push("try_wait");
-        Ok(None)
+        Ok((self.exit_on_second_poll && self.calls.len() == 2)
+            .then(|| portable_pty::ExitStatus::with_exit_code(0)))
     }
 
     fn wait(&mut self) -> io::Result<portable_pty::ExitStatus> {
@@ -209,6 +211,7 @@ fn writer_acquisition_failure_reaps_the_spawned_child() {
     ] {
         let mut child = ChildProbe {
             calls: Vec::new(),
+            exit_on_second_poll: false,
             kill_result,
         };
         let Err(error) = acquire_writer(&mut child, || Err(anyhow!("writer unavailable"))) else {
@@ -256,6 +259,7 @@ fn response_failure_stops_a_child_waiting_for_a_reply() {
 
     let mut child = ChildProbe {
         calls: Vec::new(),
+        exit_on_second_poll: false,
         kill_result: Ok(()),
     };
     writer.write_all(b"reply").unwrap();
@@ -327,4 +331,22 @@ fn successful_response_result_waits_for_transport_drop() {
         .recv_timeout(Duration::from_secs(2))
         .unwrap()
         .unwrap();
+}
+
+#[test]
+fn exit_during_stop_wait_takes_precedence_over_signaling() {
+    for timeout in [Some(Duration::ZERO), None] {
+        let (stop, requests) = channel();
+        if timeout.is_none() {
+            stop.send(()).unwrap();
+        }
+        let mut child = ChildProbe {
+            calls: Vec::new(),
+            kill_result: Ok(()),
+            exit_on_second_poll: true,
+        };
+        let status = wait_for_child(&mut child, timeout, &requests).unwrap();
+        assert_eq!(child.calls, ["try_wait", "try_wait"]);
+        assert!(status.success());
+    }
 }

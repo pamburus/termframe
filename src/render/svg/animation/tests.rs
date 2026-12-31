@@ -439,19 +439,24 @@ fn still_and_animated_svg_embed_faces_in_their_respective_priority_order() {
 fn still_and_animated_svg_trim_only_fully_embedded_terminal_text() {
     let options = test_render_options();
     let embedded = "data:font/woff2;base64,QUJD";
-    let full = "First, Unused, Last";
+    let full = "First, Unused, Last, MonoSpace";
     for (text, last_url, covers_space, expected) in [
-        ("BA", embedded, false, "First, Last"),
-        ("B", embedded, false, "Last"),
+        ("BA", embedded, false, "First, Last, MonoSpace"),
+        ("B", embedded, false, "Last, MonoSpace"),
         (" \x1b[31mA", embedded, false, full),
         (" \x1b[31mB", embedded, true, full),
-        (" \x1b[31mA", embedded, true, "First"),
+        (" \x1b[31mA", embedded, true, "First, MonoSpace"),
         ("BA", "last.woff2", false, full),
         ("BA?", embedded, false, full),
     ] {
         let capture = capture_events(&[(0.0, text), (0.2, "\r\x1b[2KA")]);
         let mut font = test_font();
-        font.family = vec!["First".into(), "Unused".into(), "Last".into()];
+        font.family = vec![
+            "First".into(),
+            "Unused".into(),
+            "Last".into(),
+            "MonoSpace".into(),
+        ];
         let face = |family: &str, url: &str, letter| render::FontFace {
             family: family.into(),
             weight: render::FontWeight::Normal,
@@ -475,7 +480,7 @@ fn still_and_animated_svg_trim_only_fully_embedded_terminal_text() {
         let attribute = format!(r#"font-family="{expected}""#);
         assert!(still.contains(&attribute));
         assert!(animation.contains(&attribute));
-        assert!(animation.contains(r#"font-family="First""#));
+        assert!(animation.contains(r#"font-family="First, MonoSpace""#));
     }
 }
 

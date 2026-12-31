@@ -7,48 +7,9 @@ use crate::{
     render::{DrawingOptions, Padding},
 };
 
-/// Returns the document with its ids given a prefix unique to it, so that documents placed in the
-/// same page, such as dark and light variants, do not refer to each other's elements.
-pub(crate) fn resolve_ids(doc: &str) -> String {
-    debug_assert!(
-        doc.chars()
-            .all(|c| is_xml_char(c) || ID_PREFIX.starts_with(c)),
-        "text written without dropping the characters XML does not allow"
-    );
-    let prefix = format!("tf{:08x}-", fnv1a(doc.as_bytes()) as u32);
-    debug_assert_eq!(prefix.len(), RESOLVED_PREFIX_LEN);
-    doc.replace(ID_PREFIX, &prefix)
-}
-
-/// Length of the prefix that [`resolve_ids`] gives the ids.
-const RESOLVED_PREFIX_LEN: usize = "tf00000000-".len();
-
-/// Returns the length the text will have once [`resolve_ids`] has given its ids their prefix.
-pub fn resolved_len(text: &str) -> usize {
-    text.len() + text.matches(ID_PREFIX).count() * (RESOLVED_PREFIX_LEN - ID_PREFIX.len())
-}
-
-/// Placeholder for the prefix of element ids, replaced once the whole document is known.
-///
-/// It is a character XML does not allow, and [`xml_text`] drops such characters from every text
-/// written into the document, so it appears nowhere else.
-const ID_PREFIX: &str = "\u{1}";
-
-/// Returns the id of an element with the given name.
-pub(crate) fn id(name: &str) -> String {
-    format!("{ID_PREFIX}{name}")
-}
-
 /// Returns a reference to the element with the given name.
 pub(super) fn url(name: &str) -> String {
-    format!("url(#{})", id(name))
-}
-
-/// Returns the 64-bit FNV-1a hash of the data, which stays the same across builds and platforms.
-pub(super) fn fnv1a(data: &[u8]) -> u64 {
-    data.iter().fold(0xcbf29ce484222325, |hash, &byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
-    })
+    format!("url(#{name})")
 }
 
 /// Returns the text with each character XML 1.0 does not allow, which no escaping can represent,

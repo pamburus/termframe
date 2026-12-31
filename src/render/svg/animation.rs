@@ -20,10 +20,7 @@ use crate::{
     animation::{Capture, CapturedPlayback, Playback},
     render::{
         self,
-        artwork::{
-            Composer,
-            resources::{background_opacity, id, resolve_ids},
-        },
+        artwork::{Composer, resources::background_opacity},
     },
 };
 
@@ -111,7 +108,7 @@ pub fn render_paint_playback(
     let mut documents: Vec<_> = frames.iter_mut().map(|frame| &mut frame.document).collect();
     share_paths(&mut documents, &mut definitions);
     let document = assemble(frames, timing, &faces, definitions, window, background)?;
-    Ok(resolve_ids(&document))
+    Ok(document)
 }
 
 /// A frame rendered into a document of its own.
@@ -167,7 +164,7 @@ struct SharedArtwork {
 impl SharedDefinitions for SharedArtwork {
     fn share(&mut self, group: element::Group) -> element::Use {
         let (index, inserted) = self.groups.insert_full(group.to_string());
-        let id = id(&format!("a{index:x}"));
+        let id = format!("a{index:x}");
         if inserted {
             self.definitions.append(group.set("id", id.as_str()));
         }
@@ -215,7 +212,7 @@ impl SharedArtwork {
 
     /// Defines the window painted once around crossfading frames.
     fn crossfade_window(&mut self, window: WindowLayers) -> AnimationWindow {
-        let window = window.into_shared(&id(WINDOW_INTERIOR));
+        let window = window.into_shared(WINDOW_INTERIOR);
         let backdrop = self.share(window.backdrop);
         let overlay = self.share(window.overlay);
         self.definitions.append(window.viewport.clip);
@@ -278,19 +275,15 @@ fn assemble(
     if !faces.is_empty() {
         let _ = writeln!(out, "{}", element::Style::new(faces.join("\n")));
     }
-    // The names get the document's prefix, so that animations inlined into one page keep their own
-    // styles and timelines.
-    let frame_class = id("frame");
-    let crossfade_class = id("crossfade");
     out.push_str("<style>\n");
     let _ = writeln!(
         out,
-        ".{frame_class}{{opacity:0;visibility:hidden;pointer-events:none}}"
+        ".frame{{opacity:0;visibility:hidden;pointer-events:none}}"
     );
     if crossfade.is_some() {
         let _ = writeln!(
             out,
-            ".{crossfade_class}{{isolation:isolate}}.{crossfade_class}>.{frame_class}{{mix-blend-mode:plus-lighter}}"
+            ".crossfade{{isolation:isolate}}.crossfade>.frame{{mix-blend-mode:plus-lighter}}"
         );
     }
     for (index, end) in bounds.iter().enumerate() {
@@ -307,7 +300,7 @@ fn assemble(
     }
     let _ = writeln!(
         out,
-        "@media (prefers-reduced-motion: reduce){{.{frame_class}{{animation:none !important;visibility:hidden;pointer-events:none}}.{frame_class}:last-of-type{{opacity:1;visibility:visible;pointer-events:auto}}}}"
+        "@media (prefers-reduced-motion: reduce){{.frame{{animation:none !important;visibility:hidden;pointer-events:none}}.frame:last-of-type{{opacity:1;visibility:visible;pointer-events:auto}}}}"
     );
     out.push_str("</style>\n");
 
@@ -326,13 +319,13 @@ fn assemble(
         let _ = writeln!(out, "{rectangle}");
     }
     if crossfade.is_some() {
-        let _ = writeln!(out, "<g class=\"{crossfade_class}\">");
+        let _ = writeln!(out, "<g class=\"crossfade\">");
     }
     for (index, frame) in frames.into_iter().enumerate() {
         let scope = frame_scope(index);
         let _ = writeln!(
             out,
-            "<g class=\"{frame_class} {scope}\" style=\"animation:{} {total}s {timing} infinite\">",
+            "<g class=\"frame {scope}\" style=\"animation:{} {total}s {timing} infinite\">",
             keyframes_name(index),
         );
         if let Some(rectangle) = background
@@ -374,12 +367,12 @@ fn keyframes(index: usize, count: usize, start: f64, end: f64) -> String {
 
 /// Returns the class of the frame with the given index.
 fn frame_scope(index: usize) -> String {
-    id(&format!("anim-frame-{index}"))
+    format!("anim-frame-{index}")
 }
 
 /// Returns the name of the keyframes of the frame with the given index.
 fn keyframes_name(index: usize) -> String {
-    id(&format!("f{index}"))
+    format!("f{index}")
 }
 
 #[cfg(test)]

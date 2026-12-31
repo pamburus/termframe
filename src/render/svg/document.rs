@@ -2,7 +2,7 @@ use svgkit::node::element;
 use termwiz::surface::Surface;
 
 use super::{Result, SvgRenderer, font::collect_font_faces, warn_unresolved};
-use crate::render::artwork::{StillArtwork, resources::resolve_ids};
+use crate::render::artwork::StillArtwork;
 
 impl SvgRenderer {
     /// Composes a standalone SVG and writes it to the supplied destination.
@@ -34,8 +34,6 @@ impl SvgRenderer {
             }
             palette_rules += &faces.join("\n");
         }
-        Ok(resolve_ids(
-            &document.add(element::Style::new(palette_rules)).to_string(),
-        ))
+        Ok(document.add(element::Style::new(palette_rules)).to_string())
     }
 }

@@ -791,28 +791,28 @@ fn render_with_background_opacity(opacity: f32, window: bool) -> String {
     render_with_options(opacity, window, |_| {})
 }
 
-/// Renders a line of text with a shadow in the light mode, changed by `configure`,
-/// with the prefix of the element ids removed.
+/// Renders a line of text with a shadow in the light mode, changed by `configure`.
 fn render_with_options(
     opacity: f32,
     window: bool,
     configure: impl FnOnce(&mut PaintOptions),
 ) -> String {
-    without_id_prefix(&render_with_shadow(opacity, window, Mode::Light, configure))
+    render_with_shadow(opacity, window, Mode::Light, "ab", configure)
 }
 
-/// Renders a line of text with a shadow in `mode`, changed by `configure`, keeping the prefix of the element ids.
+/// Renders a line of text with a shadow in `mode`, changed by `configure`.
 fn render_with_shadow(
     opacity: f32,
     window: bool,
     mode: Mode,
+    text: &str,
     configure: impl FnOnce(&mut PaintOptions),
 ) -> String {
     let mut attrs = CellAttributes::default();
     attrs.set_background(ColorAttribute::PaletteIndex(1));
 
     let mut surface = Surface::new(8, 1);
-    surface.add_change(Change::Text("ab".into()));
+    surface.add_change(Change::Text(text.into()));
     surface.add_change(Change::AllAttributes(attrs));
     surface.add_change(Change::Text("cd".into()));
 
@@ -835,26 +835,6 @@ fn render_with_shadow(
     String::from_utf8(output).unwrap()
 }
 
-/// Returns the prefix the document gives its element ids.
-fn id_prefix(svg: &str) -> &str {
-    let start = svg.find(r#"id="tf"#).expect("no prefixed id") + 4;
-    let prefix = &svg[start..start + 11];
-    assert!(
-        prefix[2..10].bytes().all(|b| b.is_ascii_hexdigit()) && prefix.ends_with('-'),
-        "{prefix}"
-    );
-    prefix
-}
-
-/// Returns the document with the prefix of its element ids removed.
-fn without_id_prefix(svg: &str) -> String {
-    if svg.contains(r#"id="tf"#) {
-        svg.replace(id_prefix(svg), "")
-    } else {
-        svg.to_string()
-    }
-}
-
 /// Returns whether the text has only characters XML 1.0 allows.
 fn is_xml_text(text: &str) -> bool {
     text.chars().all(|c| {
@@ -864,7 +844,7 @@ fn is_xml_text(text: &str) -> bool {
 
 #[test]
 fn test_render_ids_unique_per_document() {
-    let render = |mode| render_with_shadow(0.5, true, mode, |_| {});
+    let render = |mode| render_with_shadow(0.5, true, mode, "ab", |_| {});
     let ids = |svg: &str| -> Vec<String> {
         svg.split(r#" id=""#)
             .skip(1)
@@ -874,24 +854,18 @@ fn test_render_ids_unique_per_document() {
     let dark = render(Mode::Dark);
     let light = render(Mode::Light);
 
-    // Dark and light variants placed in one page do not share any id.
-    let (dark_ids, light_ids) = (ids(&dark), ids(&light));
-    let prefix = id_prefix(&dark);
-    for name in ["shadow", "shadow-mask", "header"] {
-        assert!(dark_ids.contains(&format!("{prefix}{name}")), "{dark}");
-    }
-    let shared: Vec<_> = dark_ids
-        .iter()
-        .filter(|id| light_ids.contains(id))
-        .collect();
-    assert!(shared.is_empty(), "shared ids: {shared:?}");
-
-    // Every id in a document has its prefix, and every reference points to an id in the same document.
+    let edited = render_with_shadow(0.5, true, Mode::Dark, "xy", |_| {});
+    assert_ne!(edited, dark);
+    assert_eq!(ids(&edited), ids(&dark));
     for svg in [&dark, &light] {
-        let prefix = id_prefix(svg);
         assert!(is_xml_text(svg), "{svg}");
         let ids = ids(svg);
-        assert!(ids.iter().all(|id| id.starts_with(prefix)), "{svg}");
+        for name in ["shadow", "shadow-mask", "header"] {
+            assert!(ids.iter().any(|id| id == name), "{svg}");
+        }
+        for (i, id) in ids.iter().enumerate() {
+            assert!(!ids[..i].contains(id), "{id}");
+        }
         let references: Vec<_> = svg
             .split("url(#")
             .skip(1)
@@ -1310,8 +1284,6 @@ fn test_make_buttons_overlay_per_mode() {
         "{dark}"
     );
 
-    // Different blurs get different ids, so both modes can be in one document.
-    assert_ne!(url_ids(&light, "filter"), filters);
     // The same shape gets the same clip in both modes.
     assert_eq!(url_ids(&light, "clip-path"), url_ids(&dark, "clip-path"));
 }

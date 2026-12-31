@@ -137,7 +137,7 @@ pub(super) fn paint(
 
     let mut used_font_faces = HashSet::new();
     let mut has_padding = false;
-    let mut covered = true;
+    let mut can_trim = cfg.trim_font_families;
 
     let mut group = element::Group::new();
 
@@ -321,7 +321,7 @@ pub(super) fn paint(
                                 "using font face #{i:02} because it is required at least by character {ch:?} with weight={weight:?} style={style:?}",
                             );
                         }
-                        covered = covered && family_covers_glyph(&opt.font, i, ch, weight, style);
+                        can_trim = can_trim && family_covers_glyph(&opt.font, i, ch, weight, style);
                         let face = &opt.font.faces[i];
                         // An earlier family may be installed at the point of display.
                         if !face.metrics_match || opt.font.family.first() != Some(&face.family) {
@@ -389,7 +389,7 @@ pub(super) fn paint(
             used_font_faces.contains(&i)
                 && family_covers_glyph(&opt.font, i, ' ', default_weight, FontStyle::Normal)
         });
-    let trim = covered
+    let trim = can_trim
         && padding_covered
         && unresolved.is_empty()
         && !used_font_faces.is_empty()

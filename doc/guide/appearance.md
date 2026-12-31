@@ -25,6 +25,17 @@ Embed fonts for readers without network access. Subsetting includes only the gly
 termframe --embed-fonts --subset-fonts -o version.svg -- termframe --version
 ```
 
+When embedded fonts cover the terminal text, termframe can omit unused font
+families from the SVG. It keeps the configured `monospace` fallback. If your
+viewer blocks embedded fonts, keep the full fallback list in its original
+order with this setting in your [configuration file](configuration.md).
+It applies to still and animated SVGs without embedding extra font files.
+
+```toml
+[rendering.svg]
+trim-font-families = false
+```
+
 ## Custom themes and windows
 
 Create these subfolders in your [user configuration folder](configuration.md#configuration-folders). Copy an example, edit it and select it by name.

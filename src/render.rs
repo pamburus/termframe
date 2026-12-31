@@ -95,6 +95,7 @@ pub struct DrawingOptions {
     pub builtin_glyphs: bool,
     pub stroke: Option<Number>,
     pub precision: u8,
+    pub trim_font_families: bool,
     pub var_palette: bool,
     pub window: WindowOptions,
 }
@@ -118,6 +119,7 @@ impl From<&Settings> for DrawingOptions {
             builtin_glyphs: settings.rendering.builtin_glyphs,
             stroke: settings.rendering.svg.stroke,
             precision: settings.rendering.svg.precision,
+            trim_font_families: settings.rendering.svg.trim_font_families,
             var_palette: settings.rendering.svg.var_palette,
             window: WindowOptions {
                 enabled: settings.window.enabled,

@@ -886,3 +886,56 @@ fn animated_svg_embeds_fonts_only_when_used_by_terminal_text() {
     );
     assert!(render("A").contains("font-family: Fixture Mono;"));
 }
+
+#[test]
+fn svg_font_family_trimming_respects_configuration_in_stills_and_animations() {
+    let fixture = std::fs::read(repo_file("assets/test/input/fonts/FixtureText.woff2")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("fonts.toml");
+    let input = dir.path().join("text");
+    std::fs::write(&input, "hello").unwrap();
+    for (trim, expected) in [
+        (true, "FixtureText, monospace"),
+        (
+            false,
+            "FixtureText, FixtureIcons, FixtureBraille, monospace",
+        ),
+    ] {
+        std::fs::write(
+            &config,
+            format!(
+                r#"
+[font]
+family = ["FixtureText", "FixtureIcons", "FixtureBraille", "monospace"]
+[rendering.svg]
+embed-fonts = true
+trim-font-families = {trim}
+"#
+            ),
+        )
+        .unwrap();
+        let command =
+            || Termframe::new(["--mode", "dark", "--window=false", "--config"]).arg(&config);
+        let still = command().stdin_file(&input).stdout();
+        let animation = command()
+            .arg("--cast")
+            .arg(repo_file("assets/test/input/cast/basic.cast"))
+            .arg("-o")
+            .arg("-")
+            .stdout();
+        for svg in [still, animation] {
+            let families = svg
+                .split("font-family=\"")
+                .skip(1)
+                .map(|s| s.split('"').next().unwrap())
+                .collect::<Vec<_>>();
+            assert!(!families.is_empty());
+            for family in families {
+                assert_eq!(family, expected);
+            }
+            assert_eq!(svg.matches("@font-face").count(), 1);
+            assert!(svg.contains("font-family: FixtureText;"));
+            assert_eq!(embedded_font_bytes(&svg), fixture);
+        }
+    }
+}

@@ -164,6 +164,7 @@ pub(super) fn test_drawing() -> DrawingOptions {
         builtin_glyphs: true,
         stroke: Some(0.025.into()),
         precision: 3,
+        trim_font_families: true,
         var_palette: false,
         window: crate::render::WindowOptions {
             enabled: true,

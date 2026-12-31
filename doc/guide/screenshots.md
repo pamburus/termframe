@@ -65,3 +65,52 @@ Use a private directory for sensitive screenshots. Allow file creation and repla
 * Unix mode bits carry over. Ownership and access control lists follow the rules for new files.
 * On Windows, staged images inherit directory permissions. A read-only destination can prevent replacement.
 * If a process is killed, remove any leftover `.termframe-*` staging directory only after the process exits.
+
+## Embed SVGs in HTML
+
+Open a standalone SVG directly. It needs no wrapper. For ordinary HTML pages,
+use an image for each screenshot or recording.
+
+```html
+<img src="terminal.svg" alt="Terminal showing the build results">
+```
+
+An SVG loaded as an image cannot fetch external resources. If the viewer
+might lack a required font, generate the SVG with `--embed-fonts`. For a
+custom font, set `family` and `files` in a `[[fonts]]` entry first. A family
+name alone gives termframe no file to embed. Add `--subset-fonts` to
+include only the glyphs you need.
+
+For inline SVG, **give each image its own shadow root**. These two hosts
+use Declarative Shadow DOM and require no JavaScript. Replace each sample
+`<svg>…</svg>` with a complete termframe SVG, omitting any XML declaration.
+
+```html
+<div>
+  <template shadowrootmode="open">
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="40">
+      <rect width="200" height="40" fill="#282c34"/>
+      <text x="12" y="25" fill="#dcdfe4" font-family="monospace">$ echo dark</text>
+    </svg>
+  </template>
+</div>
+<div>
+  <template shadowrootmode="open">
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="40">
+      <rect width="200" height="40" fill="#fafafa"/>
+      <text x="12" y="25" fill="#383a42" font-family="monospace">$ echo light</text>
+    </svg>
+  </template>
+</div>
+```
+
+Chromium and Firefox may ignore `@font-face` inside a shadow root and
+display a fallback font. For reliable custom fonts, declare `@font-face`
+in the page stylesheet or use `<img>` with embedded fonts.
+
+If your page pastes multiple SVGs into the same DOM tree, move each into
+a separate host as shown above or switch to `<img>` before regenerating
+them. Sharing a tree is unsupported. SVGs reuse local IDs, classes and
+keyframe names. A wrapping `<div>`, a nested `<svg>` or CSS `@scope` alone
+cannot isolate fragment references and keyframes. Font family names stay
+shared, so use the same font for a given family across the page.

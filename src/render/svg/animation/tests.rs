@@ -16,12 +16,9 @@ use crate::{
     theme::Theme,
 };
 
-/// Assembles the frames, with the placeholder of the name prefix removed, so assertions can use the
-/// plain names.
 fn assemble(frames: &[RenderedSvg], durations: &[f64]) -> Result<String> {
     let playback = Playback::new(frames.len(), durations, 0.0)?;
     super::assemble(frames.to_vec(), &playback, &[], None, None, None)
-        .map(|svg| svg.replace(&id(""), ""))
 }
 
 fn frame(width: f32, height: f32, body: &str) -> RenderedSvg {
@@ -212,7 +209,7 @@ fn render_capture_uses_each_frames_colors() {
             options.window.shadow.enabled = true;
             options.drawing.background_opacity = 0.5.into();
             options.crossfade = crossfade;
-            let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+            let svg = render(&capture, &options, test_font()).unwrap();
             let frames = frame_parts(&svg);
 
             assert_eq!(frames.len(), 3);
@@ -290,7 +287,7 @@ fn render_capture_renders_window_title() {
 fn render_capture_renders_full_pipeline() {
     let capture = capture_events(&[(0.0, "hello"), (1.0, "world")]);
     let options = test_render_options();
-    let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+    let svg = render(&capture, &options, test_font()).unwrap();
 
     assert_eq!(frame_parts(&svg).len(), 2);
     assert!(svg.contains("hello"));
@@ -299,10 +296,7 @@ fn render_capture_renders_full_pipeline() {
     assert!(svg.contains("animation:f0 2s"));
     assert!(svg.contains("font-family=\"monospace\""));
     assert_well_formed(&svg);
-    assert_eq!(
-        plain_names(&render(&capture, &options, test_font()).unwrap()),
-        svg
-    );
+    assert_eq!(render(&capture, &options, test_font()).unwrap(), svg);
 }
 
 #[test]
@@ -321,7 +315,7 @@ fn render_capture_honors_start_time() {
         },
     )
     .unwrap();
-    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+    let svg = render(&capture, &test_render_options(), test_font()).unwrap();
 
     assert_eq!(frame_parts(&svg).len(), 2);
     assert!(svg.contains("two"));
@@ -331,7 +325,7 @@ fn render_capture_honors_start_time() {
 #[test]
 fn render_capture_handles_empty_recording() {
     let capture = capture_events(&[]);
-    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+    let svg = render(&capture, &test_render_options(), test_font()).unwrap();
 
     assert_eq!(frame_parts(&svg).len(), 1);
     assert_well_formed(&svg);
@@ -347,7 +341,7 @@ fn assemble_rejects_overflowing_durations() {
 #[test]
 fn render_capture_uses_each_frames_foreground() {
     let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]10;#00ff00\x07"), (0.4, "B")]);
-    let svg = plain_names(&render(&capture, &test_render_options(), test_font()).unwrap());
+    let svg = render(&capture, &test_render_options(), test_font()).unwrap();
     let frames = frame_parts(&svg);
 
     assert_eq!(frames.len(), 3);
@@ -366,7 +360,7 @@ fn render_capture_scopes_var_palette_per_frame() {
         (0.2, "\x1b]11;#ff0000\x07\x1b]10;#00ff00\x07"),
         (0.4, "B"),
     ]);
-    let svg = plain_names(&render(&capture, &options, test_font()).unwrap());
+    let svg = render(&capture, &options, test_font()).unwrap();
     let frames = frame_parts(&svg);
 
     assert_eq!(frames.len(), 3);
@@ -576,7 +570,7 @@ fn render_capture_shares_font_faces_without_rewriting_urls() {
             chars: Rc::new(render::CharSetFn::new(|_| true)),
             metrics_match: true,
         });
-        let svg = plain_names(&render(&capture, &test_render_options(), font).unwrap());
+        let svg = render(&capture, &test_render_options(), font).unwrap();
         assert_eq!(svg.matches("@font-face").count(), 1);
         assert_eq!(svg.matches(url).count(), 1);
         assert!(svg.find("@font-face").unwrap() < svg.find("<g class=\"frame").unwrap());
@@ -655,7 +649,7 @@ fn render_capture_shares_window_artwork_and_unchanged_rows() {
             .count(),
         3
     );
-    for attribute in ["clip-path", "filter", "href"] {
+    for attribute in ["clip-path", "filter", "mask", "href"] {
         for value in document
             .descendants()
             .filter_map(|node| node.attribute(attribute))
@@ -679,7 +673,7 @@ fn render_capture_shares_window_artwork_and_unchanged_rows() {
             .count(),
         2
     );
-    assert!(plain_names(&result).contains(".frame:last-of-type{opacity:1;visibility:visible"));
+    assert!(result.contains(".frame:last-of-type{opacity:1;visibility:visible"));
 }
 
 #[test]
@@ -707,7 +701,7 @@ fn window_overlay<'a>(document: &'a roxmltree::Document<'a>) -> roxmltree::Node<
         .descendants()
         .find(|node| {
             node.attribute("clip-path")
-                .is_some_and(|clip| clip.ends_with("-anim-window-interior)"))
+                .is_some_and(|clip| clip == "url(#anim-window-interior)")
         })
         .unwrap();
     let overlay = interior.next_sibling_element().unwrap();
@@ -738,7 +732,7 @@ fn crossfade_paints_the_window_divider_above_the_terminal() {
         .descendants()
         .find(|node| {
             node.attribute("clip-path")
-                .is_some_and(|clip| clip.ends_with("-anim-window-interior)"))
+                .is_some_and(|clip| clip == "url(#anim-window-interior)")
         })
         .unwrap();
     let divider = window_overlay(&document)

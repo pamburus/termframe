@@ -2,7 +2,7 @@
 
 use std::{fs, path::Path};
 
-use super::{FIXTURE, cast_command, command, plain_names};
+use super::{FIXTURE, cast_command, command};
 use crate::support::termframe::repo_file;
 
 #[test]
@@ -90,7 +90,7 @@ fn record_streams_v3_to_svg_with_playback_options() {
     .run();
     let status = String::from_utf8(output.stderr).unwrap();
     assert!(output.status.success(), "{status}");
-    let svg = plain_names(&String::from_utf8(output.stdout).unwrap());
+    let svg = String::from_utf8(output.stdout).unwrap();
     assert!(svg.starts_with("<?xml "));
     assert!(status.contains("::: Started termframe recording session with asciinema"));
     assert!(status.contains("::: SVG output: stdout"));

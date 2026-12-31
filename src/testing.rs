@@ -82,12 +82,3 @@ pub fn capture_events(events: &[(f64, &str)]) -> Capture {
 pub fn assert_well_formed(svg: &str) {
     roxmltree::Document::parse(svg).unwrap_or_else(|error| panic!("invalid SVG: {error}"));
 }
-
-/// Returns the rendered SVG with the prefix of its names removed, so assertions can use the plain
-/// names.
-pub fn plain_names(svg: &str) -> String {
-    let start = svg.find("@keyframes ").expect("keyframes") + "@keyframes ".len();
-    let prefix = &svg[start..start + "tf00000000-".len()];
-    assert!(prefix.starts_with("tf") && prefix.ends_with('-'), "{svg}");
-    svg.replace(prefix, "")
-}

@@ -209,13 +209,11 @@ fn cast_validates_input_mode_and_idle_limit() {
     assert_eq!(rounded, svg);
     let error = cast_command(&fixture, &["--max-idle", "3600.000000001"]).error();
     assert!(error.contains("must be at most 3600 seconds"), "{error}");
-    let svg = plain_names(
-        &cast_command(
-            &fixture,
-            &["--max-idle", "0.01", "--fps", &Fps::MAX.to_string()],
-        )
-        .stdout(),
-    );
+    let svg = cast_command(
+        &fixture,
+        &["--max-idle", "0.01", "--fps", &Fps::MAX.to_string()],
+    )
+    .stdout();
     assert!(svg.contains("animation:f0 0.02s"));
     for fps in ["0", &(Fps::MAX + 1.0).to_string()] {
         let error = cast_command(&fixture, &["--fps", fps]).error();
@@ -232,14 +230,13 @@ fn cast_validates_input_mode_and_idle_limit() {
 #[test]
 fn cast_applies_start_time_and_max_idle() {
     let fixture = repo_file(FIXTURE);
-    let svg =
-        plain_names(&cast_command(&fixture, &["--start-at", "0.5", "--max-idle", "0.25"]).stdout());
+    let svg = cast_command(&fixture, &["--start-at", "0.5", "--max-idle", "0.25"]).stdout();
     assert!(svg.contains("animation:f0 0.25s"));
     assert!(!svg.contains("animation:f1"));
     assert!(svg.contains("hello"));
     assert!(svg.contains("world"));
 
-    let svg = plain_names(&cast_command(&fixture, &["--fps", "1"]).stdout());
+    let svg = cast_command(&fixture, &["--fps", "1"]).stdout();
     assert_eq!(svg.matches("style=\"animation:").count(), 2);
     assert!(svg.contains("animation:f0 2s"));
     assert!(svg.contains("hello"));
@@ -254,18 +251,15 @@ fn cast_takes_animation_settings_from_the_config() {
     let config = config.to_str().unwrap();
     let fixture = repo_file(FIXTURE);
 
-    let svg =
-        plain_names(&cast_command(&fixture, &["--config", config, "--start-at", "0.5"]).stdout());
+    let svg = cast_command(&fixture, &["--config", config, "--start-at", "0.5"]).stdout();
     assert!(svg.contains("animation:f0 0.25s"), "{svg}");
 
     // The command line overrides the configuration.
-    let svg = plain_names(
-        &cast_command(
-            &fixture,
-            &["--config", config, "--start-at", "0.5", "--max-idle", "0.5"],
-        )
-        .stdout(),
-    );
+    let svg = cast_command(
+        &fixture,
+        &["--config", config, "--start-at", "0.5", "--max-idle", "0.5"],
+    )
+    .stdout();
     assert!(svg.contains("animation:f0 0.5s"), "{svg}");
 }
 
@@ -316,7 +310,7 @@ fn cast_samples_at_twenty_fps_by_default() {
         ),
     )
     .unwrap();
-    let svg = plain_names(&cast_command(&path, &[]).stdout());
+    let svg = cast_command(&path, &[]).stdout();
     assert!(svg.contains("animation:f0 1.05s"));
     assert!(svg.contains("ABC"));
 }
@@ -339,11 +333,9 @@ fn cast_starts_at_an_exact_fractional_timestamp() {
 
 #[test]
 fn cast_renders_v3_from_stdin() {
-    let svg = plain_names(
-        &command(&["--cast", "-", "--start-at", "0.25"])
-            .stdin_file("assets/test/input/cast/basic-v3.cast")
-            .stdout(),
-    );
+    let svg = command(&["--cast", "-", "--start-at", "0.25"])
+        .stdin_file("assets/test/input/cast/basic-v3.cast")
+        .stdout();
     assert!(svg.contains("hello"));
     assert!(svg.contains("world"));
     assert!(svg.contains("animation:f0 1.25s"));
@@ -371,26 +363,23 @@ fn cast_drops_invalid_xml_characters_from_rendered_text() {
 #[test]
 fn cast_crossfade_is_opt_in_and_keeps_the_window_static() {
     let fixture = repo_file(FIXTURE);
-    let cut = plain_names(&cast_command(&fixture, &["--window=true"]).stdout());
-    let zero =
-        plain_names(&cast_command(&fixture, &["--window=true", "--crossfade", "0.0"]).stdout());
+    let cut = cast_command(&fixture, &["--window=true"]).stdout();
+    let zero = cast_command(&fixture, &["--window=true", "--crossfade", "0.0"]).stdout();
     assert_eq!(cut, zero);
 
-    let blend = plain_names(
-        &cast_command(
-            &fixture,
-            &[
-                "--window=true",
-                "--fps",
-                "10",
-                "--crossfade",
-                "1.0",
-                "--background-opacity",
-                "0.5",
-            ],
-        )
-        .stdout(),
-    );
+    let blend = cast_command(
+        &fixture,
+        &[
+            "--window=true",
+            "--fps",
+            "10",
+            "--crossfade",
+            "1.0",
+            "--background-opacity",
+            "0.5",
+        ],
+    )
+    .stdout();
     let interior = "clip-path=\"url(#anim-window-interior)\"";
     assert!(blend.contains(interior));
     // One window shadow, shared by the frames.
@@ -425,33 +414,27 @@ fn cast_crossfade_is_opt_in_and_keeps_the_window_static() {
     assert!(!blend.contains("@keyframes anim-background"));
     assert!(blend.contains("prefers-reduced-motion"));
 
-    let windowless = plain_names(&cast_command(&fixture, &["--crossfade", "0.5"]).stdout());
+    let windowless = cast_command(&fixture, &["--crossfade", "0.5"]).stdout();
     assert!(windowless.contains("animation-timing-function: linear"));
     assert!(windowless.contains("<g class=\"crossfade\">"));
     assert!(!windowless.contains("anim-window-interior"));
 }
 
 #[test]
-fn cast_names_are_unique_to_each_image() {
-    // Animations inlined into one page must not take each other's timelines or styles.
+fn cast_uses_local_names_across_timings() {
     let first = cast_command(&repo_file(FIXTURE), &["--crossfade", "0.5"]).stdout();
     let second = cast_command(&repo_file(FIXTURE), &["--crossfade", "0.25"]).stdout();
-    let prefixes = [name_prefix(&first), name_prefix(&second)];
-    assert_ne!(prefixes[0], prefixes[1]);
-    for (svg, prefix) in [(&first, prefixes[0]), (&second, prefixes[1])] {
+    assert_ne!(first, second);
+    for svg in [first, second] {
         for name in [
-            "@keyframes {p}f0 ",
-            "animation:{p}f0 ",
-            ".{p}frame{opacity:0",
-            "<g class=\"{p}frame {p}anim-frame-0\"",
-            "<g class=\"{p}crossfade\">",
-            ".{p}crossfade>.{p}frame{",
+            "@keyframes f0 ",
+            "animation:f0 ",
+            ".frame{opacity:0",
+            "<g class=\"frame anim-frame-0\"",
+            "<g class=\"crossfade\">",
+            ".crossfade>.frame{",
         ] {
-            let name = name.replace("{p}", prefix);
-            assert!(svg.contains(&name), "{name} in {svg}");
-        }
-        for name in ["@keyframes f0", "animation:f0", ".frame{", "class=\"frame "] {
-            assert!(!svg.contains(name), "{name} in {svg}");
+            assert!(svg.contains(name), "{name} in {svg}");
         }
     }
 }
@@ -484,7 +467,7 @@ fn cast_crossfade_composites_changing_backgrounds_with_their_text() {
     )
     .unwrap();
 
-    let svg = plain_names(&cast_command(&path, &["--fps", "10", "--crossfade", "0.5"]).stdout());
+    let svg = cast_command(&path, &["--fps", "10", "--crossfade", "0.5"]).stdout();
     let outgoing = svg
         .lines()
         .find(|line| line.starts_with("@keyframes f0 "))
@@ -548,20 +531,6 @@ fn record_and_cast_are_mutually_exclusive() {
             .error()
             .contains("cannot be used with")
     );
-}
-
-/// Returns the animated SVG with the prefix of its names removed, so assertions can use the plain
-/// names.
-fn plain_names(svg: &str) -> String {
-    svg.replace(name_prefix(svg), "")
-}
-
-/// Returns the prefix that the names in the animated SVG have, unique to the document.
-fn name_prefix(svg: &str) -> &str {
-    let start = svg.find("@keyframes ").unwrap() + "@keyframes ".len();
-    let prefix = &svg[start..start + "tf00000000-".len()];
-    assert!(prefix.starts_with("tf") && prefix.ends_with('-'), "{svg}");
-    prefix
 }
 
 #[cfg(unix)]

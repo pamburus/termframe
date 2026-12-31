@@ -6,7 +6,7 @@ use crate::term::ScreenRef;
 
 pub use super::{
     Options, Result,
-    artwork::{Screen, SharedDefinitions, WindowLayers, resources::resolved_len},
+    artwork::{Screen, SharedDefinitions, WindowLayers},
 };
 
 pub mod animation;

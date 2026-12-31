@@ -1,9 +1,9 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use csscolorparser::Color;
 use svgkit::{Node, node::element};
 
-use super::resources::{RoundToPrecision, background_opacity, fnv1a, id, url, xml_text};
+use super::resources::{RoundToPrecision, background_opacity, url, xml_text};
 use crate::{
     config::types::Number,
     config::winstyle::{
@@ -264,7 +264,7 @@ pub(in crate::render) fn make_window(
     (width, height): (f32, f32),
     scope: &str,
 ) -> WindowLayers {
-    let scoped_id = |name: &str| id(&format!("{scope}{name}"));
+    let scoped_id = |name: &str| format!("{scope}{name}");
     let cfg = &opt.drawing;
     let fp = cfg.precision; // floating point precision
     let height = (height + opt.window.header.height).r2p(fp);
@@ -534,7 +534,7 @@ pub(in crate::render) fn make_buttons(
     let mut group = element::Group::new();
     let mut shared = SharedNames {
         scope: scope.to_owned(),
-        names: HashSet::new(),
+        names: HashMap::new(),
     };
 
     // The shapes of a button centered at (x, y), grown by `grow` on every side,
@@ -892,10 +892,10 @@ fn relative_blur_filter(
 struct SharedNames {
     /// Prefix of every name, unique to the window it is in among the windows of one document.
     scope: String,
-    names: HashSet<String>,
+    names: HashMap<String, String>,
 }
 
-/// Appends `definition` to `group` named by `prefix` and a hash of its content, unless `shared` says
+/// Appends `definition` to `group` unless `shared` says
 /// it is there already, and returns the name to pass to [`url`].
 ///
 /// Definitions with the same content get the same name, so each is written once.
@@ -908,16 +908,15 @@ fn append_shared<N>(
 where
     N: svgkit::Node,
 {
-    let name = format!(
-        "{}{prefix}-{:08x}",
-        shared.scope,
-        fnv1a(definition.to_string().as_bytes()) as u32
-    );
-    if shared.names.insert(name.clone()) {
-        let mut definition = definition;
-        definition.assign("id", id(&name));
-        group.append(definition);
+    let markup = definition.to_string();
+    if let Some(name) = shared.names.get(&markup) {
+        return name.clone();
     }
+    let name = format!("{}{prefix}{}", shared.scope, shared.names.len());
+    let mut definition = definition;
+    definition.assign("id", name.as_str());
+    group.append(definition);
+    shared.names.insert(markup, name.clone());
     name
 }
 

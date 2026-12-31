@@ -3,12 +3,12 @@ use svgkit::Document;
 
 /// Returns the markup of a reference to the shared path `name`.
 fn reference(name: &str) -> String {
-    format!("<use href=\"#{}\"/>", svg_id(name))
+    format!("<use href=\"#{name}\"/>")
 }
 
 /// Returns the attribute that names the shared path `name`.
 fn id_attribute(name: &str) -> String {
-    format!("id=\"{}\"", svg_id(name))
+    format!("id=\"{name}\"")
 }
 
 #[test]
@@ -32,10 +32,7 @@ fn shares_only_paths_that_save_space() {
     let mut frames = [frame(), frame()];
     let mut definitions = None;
 
-    let inline_size: usize = frames
-        .iter()
-        .map(|frame| resolved_len(&frame.to_string()))
-        .sum();
+    let inline_size: usize = frames.iter().map(|frame| frame.to_string().len()).sum();
     share_paths(&mut frames.each_mut(), &mut definitions);
 
     let definitions = definitions.unwrap();
@@ -47,13 +44,13 @@ fn shares_only_paths_that_save_space() {
         definition
             .contains("d=\"M0,0 H10 V20 H30 V40 H50 V60 H70 V80 H90 V100 H110 V120 H130 V140 Z\"")
     );
-    let mut shared_size = resolved_len(&definition) + 1;
+    let mut shared_size = definition.len() + 1;
     for frame in frames {
         let markup = frame.to_string();
         assert_eq!(markup.matches(&reference("p0")).count(), 1);
         assert!(!markup.contains(&repeated.to_string()));
         assert!(markup.find(&reference("p0")).unwrap() < markup.find(&short.to_string()).unwrap());
-        shared_size += resolved_len(&markup);
+        shared_size += markup.len();
         assert!(markup.contains(&short.to_string()));
         assert!(markup.contains(&identified.to_string()));
     }
@@ -62,10 +59,7 @@ fn shares_only_paths_that_save_space() {
 
 #[test]
 fn counts_the_cost_of_a_new_definitions_container() {
-    let path = element::Path::new().set(
-        "d",
-        "M0,0 H10 V20 H30 V40 H50 V60 H70 V80 H90 V100 H110 V120 H130 V140 H150",
-    );
+    let path = element::Path::new().set("d", "M0,0 H10 V20 H30 V40 H50 V60 H70 V80 H90");
     let make_frames = || std::array::from_fn::<_, 2, _>(|_| Document::new().add(path.clone()));
     let mut frames = make_frames();
     let mut definitions = None;

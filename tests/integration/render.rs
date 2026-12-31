@@ -277,7 +277,7 @@ fn golden_outputs_match() {
                 .unwrap()
                 .replace("\r\n", "\n");
             let output = dir.path().join(format!("{mode}-{name}.svg"));
-            // Linked file URLs would put the checkout path into the SVG and its ID hash.
+            // Linked file URLs would put the checkout path into the SVG.
             let stdout = Termframe::new([
                 "--mode",
                 mode,

@@ -1,8 +1,6 @@
 use indexmap::IndexMap;
 use svgkit::{Node, node::element};
 
-use crate::render::artwork::resources::{id as svg_id, resolved_len};
-
 /// Shares repeated paths when their definition and references save space.
 pub(in crate::render) fn share_paths(
     documents: &mut [&mut element::SVG],
@@ -22,14 +20,13 @@ pub(in crate::render) fn share_paths(
     let mut shared_paths = Vec::new();
     let mut savings = 0;
     for (index, (markup, (count, mut path))) in paths.into_iter().enumerate() {
-        let id = svg_id(&format!("p{index:x}"));
+        let id = format!("p{index:x}");
         let reference = element::Use::new().set("href", format!("#{id}"));
         path.get_attributes_mut()
             .expect("paths selected by visit_paths expose their attributes")
             .insert("id".into(), id.into());
-        let inline_size = count * resolved_len(&markup);
-        let shared_size =
-            resolved_len(&path.to_string()) + 1 + count * resolved_len(&reference.to_string());
+        let inline_size = count * markup.len();
+        let shared_size = path.to_string().len() + 1 + count * reference.to_string().len();
         if shared_size < inline_size {
             savings += inline_size - shared_size;
             shared_paths.push(path);

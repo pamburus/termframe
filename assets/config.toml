@@ -132,6 +132,10 @@ embed-fonts = false
 # Experimental feature, has compatibility issues with some browsers.
 subset-fonts = false
 #
+# Trim unused terminal font families when embedded fonts cover the text.
+# Set to false to keep the full fallback list in order.
+trim-font-families = true
+#
 # Build palette using CSS variables for basic ANSI colors.
 var-palette = false
 #

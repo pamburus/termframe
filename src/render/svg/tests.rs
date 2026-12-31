@@ -1,9 +1,9 @@
 use super::*;
-use crate::Convert;
 use crate::render::artwork::window::{
     calculate_available_width_for_centered_text, estimate_char_width, make_buttons,
     trim_text_to_width,
 };
+use crate::{Convert, config::VarPalette};
 use crate::{
     config::winstyle::{
         LineCap, WindowButton, WindowButtonIconKind, WindowButtonShape, WindowButtonsPosition,
@@ -691,7 +691,7 @@ fn test_render_without_stroke_with_var_palette() {
 
     let mut drawing = test_drawing();
     drawing.stroke = None;
-    drawing.var_palette = true;
+    drawing.var_palette = VarPalette::Stylesheet;
     let options = PaintOptions {
         drawing,
         ..PaintOptions::sample()
@@ -1689,7 +1689,7 @@ fn test_make_buttons_shadow_shrunk_to_nothing() {
 #[test]
 fn test_static_svg_keeps_palette_and_font_face_together() {
     let mut options = PaintOptions::sample();
-    options.drawing.var_palette = true;
+    options.drawing.var_palette = VarPalette::Stylesheet;
     options.font.faces.push(FontFace {
         family: "Monospace".into(),
         weight: FontWeight::Normal,

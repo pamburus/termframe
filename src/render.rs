@@ -18,7 +18,9 @@ use termwiz::surface::Surface;
 
 // local imports
 use crate::{
-    config::{Padding, PaddingOption, Settings, mode::Mode, types::Number, winstyle::Window},
+    config::{
+        Padding, PaddingOption, Settings, VarPalette, mode::Mode, types::Number, winstyle::Window,
+    },
     theme::Theme,
 };
 
@@ -96,7 +98,7 @@ pub struct DrawingOptions {
     pub stroke: Option<Number>,
     pub precision: u8,
     pub trim_font_families: bool,
-    pub var_palette: bool,
+    pub var_palette: VarPalette,
     pub window: WindowOptions,
 }
 
@@ -106,6 +108,16 @@ pub struct WindowOptions {
     pub enabled: bool,
     pub shadow: bool,
     pub margin: Option<PaddingOption>,
+}
+
+impl DrawingOptions {
+    fn uses_palette_variables(&self) -> bool {
+        self.var_palette != VarPalette::Off
+    }
+
+    fn uses_inline_palette(&self) -> bool {
+        self.var_palette == VarPalette::Inline
+    }
 }
 
 impl From<&Settings> for DrawingOptions {

@@ -302,20 +302,21 @@ pub struct Opt {
     #[settings(bind = rendering.svg.subset_fonts)]
     pub subset_fonts: bool,
 
-    /// Use CSS variables for ANSI colors.
+    /// Choose how SVG palette colors are written.
     ///
-    /// Define the basic ANSI colors as CSS variables in the SVG.
+    /// Use off or false for direct colors. The bare flag, true and inline put CSS
+    /// variables on each terminal. Use stylesheet for a separate CSS rule.
     #[arg(id = id::VAR_PALETTE, overrides_with = id::VAR_PALETTE)]
     #[arg(
         long,
         help_heading = SVG_OPTIONS,
         num_args = 0..=1,
         default_missing_value = "true",
-        hide_possible_values = true,
-        value_name = "ENABLED",
+        value_enum,
+        value_name = "MODE",
     )]
     #[settings(bind = rendering.svg.var_palette)]
-    pub var_palette: bool,
+    pub var_palette: config::VarPalette,
 
     /// Image scale factor.
     ///

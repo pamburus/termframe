@@ -186,6 +186,36 @@ fn test_padding_mul() {
 }
 
 #[test]
+fn svg_palette_accepts_modes_and_legacy_booleans() {
+    use super::VarPalette::{Inline, Off, Stylesheet};
+    use serde_json::json;
+
+    let schema =
+        serde_json::from_str(include_str!("../../schema/json/config.schema.json")).unwrap();
+    let validator = jsonschema::draft7::new(&schema).unwrap();
+    assert_eq!(Settings::default().rendering.svg.var_palette, Off);
+    for (value, expected) in [
+        (json!(false), Some(Off)),
+        (json!(true), Some(Inline)),
+        (json!("off"), Some(Off)),
+        (json!("inline"), Some(Inline)),
+        (json!("stylesheet"), Some(Stylesheet)),
+        (json!("unknown"), None),
+        (json!(1), None),
+    ] {
+        let config = json!({"rendering":{"svg":{"var-palette": &value}}});
+        assert_eq!(validator.is_valid(&config), expected.is_some(), "{value}");
+        let toml = format!("[rendering.svg]\nvar-palette = {value}");
+        let settings = Settings::load([Source::string(toml, FileFormat::Toml)]);
+        assert_eq!(
+            settings.ok().map(|s| s.rendering.svg.var_palette),
+            expected,
+            "{value}"
+        );
+    }
+}
+
+#[test]
 fn settings_schema_and_loader_agree_on_animation_limits() {
     use serde_json::json;
 

@@ -141,6 +141,27 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
 }
 
 #[test]
+fn inline_palette_is_local_to_each_terminal() {
+    for window in ["--window", "--window=false"] {
+        for (mode, fg) in [("dark", "#dcdfe4"), ("light", "#383a42")] {
+            let svg = Termframe::new(["--mode", mode, window, "--var-palette"])
+                .stdin_file("assets/test/input/sample.ansi")
+                .stdout();
+            let doc = roxmltree::Document::parse(&svg).unwrap();
+            let terminal = doc
+                .descendants()
+                .find(|n| n.attribute("class") == Some("terminal"))
+                .unwrap();
+            let style = terminal.attribute("style").unwrap();
+            assert!(style.contains(&format!("--fg:{fg};")), "{style}");
+            assert!(style.contains("--c-"), "{style}");
+            assert!(svg.contains(r#"fill="var(--fg)""#));
+            assert!(!svg.contains(".terminal {"));
+        }
+    }
+}
+
+#[test]
 fn still_svg_matches_between_stdout_and_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("output.svg");

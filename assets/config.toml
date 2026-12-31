@@ -136,7 +136,8 @@ subset-fonts = false
 # Set to false to keep the full fallback list in order.
 trim-font-families = true
 #
-# Build palette using CSS variables for basic ANSI colors.
+# Use literal colors (false or "off"), CSS variables on each terminal
+# (true or "inline"), or CSS variables in a <style> block ("stylesheet").
 var-palette = false
 #
 # Floating point precision for rendering.

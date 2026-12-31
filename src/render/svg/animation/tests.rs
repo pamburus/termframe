@@ -8,6 +8,7 @@ use crate::{
     Convert,
     animation::{self, CaptureOptions},
     config::{
+        VarPalette,
         mode::Mode,
         winstyle::{Window, WindowStyleConfig},
     },
@@ -353,7 +354,7 @@ fn render_capture_uses_each_frames_foreground() {
 #[test]
 fn render_capture_scopes_var_palette_per_frame() {
     let mut options = test_render_options();
-    options.drawing.var_palette = true;
+    options.drawing.var_palette = VarPalette::Stylesheet;
 
     let capture = capture_events(&[
         (0.0, "A"),
@@ -372,6 +373,25 @@ fn render_capture_scopes_var_palette_per_frame() {
     assert!(second.contains("--bg: #ff0000;"));
     assert!(!svg.contains("\n.terminal {"));
     assert_well_formed(&svg);
+}
+
+#[test]
+fn inline_palettes_follow_frame_color_changes() {
+    let capture = capture_events(&[(0.0, "A"), (0.2, "\x1b]11;#ff0000\x07\x1b]10;#00ff00\x07")]);
+    let mut options = test_render_options();
+    options.drawing.var_palette = VarPalette::Inline;
+    let svg = render(&capture, &options, test_font()).unwrap();
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    let styles: Vec<_> = doc
+        .descendants()
+        .filter(|node| node.attribute("class") == Some("terminal"))
+        .map(|node| node.attribute("style").unwrap())
+        .collect();
+    assert_eq!(styles.len(), 2);
+    assert!(!styles[0].contains("--fg:#00ff00"));
+    assert!(styles[1].contains("--fg:#00ff00"));
+    assert!(styles[1].contains("--bg:#ff0000"));
+    assert!(!svg.contains(".terminal {"));
 }
 
 #[test]

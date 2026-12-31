@@ -43,6 +43,7 @@ pub struct Screen {
     size: (f32, f32),
     font_size: f32,
     font_family: String,
+    inline_palette: String,
     background: element::Rectangle,
     content: element::SVG,
 }
@@ -60,6 +61,9 @@ impl Screen {
         let mut svg = element::SVG::new()
             .set("font-size", self.font_size)
             .set("font-family", self.font_family);
+        if !self.inline_palette.is_empty() {
+            svg.assign("style", self.inline_palette);
+        }
         if background {
             svg = svg.add(self.background);
         }
@@ -125,7 +129,7 @@ pub(super) fn paint(
     let pad = (cfg.padding * opt.font.size).r2p(fp); // padding in pixels
     let tyo = ((lh + opt.font.metrics.descender + opt.font.metrics.ascender) / 2.0).r2p(fp); // text y-offset in em
 
-    let mut palette = PaletteBuilder::new(*bg, *fg, &opt.theme, cfg.var_palette);
+    let mut palette = PaletteBuilder::new(*bg, *fg, &opt.theme, cfg.uses_palette_variables());
 
     let mut background = element::Rectangle::new()
         .set("width", "100%")
@@ -408,14 +412,26 @@ pub(super) fn paint(
         });
     let font_family_list = xml_text(&css_family_list(families), "font family", "").into_owned();
 
+    let mut palette = palette.variables();
+    let mut inline_palette = String::new();
+    if cfg.uses_inline_palette() {
+        for (name, color) in palette.drain(..) {
+            inline_palette.push_str(&name);
+            inline_palette.push(':');
+            inline_palette.push_str(&color);
+            inline_palette.push(';');
+        }
+    }
+
     Ok((
         Layers {
-            palette: palette.variables(),
+            palette,
             font_faces: used_font_faces,
             screen: Screen {
                 size: (width, height),
                 font_size: opt.font.size.r2p(fp),
                 font_family: font_family_list,
+                inline_palette,
                 background,
                 content,
             },

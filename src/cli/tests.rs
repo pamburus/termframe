@@ -219,7 +219,7 @@ fn invocation_overrides_and_errors() {
 
     let mut settings = Settings::default();
     settings.window.enabled = false;
-    settings.rendering.svg.var_palette = false;
+    settings.rendering.svg.var_palette = config::VarPalette::Off;
     assert!(
         Opt::try_parse_with_settings(&settings, ["termframe", "--window"])
             .unwrap()
@@ -245,8 +245,52 @@ fn invocation_overrides_and_errors() {
     let settings = opt.patch(settings);
     assert!(!settings.window.enabled);
     assert_eq!(settings.rendering.background_opacity, 0.0.into());
-    assert!(settings.rendering.svg.var_palette);
+    assert_eq!(
+        settings.rendering.svg.var_palette,
+        config::VarPalette::Inline
+    );
     assert!(Opt::try_parse_with_settings(&settings, ["termframe", "--width", "invalid"]).is_err());
+}
+
+#[test]
+fn svg_palette_command_line_overrides_configuration() {
+    use crate::{
+        cli::Opt,
+        config::VarPalette::{Inline, Off, Stylesheet},
+    };
+
+    let mut settings = Settings::default();
+    settings.rendering.svg.var_palette = Stylesheet;
+    let parse = |args: &[&str]| {
+        Opt::try_parse_with_settings(
+            &settings,
+            std::iter::once("termframe").chain(args.iter().copied()),
+        )
+    };
+    for (args, expected) in [
+        (vec![], Stylesheet),
+        (vec!["--var-palette"], Inline),
+        (vec!["--var-palette=true"], Inline),
+        (vec!["--var-palette=false"], Off),
+        (vec!["--var-palette", "off"], Off),
+        (vec!["--var-palette=inline"], Inline),
+        (
+            vec!["--var-palette=false", "--var-palette=stylesheet"],
+            Stylesheet,
+        ),
+    ] {
+        assert_eq!(
+            parse(&args)
+                .unwrap()
+                .patch(settings.clone())
+                .rendering
+                .svg
+                .var_palette,
+            expected,
+            "{args:?}"
+        );
+    }
+    assert!(parse(&["--var-palette=unknown"]).is_err());
 }
 
 #[test]

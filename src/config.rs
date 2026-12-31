@@ -185,7 +185,47 @@ pub struct Svg {
     pub embed_fonts: bool,
     pub subset_fonts: bool,
     pub trim_font_families: bool,
-    pub var_palette: bool,
+    #[serde(deserialize_with = "palette_setting")]
+    #[schemars(with = "PaletteSetting")]
+    pub var_palette: VarPalette,
+}
+
+/// How the SVG represents terminal palette colors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, clap::ValueEnum, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum VarPalette {
+    #[value(alias = "false")]
+    Off,
+    #[value(alias = "true")]
+    Inline,
+    Stylesheet,
+}
+
+impl fmt::Display for VarPalette {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Off => "off",
+            Self::Inline => "inline",
+            Self::Stylesheet => "stylesheet",
+        })
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(untagged, expecting = "a boolean, off, inline or stylesheet")]
+enum PaletteSetting {
+    Enabled(bool),
+    Mode(VarPalette),
+}
+
+fn palette_setting<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<VarPalette, D::Error> {
+    Ok(match PaletteSetting::deserialize(deserializer)? {
+        PaletteSetting::Enabled(false) => VarPalette::Off,
+        PaletteSetting::Enabled(true) => VarPalette::Inline,
+        PaletteSetting::Mode(mode) => mode,
+    })
 }
 
 /// Window settings structure.

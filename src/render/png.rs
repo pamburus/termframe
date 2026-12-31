@@ -8,7 +8,7 @@ use anyhow::{Context, ensure};
 use tiny_skia::Pixmap;
 
 use super::{PaintOptions, artwork::Composer};
-use crate::term::ScreenRef;
+use crate::{config::VarPalette, term::ScreenRef};
 
 const LAYOUT_PRECISION: u8 = 3;
 // Artwork units for cell backgrounds and built-in glyphs.
@@ -47,7 +47,7 @@ impl Options {
         data: Vec<Vec<u8>>,
         screen: ScreenRef<'_>,
     ) -> anyhow::Result<Vec<u8>> {
-        options.drawing.var_palette = false;
+        options.drawing.var_palette = VarPalette::Off;
         options.drawing.precision = LAYOUT_PRECISION;
         options.drawing.stroke = Some(ARTWORK_STROKE.into());
         let composer = Composer::new(options, crate::font::find_matching_font);

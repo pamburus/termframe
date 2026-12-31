@@ -7,7 +7,7 @@ use crate::render::{
     FontWeights, PaintOptions, Theme,
 };
 
-use crate::config::{PaddingOption, mode::Mode, winstyle::WindowStyleConfig};
+use crate::config::{PaddingOption, VarPalette, mode::Mode, winstyle::WindowStyleConfig};
 
 // Define a mock CharSet for testing since we can't access the internal one
 #[derive(Debug)]
@@ -165,7 +165,7 @@ pub(super) fn test_drawing() -> DrawingOptions {
         stroke: Some(0.025.into()),
         precision: 3,
         trim_font_families: true,
-        var_palette: false,
+        var_palette: VarPalette::Off,
         window: crate::render::WindowOptions {
             enabled: true,
             shadow: true,

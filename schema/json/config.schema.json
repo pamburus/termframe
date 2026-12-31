@@ -406,6 +406,16 @@
         }
       ]
     },
+    "PaletteSetting": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/definitions/VarPalette"
+        }
+      ]
+    },
     "Rendering": {
       "description": "Rendering settings structure.",
       "type": "object",
@@ -501,7 +511,7 @@
           "type": "boolean"
         },
         "var-palette": {
-          "type": "boolean"
+          "$ref": "#/definitions/PaletteSetting"
         }
       },
       "additionalProperties": false
@@ -553,6 +563,15 @@
           },
           "additionalProperties": false
         }
+      ]
+    },
+    "VarPalette": {
+      "description": "How the SVG represents terminal palette colors.",
+      "type": "string",
+      "enum": [
+        "off",
+        "inline",
+        "stylesheet"
       ]
     },
     "Window": {

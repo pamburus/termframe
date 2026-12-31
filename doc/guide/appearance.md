@@ -17,6 +17,29 @@ termframe --theme one-double --mode dark --window-style compact \
 
 ANSI styles include **bold**, faint, *italic*, underline, ~~strikethrough~~ and reverse video. Colors range from the 16 ANSI colors through the xterm 256 palette to 24-bit RGB.
 
+## SVG palette
+
+Termframe writes colors directly by default. Keep this default for viewers
+that cannot resolve CSS variables.
+
+Use `--var-palette` to put the palette in the terminal element's `style`
+attribute. Each animation frame carries its own colors. To enable this in
+your [configuration file](configuration.md), set the following option.
+
+```toml
+[rendering.svg]
+var-palette = "inline"
+```
+
+| Command line | Configuration | Output |
+| --- | --- | --- |
+| `--var-palette=off` or `--var-palette=false` | `"off"` or `false` | Direct colors |
+| `--var-palette=inline`, `--var-palette=true` or `--var-palette` | `"inline"` or `true` | CSS variables on each terminal |
+| `--var-palette=stylesheet` | `"stylesheet"` | CSS variables in a `<style>` block |
+
+Choose `stylesheet` if you edit the CSS rules produced by earlier versions.
+For any mode, [isolate each SVG](screenshots.md) when embedding it in HTML.
+
 ## Offline SVG
 
 Embed fonts for readers without network access. Subsetting includes only the glyphs used in the image.

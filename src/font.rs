@@ -16,6 +16,7 @@ use url::Url;
 // local imports
 use crate::fontformat::FontFormat;
 
+mod color;
 mod download;
 mod model;
 mod prepare;
@@ -267,6 +268,10 @@ impl Font<'_> {
     where
         C: IntoIterator<Item = char>,
     {
+        let provider = &self.inner.font_table_provider;
+        if color::is_color(provider) {
+            return color::subset(provider, chars);
+        }
         if self.inner.font_table_provider.has_table(tag::FVAR)
             && self.inner.font_table_provider.has_table(tag::GLYF)
         {
@@ -323,21 +328,23 @@ impl Font<'_> {
 
 /// Converts WOFF containers to the equivalent SFNT font tables.
 pub(crate) fn sfnt(bytes: Vec<u8>) -> anyhow::Result<Vec<u8>> {
-    use allsorts::{binary::read::ReadScope, font_data::FontData, tables::FontTableProvider};
-
     if !bytes.starts_with(b"wOF2") && !bytes.starts_with(b"wOFF") {
         return Ok(bytes);
     }
     let data = ReadScope::new(&bytes).read::<FontData>()?;
     let provider = data.table_provider(0)?;
+    decoded_sfnt(&provider)
+}
+
+fn decoded_sfnt(provider: &impl FontTableProvider) -> Result<Vec<u8>> {
     let mut builder = write_fonts::FontBuilder::new();
     for tag in provider
         .table_tags()
-        .context("missing WOFF table directory")?
+        .context("missing font table directory")?
     {
         let table = provider
             .table_data(tag)?
-            .context("missing WOFF table data")?;
+            .context("missing font table data")?;
         builder.add_raw(write_fonts::types::Tag::new(&tag.to_be_bytes()), table);
     }
     Ok(builder.build())

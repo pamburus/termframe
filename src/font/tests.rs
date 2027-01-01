@@ -164,3 +164,79 @@ fn explicit_config_weight_remains_numeric() {
     let weight: super::FontWeight = config::FontWeight::Fixed(575).convert();
     assert_eq!(weight, super::FontWeight::Fixed(575));
 }
+
+#[test]
+fn color_font_without_requested_paints_keeps_original_tables() {
+    let bytes = include_bytes!("../../assets/test/input/fonts/TestColor.woff2");
+    let file = FontFile::load_bytes(bytes, Location::from("color.woff2")).unwrap();
+    for chars in ["", "\u{200d}"] {
+        let subset = file.font().unwrap().subset(chars.chars()).unwrap();
+        let face = ttf_parser::Face::parse(&subset, 0).unwrap();
+        assert!(face.is_color_glyph(face.glyph_index('😀').unwrap()));
+    }
+}
+
+#[test]
+fn unsupported_bitmap_format_preserves_the_entire_face() {
+    use ttf_parser::{RawFace, Tag};
+    let bytes = include_bytes!("../../assets/test/input/fonts/TestBitmap.ttf");
+    let raw = RawFace::parse(bytes, 0).unwrap();
+    let cblc = raw
+        .table_records
+        .into_iter()
+        .find(|r| r.tag == Tag::from_bytes(b"CBLC"))
+        .unwrap()
+        .offset as usize;
+    let offset = |i| u32::from_be_bytes(bytes[i..i + 4].try_into().unwrap()) as usize;
+    // First strike's index list, then the first record's relative offset.
+    let list = cblc + offset(cblc + 8);
+    let index = list + offset(list + 4);
+    // An unsupported index format or a composite bitmap image format.
+    for (field, format) in [(index, 2_u16), (index + 2, 8), (index + 2, 9)] {
+        let mut bytes = bytes.to_vec();
+        bytes[field..field + 2].copy_from_slice(&format.to_be_bytes());
+        let file = FontFile::load_bytes(&bytes, Location::from("bitmap.ttf")).unwrap();
+        let subset = file.font().unwrap().subset(['😀']).unwrap();
+        let face = ttf_parser::Face::parse(&subset, 0).unwrap();
+        assert!(face.glyph_index('🦊').is_some(), "format {format}");
+    }
+}
+
+#[test]
+fn unsupported_color_and_shaping_tables_keep_original_glyph_ids() {
+    use ttf_parser::{Face, RawFace, Tag};
+    use write_fonts::FontBuilder;
+
+    for tag in [b"SVG ", b"sbix", b"morx", b"mort"] {
+        let (source, requested, unused): (&[u8], _, _) = match tag {
+            b"SVG " | b"sbix" => (
+                include_bytes!("../../assets/test/input/fonts/TestBold.ttf"),
+                'A',
+                '0',
+            ),
+            _ => (
+                include_bytes!("../../assets/test/input/fonts/TestBitmap.ttf"),
+                '😀',
+                '🦊',
+            ),
+        };
+        let raw = RawFace::parse(source, 0).unwrap();
+        let mut builder = FontBuilder::new();
+        for record in raw.table_records {
+            builder.add_raw(
+                write_fonts::types::Tag::new(&record.tag.to_bytes()),
+                raw.table(record.tag).unwrap(),
+            );
+        }
+        let marker = b"opaque table";
+        builder.add_raw(write_fonts::types::Tag::new(tag), marker.as_slice());
+        let file = FontFile::load_bytes(&builder.build(), Location::from("color.ttf")).unwrap();
+        let bytes = file.font().unwrap().subset([requested]).unwrap();
+        let face = Face::parse(&bytes, 0).unwrap();
+        assert_eq!(
+            face.raw_face().table(Tag::from_bytes(tag)),
+            Some(marker.as_slice())
+        );
+        assert!(face.glyph_index(unused).is_some());
+    }
+}

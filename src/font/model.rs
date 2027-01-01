@@ -1,6 +1,6 @@
 use std::{collections::HashSet, rc::Rc};
 
-use crate::fontformat::FontFormat;
+use crate::{config::UnicodeRange, fontformat::FontFormat};
 
 /// Options for configuring font properties.
 #[derive(Debug, Clone)]
@@ -59,6 +59,7 @@ pub struct FontFace {
     pub url: String,
     pub format: Option<FontFormat>,
     pub chars: Rc<dyn CharSet>,
+    pub unicode_range: Option<UnicodeRange>,
     pub metrics_match: bool,
 }
 

@@ -241,7 +241,7 @@
         "files": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/definitions/FontSource"
           }
         }
       },
@@ -261,7 +261,7 @@
         "files": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/definitions/FontSource"
           }
         }
       },
@@ -281,6 +281,30 @@
           "items": {
             "type": "string"
           }
+        }
+      ]
+    },
+    "FontSource": {
+      "description": "A font path or URL, optionally restricted to CSS Unicode ranges.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "unicode-range": {
+              "$ref": "#/definitions/UnicodeRange"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "unicode-range"
+          ]
         }
       ]
     },
@@ -564,6 +588,10 @@
           "additionalProperties": false
         }
       ]
+    },
+    "UnicodeRange": {
+      "description": "Comma-separated Unicode code points or inclusive ranges, e.g. U+41, U+400-4FF.",
+      "type": "string"
     },
     "VarPalette": {
       "description": "How the SVG represents terminal palette colors.",

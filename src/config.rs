@@ -17,6 +17,7 @@ use crate::appdirs::AppDirs;
 // sub-modules
 pub mod animation;
 mod color;
+mod font_file;
 mod gradient;
 pub mod load;
 pub mod mode;
@@ -30,6 +31,7 @@ pub mod winstyle;
 
 // re-exports
 pub use color::CssColor;
+pub use font_file::{FontSource, UnicodeRange};
 pub use gradient::GradientStops;
 pub use load::Load;
 pub use ordered::{ByIndex, Ordered};
@@ -319,7 +321,7 @@ pub type Fonts = Vec<FontFace>;
 #[schemars(extend("additionalProperties" = true))]
 pub struct FontFace {
     pub family: String,
-    pub files: Vec<String>,
+    pub files: Vec<FontSource>,
     pub fallback: Option<FontFaceFallback>,
 }
 
@@ -328,7 +330,7 @@ pub struct FontFace {
 #[serde(rename_all = "kebab-case")]
 pub struct FontFaceFallback {
     pub family: String,
-    pub files: Vec<String>,
+    pub files: Vec<FontSource>,
 }
 
 /// Terminal settings structure.

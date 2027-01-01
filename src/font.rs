@@ -35,7 +35,7 @@ pub use model::{
     CharSet, CharSetFn, FontFace, FontMetrics, FontOptions, FontStyle, FontWeight, FontWeights,
     RasterFonts,
 };
-pub use prepare::{prepare, prepare_for_raster, prepare_for_svg};
+pub use prepare::{TitleLayout, prepare, prepare_for_raster, prepare_for_svg};
 
 /// Represents a font file with its location and data.
 pub struct FontFile {

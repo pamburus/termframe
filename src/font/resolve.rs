@@ -180,8 +180,8 @@ pub(crate) enum ResolvedFace<T> {
 /// Resolves one cluster in family order, reserving a configured replacement glyph.
 pub(crate) fn resolve_face<T>(
     families: impl Iterator<Item = impl AsRef<str>>,
-    weight: FontWeight,
-    style: FontStyle,
+    (weight, style): (FontWeight, FontStyle),
+    eligible: impl Fn(&FontFace) -> bool,
     options: &FontOptions,
     covers: impl Fn(usize) -> bool,
     mut system: impl FnMut(&str) -> Option<T>,
@@ -190,16 +190,17 @@ pub(crate) fn resolve_face<T>(
     let mut replacement = None;
     for family in families {
         let family = family.as_ref();
-        if let Some(index) =
-            find_matching_face(family, weight, style, options, |index, _| covers(index))
-        {
+        if let Some(index) = find_matching_face(family, weight, style, options, |index, face| {
+            eligible(face) && covers(index)
+        }) {
             return Some(ResolvedFace::Configured(index));
         }
         if let Some(face) = system(family) {
             return Some(ResolvedFace::System(face));
         }
-        replacement =
-            replacement.or_else(|| find_matching_face(family, weight, style, options, |_, _| true));
+        replacement = replacement.or_else(|| {
+            find_matching_face(family, weight, style, options, |_, face| eligible(face))
+        });
     }
     fallback()
         .map(ResolvedFace::System)

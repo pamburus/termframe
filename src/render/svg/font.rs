@@ -41,6 +41,7 @@ pub(crate) fn collect_font_faces(
                 FontStyle::Italic => "italic".into(),
                 FontStyle::Oblique => "oblique".into(),
             }),
+            unicode_range: face.unicode_range.as_ref().map(|range| range.css()),
             src_url: xml_text(face.url.as_str(), "font url", "").into_owned(),
             format: face.format.map(|f| f.css()),
         })
@@ -57,7 +58,8 @@ pub(crate) fn collect_font_faces(
 }
 #[derive(Template)]
 #[template(path = "styles/font-face.css")]
-struct FontFaceStyle {
+struct FontFaceStyle<'a> {
+    unicode_range: Option<&'a str>,
     font_family: String,
     font_weight: String,
     font_style: Option<String>,

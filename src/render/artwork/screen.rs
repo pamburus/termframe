@@ -101,6 +101,17 @@ impl<'a> IndexedLine<'a> {
     }
 }
 
+pub(super) fn screen_width(
+    columns: usize,
+    advance: f32,
+    size: f32,
+    fp: u8,
+    pad: crate::render::Padding,
+) -> (f32, f32) {
+    let em = (columns as f32 * advance.r2p(fp)).r2p(fp);
+    (em, ((em * size).r2p(fp) + pad.left + pad.right).r2p(fp))
+}
+
 pub(super) fn paint(
     opt: &PaintOptions,
     bg: &Color,
@@ -116,9 +127,11 @@ pub(super) fn paint(
     let lh_p = (lh * opt.font.size).r2p(fp); // line height in pixels
     let fw = opt.font.metrics.width.r2p(fp); // font width in em
     let dimensions = surface.dimensions(); // surface dimensions in cells
+    let pad = (cfg.padding * opt.font.size).r2p(fp);
+    let (width_em, width) = screen_width(dimensions.0, fw, opt.font.size, fp, pad);
     let size = (
         // terminal surface size in em
-        (dimensions.0 as f32 * fw).r2p(fp),
+        width_em,
         (dimensions.1 as f32 * lh).r2p(fp),
     );
     let size_p = (
@@ -126,7 +139,6 @@ pub(super) fn paint(
         (size.0 * opt.font.size).r2p(fp),
         (size.1 * opt.font.size).r2p(fp),
     );
-    let pad = (cfg.padding * opt.font.size).r2p(fp); // padding in pixels
     let tyo = ((lh + opt.font.metrics.descender + opt.font.metrics.ascender) / 2.0).r2p(fp); // text y-offset in em
 
     let mut palette = PaletteBuilder::new(*bg, *fg, &opt.theme, cfg.uses_palette_variables());
@@ -382,7 +394,6 @@ pub(super) fn paint(
         .set("fill", palette.fg(ColorAttribute::Default))
         .add(group);
 
-    let width = (size_p.0 + pad.left + pad.right).r2p(fp);
     let height = (size_p.1 + pad.top + pad.bottom).r2p(fp);
 
     // A linked face or a missing glyph may need a viewer-side fallback.

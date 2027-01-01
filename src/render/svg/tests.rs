@@ -901,6 +901,7 @@ fn test_render_drops_characters_xml_does_not_allow() {
         format: None,
         url: format!("mono{bad}space.ttf"),
         chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
+        unicode_range: None,
         metrics_match: true,
     }];
     options.window.title.font.family = vec![format!("Sans{bad}serif")];
@@ -1040,6 +1041,7 @@ fn test_render_keeps_cells_of_dropped_characters() {
         format: None,
         url: "monospace.ttf".into(),
         chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
+        unicode_range: None,
         metrics_match: true,
     }];
 
@@ -1697,6 +1699,7 @@ fn test_static_svg_keeps_palette_and_font_face_together() {
         url: "https://example.org/demo.terminal.woff2".into(),
         format: None,
         chars: Rc::new(crate::render::CharSetFn::new(|_| true)),
+        unicode_range: None,
         metrics_match: true,
     });
     let mut surface = Surface::new(8, 1);

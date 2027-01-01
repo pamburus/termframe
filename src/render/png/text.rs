@@ -262,8 +262,14 @@ impl<'a> Fonts<'a> {
         let families = style.font_families.unwrap_or(&self.options.family);
         let resolved = resolve_face(
             families.iter().map(String::as_str),
-            weight,
-            slant,
+            (weight, slant),
+            |face| {
+                face.unicode_range.as_ref().is_none_or(|range| {
+                    grapheme
+                        .chars()
+                        .all(|ch| shaping_control(ch) || range.contains(ch))
+                })
+            },
             self.options,
             |index| self.faces[index].supports(grapheme, style.font_size),
             |family| self.system_face(family, grapheme, style),
@@ -354,6 +360,10 @@ struct PositionedGlyph {
     cluster: usize,
 }
 
+fn shaping_control(ch: char) -> bool {
+    matches!(ch, '\u{200c}' | '\u{200d}' | '\u{fe0e}' | '\u{fe0f}')
+}
+
 impl Face {
     fn new(bytes: Vec<u8>, index: u32) -> anyhow::Result<Self> {
         let bytes = Arc::new(bytes);
@@ -377,7 +387,7 @@ impl Face {
         let bitmaps = font.bitmap_strikes();
         let color = font.colr().ok();
         text.chars().all(|character| {
-            if matches!(character, '\u{200c}' | '\u{200d}' | '\u{fe0e}' | '\u{fe0f}') {
+            if shaping_control(character) {
                 return true;
             }
             cmap.map(character).is_some_and(|glyph| {

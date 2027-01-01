@@ -139,6 +139,7 @@ fn paints_mixed_glyphs_with_fallback_faces() {
             chars: Rc::new(CharSetFn::new(move |ch| {
                 matches!(ch, '界' | 'X') == fallback
             })),
+            unicode_range: None,
             metrics_match,
         })
         .collect();
@@ -198,6 +199,7 @@ fn keeps_cell_length_when_an_installed_family_can_precede_the_configured_match()
         url: String::new(),
         format: None,
         chars: std::rc::Rc::new(HashSet::from(['i', 'W'])),
+        unicode_range: None,
         metrics_match: true,
     });
     let (layers, _) = paint(
@@ -241,6 +243,7 @@ fn a_cell_with_split_font_coverage_has_its_own_grid_extent() {
             url: String::new(),
             format: None,
             chars: Rc::new(chars),
+            unicode_range: None,
             metrics_match: true,
         });
     }

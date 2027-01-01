@@ -16,6 +16,7 @@ fn declares_the_weights_and_styles_of_used_faces() {
         url: "file:///fixture.woff2".into(),
         format: None,
         chars: Rc::new(HashSet::from(['A'])),
+        unicode_range: None,
         metrics_match: true,
     })
     .into();

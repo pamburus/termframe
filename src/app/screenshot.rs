@@ -20,6 +20,7 @@ use crate::{
     command,
     config::{Dimension, DimensionWithInitial, Syntax},
     error::Result,
+    font::TitleLayout,
     output::Output,
     render::{self, FontOptions, svg::SvgRenderer},
     syntax,
@@ -71,11 +72,11 @@ pub struct Options {
 
 /// Captures terminal input and writes a still SVG.
 ///
-/// The font provider receives the displayed terminal text and the window title, if enabled.
+/// The font provider receives the displayed terminal text and a title layout callback, if enabled.
 pub fn run(
     request: Request<'_>,
     options: Options,
-    fonts: impl FnOnce(&str, Option<&str>) -> Result<FontOptions>,
+    fonts: impl FnOnce(&str, Option<TitleLayout<'_>>) -> Result<FontOptions>,
 ) -> Result<()> {
     run_with(
         request,
@@ -93,12 +94,12 @@ pub fn run(
 ///
 /// Concurrent exports to the same regular file publish whole images. Keep the
 /// destination directory and the destination entry's type stable during replacement.
-/// The font callback receives displayed characters and the title, when present
+/// The font callback receives displayed characters and a title layout callback, when present
 /// and the configured window is enabled.
 pub fn run_png(
     request: Request<'_>,
     options: Options,
-    fonts: impl FnOnce(&str, Option<&str>) -> Result<crate::font::RasterFonts>,
+    fonts: impl FnOnce(&str, Option<TitleLayout<'_>>) -> Result<crate::font::RasterFonts>,
     png: render::png::Options,
 ) -> Result<()> {
     if let Output::File(path) = &request.output {
@@ -122,7 +123,7 @@ pub fn run_png(
 fn run_with<F>(
     request: Request<'_>,
     options: Options,
-    fonts: impl FnOnce(&str, Option<&str>) -> Result<F>,
+    fonts: impl FnOnce(&str, Option<TitleLayout<'_>>) -> Result<F>,
     encode: impl FnOnce(Appearance, Option<String>, F, ScreenRef<'_>) -> Result<Vec<u8>>,
     publish: impl FnOnce(Output, &[u8]) -> Result<()>,
 ) -> Result<()> {
@@ -216,7 +217,20 @@ fn run_with<F>(
     let screen = terminal.screen();
     let content = screen.surface.screen_chars_to_string();
     let window_title = appearance.visible_title(title.as_deref());
-    let fonts = fonts(&content, window_title)?;
+    let fit = |text: &str, size, advance| {
+        render::fit_window_title(
+            &appearance.drawing,
+            &appearance.window,
+            width as usize,
+            size,
+            advance,
+            text,
+        )
+    };
+    let fonts = fonts(
+        &content,
+        window_title.map(|text| TitleLayout { text, fit: &fit }),
+    )?;
     let bytes = encode(appearance, title, fonts, screen)?;
     publish(output, &bytes)?;
     if let Some((report, error)) = notice {

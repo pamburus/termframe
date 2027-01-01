@@ -422,6 +422,7 @@ fn still_and_animated_svg_embed_faces_in_their_respective_priority_order() {
         url: format!("{family}.woff2"),
         format: None,
         chars: Rc::new(render::CharSetFn::new(|ch| ch == 'A')),
+        unicode_range: None,
         metrics_match: true,
     };
     let mut italic = face("Italic", render::FontWeight::Bold);
@@ -480,6 +481,7 @@ fn still_and_animated_svg_trim_only_fully_embedded_terminal_text() {
             chars: Rc::new(render::CharSetFn::new(move |ch| {
                 ch == letter || (covers_space && letter == 'A' && ch == ' ')
             })),
+            unicode_range: None,
             metrics_match: true,
         };
         font.faces = vec![
@@ -527,6 +529,7 @@ fn keep_fallback_when_a_competing_face_lacks_a_glyph() {
             url: "data:font/woff2;base64,QUJD".into(),
             format: None,
             chars: Rc::new(render::CharSetFn::new(move |ch| letters.contains(ch))),
+            unicode_range: None,
             metrics_match: true,
         };
         font.faces = vec![
@@ -559,6 +562,7 @@ fn linked_italic_face_in_a_later_frame_can_override_an_embedded_match() {
         url: "italic.woff2".into(),
         format: None,
         chars: Rc::new(render::CharSetFn::new(|_| true)),
+        unicode_range: None,
         metrics_match: true,
     };
     let embedded = render::FontFace {
@@ -588,6 +592,7 @@ fn render_capture_shares_font_faces_without_rewriting_urls() {
             url: url.into(),
             format: None,
             chars: Rc::new(render::CharSetFn::new(|_| true)),
+            unicode_range: None,
             metrics_match: true,
         });
         let svg = render(&capture, &test_render_options(), font).unwrap();

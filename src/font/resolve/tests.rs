@@ -58,6 +58,7 @@ fn layout_matches_family_before_weight() {
         url: String::new(),
         format: None,
         chars: Rc::new(chars),
+        unicode_range: None,
         metrics_match: true,
     };
     let fonts = FontOptions {

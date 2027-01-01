@@ -41,9 +41,10 @@ fn configured_faces_follow_family_order_then_weight_for_title_only_glyphs() {
         url: String::new(),
         format: None,
         chars: Rc::new(HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     };
-    let options = FontOptions {
+    let mut options = FontOptions {
         family: vec!["Terminal".into()],
         size: 12.0,
         metrics: FontMetrics {
@@ -58,6 +59,7 @@ fn configured_faces_follow_family_order_then_weight_for_title_only_glyphs() {
         ],
         weights: FontWeights::default(),
     };
+    options.faces[0].unicode_range = Some("U+41".to_owned().try_into().unwrap());
     let fonts = Fonts::new(&options, vec![FIXTURE.to_vec(); options.faces.len()]).unwrap();
     let mut style = Style::default();
     let families = ["Title".into(), "Terminal".into()];
@@ -65,6 +67,18 @@ fn configured_faces_follow_family_order_then_weight_for_title_only_glyphs() {
     style.weight = 700;
     let selected = fonts.select("A", style).unwrap();
     assert!(Rc::ptr_eq(&selected, &fonts.faces[0]));
+
+    options.faces[0].unicode_range = Some("U+51".to_owned().try_into().unwrap());
+    let fonts = Fonts::new(&options, vec![FIXTURE.to_vec(); options.faces.len()]).unwrap();
+    assert!(Rc::ptr_eq(
+        &fonts.select("A", style).unwrap(),
+        &fonts.faces[1]
+    ));
+
+    options.faces.truncate(1);
+    let fonts = Fonts::new(&options, vec![FIXTURE.to_vec()]).unwrap();
+    fonts.system.set(fontdb::Database::new());
+    assert!(fonts.select("A", style).is_none());
 }
 
 #[test]
@@ -276,6 +290,7 @@ fn inline_cell_width_and_opacity_apply_once_to_the_decorated_span() {
         url: String::new(),
         format: None,
         chars: Rc::new(HashSet::from(['A'])),
+        unicode_range: None,
         metrics_match: true,
     });
     let fonts = Fonts::new(&options, vec![FIXTURE.to_vec()]).unwrap();
@@ -335,6 +350,7 @@ fn anchored_direct_text_and_empty_spans_respect_fallback() {
         url: String::new(),
         format: None,
         chars: Rc::new(std::collections::HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     });
     let fonts = Fonts::new(&configured, vec![FIXTURE.to_vec()]).unwrap();
@@ -604,6 +620,7 @@ fn malformed_font_and_offscreen_geometry_are_handled() {
         url: String::new(),
         format: None,
         chars: Rc::new(std::collections::HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     });
     let Err(error) = Fonts::new(&options, vec![b"not a font".to_vec()]) else {
@@ -815,6 +832,7 @@ fn rtl_text_reorders_the_styled_spans() {
         url: String::new(),
         format: None,
         chars: Rc::new(std::collections::HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     };
     let mut options = options;
@@ -942,6 +960,7 @@ fn a_title_family_does_not_supply_terminal_fallback_glyphs() {
         url: String::new(),
         format: None,
         chars: Rc::new(std::collections::HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     };
     let mut options = no_fonts();
@@ -1062,6 +1081,7 @@ fn arabic_letters_join_across_foreground_colors() {
         url: String::new(),
         format: None,
         chars: Rc::new(std::collections::HashSet::<char>::new()),
+        unicode_range: None,
         metrics_match: true,
     });
     options.family.push("Marked".into());
@@ -1072,6 +1092,7 @@ fn arabic_letters_join_across_foreground_colors() {
         url: String::new(),
         format: None,
         chars: Rc::new(HashSet::from(['ب', '\u{64e}'])),
+        unicode_range: None,
         metrics_match: false,
     });
     let marked = Cmap::from_mappings([('ب', glyph), ('\u{64e}', glyph)]).unwrap();
@@ -1189,6 +1210,7 @@ fn colr_v1_only_glyph_uses_the_next_configured_family() {
             url: String::new(),
             format: None,
             chars: Rc::new(HashSet::from(['A'])),
+            unicode_range: None,
             metrics_match: true,
         })
         .collect();
@@ -1338,6 +1360,7 @@ fn generic_family_fallback_finds_installed_color_glyphs_after_configured_faces()
         url: String::new(),
         format: None,
         chars: Rc::new(HashSet::from(['A'])),
+        unicode_range: None,
         metrics_match: true,
     });
     let fonts = Fonts::new(&options, vec![FIXTURE.to_vec()]).unwrap();

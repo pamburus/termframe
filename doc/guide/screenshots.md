@@ -57,6 +57,30 @@ Set the family order in `font.family` for terminal text and `window.title.font.f
 * Add a `fallback` with its own family and files to a `[[fonts]]` entry. It follows its parent unless explicitly placed elsewhere in the stack.
 * Include a generic family such as monospace or sans-serif to let PNG use installed color and outline fonts for missing glyphs.
 
+### Split font families
+
+In a family or its fallback, mix ordinary paths or URLs with files restricted
+to Unicode ranges. For example, to load a separate file for Greek letters:
+
+```toml
+[[fonts]]
+family = "Example Mono"
+files = [
+    "latin.woff2",
+    { source = "greek.woff2", unicode-range = "U+0370-03FF, U+1F00-1FFF" },
+]
+```
+
+Use a comma-separated list of single code points (`U+41`) or inclusive
+ranges with one to six hexadecimal digits per endpoint, up to `U+10FFFF`.
+Wildcards are unsupported. Plain strings remain unrestricted.
+
+Termframe skips restricted files unless their range intersects the text
+for that family, including visible screenshot titles and all recording
+frames. Overlapping files still need the actual glyph. For otherwise
+equivalent faces the first matching file wins. SVG includes the declared
+`unicode-range` on each used restricted face.
+
 ### Replacing PNG files
 
 Use a private directory for sensitive screenshots. Allow file creation and replacement, and keep the directory and destination type stable during export.

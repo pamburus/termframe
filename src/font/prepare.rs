@@ -1,4 +1,8 @@
-use std::{borrow::Cow, collections::HashMap, rc::Rc};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use anyhow::Context;
 use base64::prelude::*;
@@ -7,7 +11,7 @@ use rayon::prelude::*;
 
 use crate::{
     Convert,
-    config::Settings,
+    config::{FontSource, Settings, UnicodeRange},
     error::Result,
     font::{
         self, CharSet, CharSetFn, FontFace, FontFile, FontMetrics, FontOptions, FontStyle,
@@ -15,6 +19,13 @@ use crate::{
     },
     fontformat::FontFormat,
 };
+
+/// Fits a title given the font size in pixels and terminal advance in em.
+#[derive(Clone, Copy)]
+pub struct TitleLayout<'a> {
+    pub text: &'a str,
+    pub fit: &'a dyn Fn(&str, f32, f32) -> String,
+}
 
 /// Creates font options based on the settings and the text to render
 pub fn prepare(
@@ -30,7 +41,7 @@ pub fn prepare(
 pub fn prepare_for_svg(
     settings: &Settings,
     text: &str,
-    title: Option<&str>,
+    title: Option<TitleLayout<'_>>,
     title_families: &[String],
     load: impl Fn(&str) -> Result<FontFile> + Sync,
 ) -> Result<FontOptions> {
@@ -49,7 +60,7 @@ pub fn prepare_for_svg(
 pub fn prepare_for_raster(
     settings: &Settings,
     text: &str,
-    title: Option<&str>,
+    title: Option<TitleLayout<'_>>,
     title_families: &[String],
     load: impl Fn(&str) -> Result<FontFile> + Sync,
 ) -> Result<RasterFonts> {
@@ -64,6 +75,23 @@ pub fn prepare_for_raster(
     Ok(RasterFonts { options, data })
 }
 
+struct LoadedFace<'a> {
+    index: usize,
+    family: &'a str,
+    range: Option<&'a UnicodeRange>,
+    file: FontFile,
+}
+
+impl LoadedFace<'_> {
+    fn parse(&self) -> Result<(&Self, font::Font<'_>)> {
+        let font = self
+            .file
+            .font()
+            .with_context(|| format!("failed to parse font {}", self.file.location()))?;
+        Ok((self, font))
+    }
+}
+
 enum Preparation {
     ScreenSvg,
     StillSvg,
@@ -73,18 +101,13 @@ enum Preparation {
 fn prepare_with(
     settings: &Settings,
     text: &str,
-    title: Option<&str>,
+    title: Option<TitleLayout<'_>>,
     title_families: &[String],
     preparation: Preparation,
     load: impl Fn(&str) -> Result<FontFile> + Sync,
 ) -> Result<(FontOptions, Vec<Vec<u8>>)> {
     // Line breaks separate rows and are not drawn.
-    let chars = text.chars().filter(|c| *c != '\n');
-    let mut width: Option<f32> = None;
-    let mut ascender: f32 = 0.0;
-    let mut descender: f32 = 0.0;
-    let mut metrics_family = None;
-
+    let chars = text.chars().filter(|c| *c != '\n').collect::<HashSet<_>>();
     let families = settings.font.family.resolve();
     let use_nested_fallbacks = !matches!(preparation, Preparation::ScreenSvg);
     let families = if use_nested_fallbacks {
@@ -109,49 +132,91 @@ fn prepare_with(
                 .map(|fallback| (&fallback.family, &fallback.files)),
         )
     });
-    let mut files = configured_files
+    // Keep the original tie order even when title-only files load in a second pass.
+    let mut sources = configured_files
         .filter(|(family, _)| requested.contains(family))
         .flat_map(|(family, files)| files.iter().rev().map(move |file| (family, file)))
-        .collect::<Vec<_>>()
-        .into_par_iter()
-        .map(|(family, file)| {
-            load(file)
-                .with_context(|| format!("failed to load font {file}"))
-                .map(|file| (family, file))
+        .collect::<Vec<_>>();
+    sources
+        .sort_by_key(|(family, _)| std::cmp::Reverse(requested.iter().position(|f| f == *family)));
+    let (screen, deferred): (Vec<_>, Vec<_>) =
+        sources
+            .into_iter()
+            .enumerate()
+            .partition(|(_, (family, file))| {
+                families.contains(family)
+                    && file
+                        .parts()
+                        .1
+                        .is_none_or(|range| chars.iter().any(|&ch| range.contains(ch)))
+            });
+    let load_files = |sources: Vec<_>| {
+        sources
+            .into_par_iter()
+            .map(|(index, (family, file)): (usize, (&String, &FontSource))| {
+                let (source, range) = file.parts();
+                load(source)
+                    .with_context(|| format!("failed to load font {source}"))
+                    .map(|file| LoadedFace {
+                        family,
+                        file,
+                        range,
+                        index,
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let screen_files = load_files(screen)?;
+    let mut screen_fonts = screen_files
+        .iter()
+        .map(LoadedFace::parse)
+        .collect::<Result<Vec<_>>>()?;
+    // Title-only faces must never determine the terminal geometry used to fit the title.
+    let metrics_family = screen_fonts.last().map(|(face, _)| face.family);
+    let metrics = if let Some((_, font)) = screen_fonts.last_mut() {
+        FontMetrics {
+            width: font.width(),
+            ascender: font.ascender(),
+            descender: font.descender(),
+        }
+    } else {
+        DEFAULT_FONT_METRICS
+    };
+    let size = settings.font.size.into();
+    let title_chars = title
+        .map(|title| (title.fit)(title.text, size, metrics.width))
+        .unwrap_or_default()
+        .chars()
+        .collect::<HashSet<_>>();
+    let titles = deferred
+        .into_iter()
+        .filter(|(_, (family, file))| {
+            title_families.contains(family)
+                && file
+                    .parts()
+                    .1
+                    .is_none_or(|range| title_chars.iter().any(|&ch| range.contains(ch)))
         })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    files.sort_by_key(|(family, _)| {
-        requested
-            .iter()
-            .position(|f| f == *family)
-            .map(|i| -(i as i64))
-    });
-
-    let mut fonts = Vec::new();
-
-    for (family, file) in &files {
-        let font = file
-            .font()
-            .with_context(|| format!("failed to parse font {}", file.location()))?;
-        let url = file.location().to_url()?.to_string();
-        fonts.push((url, family, font));
+        .collect();
+    let title_files = load_files(titles)?;
+    let mut fonts = screen_fonts;
+    for face in &title_files {
+        fonts.push(face.parse()?);
     }
+    fonts.sort_by_key(|(face, _)| face.index);
 
     let mut used: HashMap<char, BitVec> = HashMap::new();
 
-    for ch in chars.chain(
-        title
-            .into_iter()
-            .flat_map(|title| title.chars().chain(std::iter::once('…'))),
-    ) {
-        if used.contains_key(&ch) {
-            continue;
-        }
-
+    // Preserve the original subset inputs for unrestricted faces.
+    let original_title = title
+        .into_iter()
+        .flat_map(|title| title.text.chars().chain(['…']))
+        .collect::<HashSet<_>>();
+    for &ch in chars.union(&original_title) {
+        let visible = chars.contains(&ch) || title_chars.contains(&ch);
         let mut bitmap = BitVec::repeat(false, fonts.len());
-        for (i, (_, _, font)) in fonts.iter_mut().enumerate() {
-            if font.has_char(ch) {
+        for (i, (face, font)) in fonts.iter_mut().enumerate() {
+            if face.range.is_none_or(|range| visible && range.contains(ch)) && font.has_char(ch) {
                 bitmap.set(i, true);
             }
         }
@@ -163,19 +228,9 @@ fn prepare_with(
     let mut faces = Vec::new();
     let used = Rc::new(used);
 
-    for (i, (url, family, font)) in fonts.iter_mut().enumerate().rev() {
-        let mut metrics_match = true;
-        if let Some(width) = &mut width {
-            metrics_match = *width == font.width();
-        } else if families.contains(family) {
-            width = Some(font.width());
-            ascender = font.ascender();
-            descender = font.descender();
-            metrics_family = Some(**family);
-        } else {
-            metrics_match = false;
-        }
-
+    for (i, (loaded, font)) in fonts.iter_mut().enumerate() {
+        let url = loaded.file.location().to_url()?.to_string();
+        let metrics_match = metrics_family.is_some() && metrics.width == font.width();
         let used = used.clone();
         let chars = Rc::new(CharSetFn::new(move |ch| {
             used.get(&ch)
@@ -183,7 +238,14 @@ fn prepare_with(
                 .unwrap_or(false)
         }));
 
-        let face = make_font_face(family, url, font, chars, metrics_match);
+        let face = make_font_face(
+            loaded.family,
+            &url,
+            font,
+            chars,
+            loaded.range.cloned(),
+            metrics_match,
+        );
 
         log::debug!(
             "font face #{i:02}: weight={weight:?} style={style:?} url={url:?}",
@@ -194,29 +256,21 @@ fn prepare_with(
         faces.push(face);
     }
 
-    faces.reverse();
-
-    for (i, (_, family, font)) in fonts.iter_mut().enumerate() {
+    for (i, (loaded, font)) in fonts.iter_mut().enumerate() {
         log::debug!(
             "font face info #{i:02}: configured-family={cf:?} family={family:?} name={name:?}",
             family = font.family(),
             name = font.name(),
-            cf = family,
+            cf = loaded.family,
         );
     }
 
-    let metrics = if let Some(width) = width {
-        FontMetrics {
-            width,
-            ascender,
-            descender,
-        }
-    } else {
-        DEFAULT_FONT_METRICS
-    };
-
     if let Some(preferred) = preferred
-        && metrics_family.map(String::as_str) != Some(preferred)
+        && !settings
+            .fonts
+            .iter()
+            .any(|face| face.family == preferred && !face.files.is_empty())
+        && metrics_family != Some(preferred)
     {
         let source = match metrics_family {
             Some(family) => format!("metrics of font family {family:?}"),
@@ -241,17 +295,17 @@ fn prepare_with(
     );
     let retain_original = matches!(preparation, Preparation::StillRaster);
     if !retain_original && settings.rendering.svg.embed_fonts {
-        for (i, (_, file)) in files.iter().enumerate() {
+        for (i, (loaded, font)) in fonts.iter_mut().enumerate() {
             let data = if settings.rendering.svg.subset_fonts {
                 let chars = used
                     .iter()
                     .filter(|x| x.1.get(i).as_deref().copied().unwrap_or(false))
                     .map(|x| *x.0);
-                let data = fonts[i].2.subset(chars)?;
+                let data = font.subset(chars)?;
                 faces[i].format = Some(FontFormat::Ttf);
                 Cow::Owned(data)
             } else {
-                Cow::Borrowed(file.data())
+                Cow::Borrowed(loaded.file.data())
             };
             log::debug!(
                 "prepare font face #{i:02} to be embedded: {len} bytes",
@@ -266,14 +320,17 @@ fn prepare_with(
     }
 
     let data = if retain_original {
-        files.iter().map(|(_, file)| file.data().to_vec()).collect()
+        fonts
+            .iter()
+            .map(|(loaded, _)| loaded.file.data().to_vec())
+            .collect()
     } else {
         Vec::new()
     };
     Ok((
         FontOptions {
             family: families,
-            size: settings.font.size.into(),
+            size,
             metrics,
             faces,
             weights: settings.font.weights.convert(),
@@ -285,9 +342,10 @@ fn prepare_with(
 /// Creates a font face based on the provided parameters
 fn make_font_face(
     family: &str,
-    url: &mut String,
+    url: &str,
     font: &mut font::Font,
     chars: Rc<dyn CharSet>,
+    unicode_range: Option<UnicodeRange>,
     metrics_match: bool,
 ) -> FontFace {
     if let Some(ff) = font.family()
@@ -315,8 +373,9 @@ fn make_font_face(
             Some(FontStyle::Normal)
         },
         format: font.format(),
-        url: url.clone(),
+        url: url.to_owned(),
         chars,
+        unicode_range,
         metrics_match,
     }
 }

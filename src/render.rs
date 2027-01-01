@@ -26,6 +26,7 @@ use crate::{
 
 // modules
 mod artwork;
+pub(crate) use artwork::fit_window_title;
 mod glyphs;
 pub mod png;
 pub mod svg;

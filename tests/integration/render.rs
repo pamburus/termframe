@@ -68,7 +68,10 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
     let path = dir.path().join("library.svg");
     let settings = Settings::default();
     let mode = Mode::Dark;
-    let run = |fonts: &dyn Fn(&str, Option<&str>) -> termframe::error::Result<FontOptions>| {
+    let run = |fonts: &dyn Fn(
+        &str,
+        Option<termframe::font::TitleLayout<'_>>,
+    ) -> termframe::error::Result<FontOptions>| {
         let mut input = BufReader::with_capacity(2, "demo".as_bytes());
         screenshot::run(
             Request {
@@ -102,7 +105,7 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
 
     let observed_destination = Rc::new(Cell::new(false));
     run(&|content, title| {
-        assert_eq!(title, Some("TitleMarker"));
+        assert_eq!(title.unwrap().text, "TitleMarker");
         let path = path.clone();
         let observed_destination = Rc::clone(&observed_destination);
         assert!(content.contains("demo"), "{content:?}");
@@ -126,6 +129,7 @@ fn library_screenshot_uses_buffered_input_and_caller_fonts() {
                     observed_destination.set(true);
                     true
                 })),
+                unicode_range: None,
                 metrics_match: true,
             }],
             weights: Default::default(),

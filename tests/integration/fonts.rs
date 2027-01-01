@@ -814,8 +814,17 @@ fn title_faces_leave_generic_terminal_metrics_intact() {
     let title_families = ["Fixture Mono".into()];
     let load = |file: &str| Ok(FontFile::load(Location::from(file))?);
     let plain = font::prepare_for_svg(&settings, "iWiW", None, &title_families, load).unwrap();
-    let titled =
-        font::prepare_for_svg(&settings, "iWiW", Some("A"), &title_families, load).unwrap();
+    let titled = font::prepare_for_svg(
+        &settings,
+        "iWiW",
+        Some(font::TitleLayout {
+            text: "A",
+            fit: &|text, _, _| text.to_owned(),
+        }),
+        &title_families,
+        load,
+    )
+    .unwrap();
     let face = FontFile::load_file(repo_file(LOCAL_FONT)).unwrap();
     assert_ne!(face.font().unwrap().ascender(), plain.metrics.ascender);
     assert!(plain.faces.is_empty());
@@ -1002,4 +1011,158 @@ trim-font-families = {trim}
             assert_eq!(embedded_font_bytes(&svg), fixture);
         }
     }
+}
+
+#[test]
+fn split_faces_use_each_frames_text_and_emit_only_matching_ranges() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("split.toml");
+    let font = Url::from_file_path(repo_file(LOCAL_FONT)).unwrap();
+    std::fs::write(
+        &config,
+        format!(
+            r#"
+[[fonts]]
+family = "Split"
+files = [
+    {{ source = "{font}", unicode-range = "U+41" }},
+    {{ source = "{font}", unicode-range = "U+41, U+51" }},
+    {{ source = "missing.ttf", unicode-range = "U+1F600-1F64F" }},
+]
+"#
+        ),
+    )
+    .unwrap();
+    let cast = dir.path().join("split.cast");
+    std::fs::write(
+        &cast,
+        r#"{"version":2,"width":20,"height":5}
+[0.0,"o","A"]
+[0.5,"o","\rQ"]
+"#,
+    )
+    .unwrap();
+    let svg = Termframe::new([
+        "--font-family",
+        "Split",
+        "--embed-fonts",
+        "true",
+        "--subset-fonts",
+        "true",
+        "--config",
+    ])
+    .arg(config)
+    .arg("--cast")
+    .arg(cast)
+    .stdout();
+    assert_eq!(svg.matches("@font-face").count(), 2);
+    assert!(svg.contains("unicode-range: U+41;"));
+    assert!(svg.contains("unicode-range: U+41, U+51;"));
+}
+
+#[test]
+fn split_files_respect_title_and_screen_stacks_and_actual_coverage() {
+    use termframe::{config, font};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ranges.toml");
+    std::fs::write(
+        &path,
+        r#"
+[font]
+family = ["Screen"]
+[[fonts]]
+family = "Screen"
+files = [
+    { source = "TestVariable.woff2", unicode-range = "U+41, U+10FFFF" },
+    { source = "missing.ttf", unicode-range = "U+51" },
+    "TestRegular.woff2",
+]
+[[fonts]]
+family = "Window"
+files = []
+fallback = { family = "Title", files = [
+    { source = "TestVariable.woff2", unicode-range = "U+51" },
+    { source = "missing.ttf", unicode-range = "U+41" },
+] }
+"#,
+    )
+    .unwrap();
+    let settings = config::at(&[path]).no_default(true).load().unwrap();
+    let options = font::prepare_for_svg(
+        &settings,
+        "A\u{10ffff}",
+        Some(font::TitleLayout {
+            text: "Q",
+            fit: &|text, _, _| text.to_owned(),
+        }),
+        &["Window".into(), "Title".into()],
+        |file| {
+            Ok(FontFile::load_file(
+                repo_file("assets/test/input/fonts").join(file),
+            )?)
+        },
+    )
+    .unwrap();
+    let [title, plain, screen] = options.faces.as_slice() else {
+        panic!("unexpected faces")
+    };
+    assert!(plain.unicode_range.is_none());
+    assert!(screen.chars.has_char('A'));
+    assert!(!screen.chars.has_char('Q'));
+    assert!(!screen.chars.has_char(char::MAX));
+    assert!(title.chars.has_char('Q'));
+    assert!(!title.chars.has_char('A'));
+}
+
+#[test]
+fn only_a_clipped_title_requests_the_ellipsis_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("title.toml");
+    std::fs::write(
+        &config,
+        r#"[[fonts]]
+family = "Split Title"
+files = [
+    { source = "missing-ellipsis.ttf", unicode-range = "U+2026" },
+    { source = "missing-suffix.ttf", unicode-range = "U+51" },
+]
+"#,
+    )
+    .unwrap();
+    let style = dir.path().join("style.toml");
+    let macos = std::fs::read_to_string(repo_file("assets/window-styles/macos.toml")).unwrap();
+    std::fs::write(
+        &style,
+        macos.replace("family = [", "family = [\"Split Title\", "),
+    )
+    .unwrap();
+    let input = dir.path().join("empty.txt");
+    std::fs::write(&input, "").unwrap();
+    let render = |title: &str| {
+        Termframe::new(["--width", "80", "--title", title, "--config"])
+            .arg(&config)
+            .arg("--window-style")
+            .arg(&style)
+            .stdin_file(&input)
+    };
+    assert!(render("A").stdout().contains(">A</text>"));
+    let clipped = format!("{}Q", "A".repeat(200));
+    let error = render(&clipped).error();
+    assert!(error.contains("missing-ellipsis.ttf"), "{error}");
+    std::fs::write(
+        &config,
+        format!(
+            r#"[[fonts]]
+family = "Split Title"
+files = [
+    {{ source = "{}", unicode-range = "U+2026" }},
+    {{ source = "missing-suffix.ttf", unicode-range = "U+51" }},
+]
+"#,
+            Url::from_file_path(repo_file(LOCAL_FONT)).unwrap()
+        ),
+    )
+    .unwrap();
+    assert!(render(&clipped).stdout().contains("…</text>"));
 }

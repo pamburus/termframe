@@ -172,6 +172,23 @@ pub(in crate::render) fn estimate_char_width(ch: char) -> f32 {
     }
 }
 
+pub(super) fn fit_title(
+    window: &crate::config::winstyle::Window,
+    width: f32,
+    size: f32,
+    advance: f32,
+    fp: u8,
+    title: &str,
+) -> String {
+    let available = calculate_available_width_for_centered_text(width, &window.buttons, size, fp);
+    trim_text_to_width(
+        &xml_text(title, "title", ""),
+        available,
+        size * advance,
+        "…",
+    )
+}
+
 /// Trims text to fit within available width, adding ellipsis if truncated.
 ///
 /// # Arguments
@@ -411,18 +428,13 @@ pub(in crate::render) fn make_window(
     // title
     if let Some(title) = &opt.title {
         let cfg = &opt.window.title;
-        let available_width = calculate_available_width_for_centered_text(
+        let title = fit_title(
+            &opt.window,
             width,
-            &opt.window.buttons,
             opt.font.size,
+            opt.font.metrics.width,
             fp,
-        );
-        let char_width: f32 = opt.font.size * opt.font.metrics.width;
-        let title = trim_text_to_width(
-            &xml_text(title, "title", ""),
-            available_width,
-            char_width,
-            "…",
+            title,
         );
         if !title.is_empty() {
             let mut title_elem = element::Text::new(&title)

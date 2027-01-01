@@ -6,5 +6,8 @@
 	font-style: {{ font_style }};
 	{% when None -%}
 	{% endmatch -%}
+	{% if let Some(range) = unicode_range -%}
+	unicode-range: {{ range }};
+	{% endif -%}
 	src: url({{ src_url }}) {% match format -%}{% when Some with (format) -%}format('{{ format }}'){% when None -%}{% endmatch -%};
 }

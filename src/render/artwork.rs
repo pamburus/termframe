@@ -20,6 +20,20 @@ pub(super) mod window;
 pub use screen::{Layers, Screen, SharedDefinitions};
 pub use window::WindowLayers;
 
+pub(crate) fn fit_window_title(
+    drawing: &super::DrawingOptions,
+    window: &super::Window,
+    columns: usize,
+    size: f32,
+    advance: f32,
+    title: &str,
+) -> String {
+    let fp = drawing.precision;
+    let padding = (drawing.padding * size).r2p(fp);
+    let (_, width) = screen::screen_width(columns, advance, size, fp, padding);
+    window::fit_title(window, width, size, advance, fp, title)
+}
+
 use resources::RoundToPrecision;
 
 pub(super) struct Composer {

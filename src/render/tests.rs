@@ -44,6 +44,7 @@ fn test_font_options() {
                 format: None,
                 url: "monospace.ttf".to_string(),
                 chars: Rc::new(MockCharSet::new(|_| true)),
+                unicode_range: None,
                 metrics_match: true,
             },
             FontFace {
@@ -53,6 +54,7 @@ fn test_font_options() {
                 format: None,
                 url: "consolas.ttf".to_string(),
                 chars: Rc::new(MockCharSet::new(|_| true)),
+                unicode_range: None,
                 metrics_match: true,
             },
         ],

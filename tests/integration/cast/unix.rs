@@ -721,14 +721,8 @@ fn record_reports_when_the_session_cannot_be_saved() {
 #[test]
 fn record_finishes_when_stderr_is_not_drained() {
     use std::{
-        io::Write,
         os::unix::fs::PermissionsExt,
         time::{Duration, Instant},
-    };
-
-    use nix::{
-        fcntl::{FcntlArg, OFlag, fcntl},
-        unistd::pipe,
     };
 
     let dir = tempfile::tempdir().unwrap();
@@ -740,13 +734,7 @@ fn record_finishes_when_stderr_is_not_drained() {
     .unwrap();
     fs::set_permissions(&recorder, fs::Permissions::from_mode(0o700)).unwrap();
 
-    // Fill a pipe that nobody reads, so the start notice cannot be written.
-    let (_reader, writer) = pipe().unwrap();
-    fcntl(&writer, FcntlArg::F_SETFL(OFlag::O_NONBLOCK)).unwrap();
-    let mut stderr = fs::File::from(writer);
-    while stderr.write(&[0; 4096]).is_ok() {}
-    while stderr.write(&[0]).is_ok() {}
-    fcntl(&stderr, FcntlArg::F_SETFL(OFlag::empty())).unwrap();
+    let (_reader, stderr) = crate::support::termframe::full_pipe();
 
     let output = dir.path().join("recorded.svg");
     let mut svg_arrived = None;

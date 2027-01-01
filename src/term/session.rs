@@ -10,8 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Result, anyhow};
-use portable_pty::{Child, CommandBuilder, ExitStatus, PtyPair, PtySize, native_pty_system};
+use anyhow::anyhow;
+use portable_pty::{Child, CommandBuilder, PtyPair, PtySize, native_pty_system};
+
+use super::{Error, Result};
 
 #[cfg(unix)]
 mod unix;
@@ -80,7 +82,7 @@ pub(super) fn run(
 
 fn process_output(feed: impl FnOnce() -> Result<()>, stop: Sender<()>) -> Result<()> {
     let result = panic::catch_unwind(AssertUnwindSafe(feed))
-        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked")));
+        .unwrap_or_else(|_| Err(anyhow!("terminal output processing panicked").into()));
     if let Err(error) = &result {
         log::debug!("output processing failed: {error:#}");
         let _ = stop.send(());
@@ -103,7 +105,7 @@ impl PtyIo {
     fn start(pair: &PtyPair, cmd: CommandBuilder) -> Result<Self> {
         let input = pair.master.try_clone_reader()?;
         let mut child = pair.slave.spawn_command(cmd)?;
-        let writer = acquire_writer(child.as_mut(), || pair.master.take_writer())?;
+        let writer = acquire_writer(child.as_mut(), || Ok(pair.master.take_writer()?))?;
         Ok(Self {
             child,
             input,
@@ -129,7 +131,7 @@ fn acquire_writer(
 }
 
 fn finish(
-    wait_and_flush: impl FnOnce() -> io::Result<portable_pty::ExitStatus>,
+    wait_and_flush: impl FnOnce() -> Result<()>,
     release: impl FnOnce(),
     processing: thread::ScopedJoinHandle<'_, Result<()>>,
     response_result: Receiver<io::Result<()>>,
@@ -141,13 +143,17 @@ fn finish(
     let processed = processing
         .join()
         .expect("output processing panics are caught");
-    status?;
+    // A timeout is recoverable only if both workers finished successfully.
+    if !matches!(status, Ok(()) | Err(Error::Timeout { .. })) {
+        return status;
+    }
     // The transport may still be blocked in a write, even after output processing finishes.
     // Give the worker time to drain the queue without joining it indefinitely.
     match response_result.recv_timeout(response_timeout) {
         Ok(result) => {
             result?;
-            processed
+            processed?;
+            status
         }
         Err(error) => {
             processed?;
@@ -269,28 +275,32 @@ fn wait_for_child(
     child: &mut dyn Child,
     timeout: Option<Duration>,
     stop: &Receiver<()>,
-) -> io::Result<ExitStatus> {
+) -> Result<()> {
     const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(10);
     let start = Instant::now();
     loop {
-        if let Some(status) = imp::poll_child_exit(child)? {
-            return Ok(status);
+        if imp::poll_child_exit(child)?.is_some() {
+            return Ok(());
         }
         let interval = timeout.map_or(EXIT_POLL_INTERVAL, |limit| {
             limit
                 .saturating_sub(start.elapsed())
                 .min(EXIT_POLL_INTERVAL)
         });
-        if stop.recv_timeout(interval).is_ok()
-            || timeout.is_some_and(|limit| start.elapsed() >= limit)
-        {
+        let stopped = stop.recv_timeout(interval).is_ok();
+        let expired = timeout.filter(|&limit| !stopped && start.elapsed() >= limit);
+        if stopped || expired.is_some() {
             // The child may have exited while we waited for a stop request or deadline.
-            if let Some(status) = imp::poll_child_exit(child)? {
-                return Ok(status);
+            if imp::poll_child_exit(child)?.is_some() {
+                return Ok(());
             }
             // Only this thread reaps the child, so its PID is still reserved here.
             let _ = child.kill();
-            return child.wait();
+            child.wait()?;
+            return match expired {
+                Some(limit) => Err(Error::Timeout { limit }),
+                None => Ok(()),
+            };
         }
     }
 }

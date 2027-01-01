@@ -5,7 +5,7 @@ use std::{collections::HashMap, time::Duration};
 use portable_pty::CommandBuilder;
 
 // local imports
-use termframe::term::{Options, Terminal};
+use termframe::term::{Error, Options, Terminal};
 
 #[test]
 fn command_runs_in_the_directory_it_was_given() {
@@ -66,7 +66,10 @@ fn timeout_stops_a_sleeping_child() {
         "-c",
         "printf ready; sleep 2 </dev/null >/dev/null 2>&1; printf finished",
     ]);
-    terminal.run(command, Some(Duration::from_secs(1))).unwrap();
+    let limit = Duration::from_secs(1);
+    assert!(
+        matches!(terminal.run(command, Some(limit)), Err(Error::Timeout { limit: elapsed }) if elapsed == limit)
+    );
     let screen = terminal.surface().screen_chars_to_string();
     assert!(screen.contains("ready"), "{screen:?}");
     assert!(!screen.contains("finished"), "{screen:?}");
@@ -79,22 +82,10 @@ fn command_uses_requested_size_after_replay_restores_the_primary_screen() {
         rows: Some(3),
         ..Options::default()
     });
-    terminal
-        .replay(
-            ["\x1b[?1049h"].into_iter(),
-            |_| None::<()>,
-            |_, _, _, _| Ok(()),
-        )
-        .unwrap();
+    terminal.replay(["\x1b[?1049h"].into_iter(), |_| None::<()>, |_, _, _, _| {});
     terminal.set_width(40);
     terminal.set_height(5);
-    terminal
-        .replay(
-            ["\x1b[?1049l"].into_iter(),
-            |_| None::<()>,
-            |_, _, _, _| Ok(()),
-        )
-        .unwrap();
+    terminal.replay(["\x1b[?1049l"].into_iter(), |_| None::<()>, |_, _, _, _| {});
     assert_eq!(terminal.surface().dimensions(), (20, 3));
 
     let mut command = CommandBuilder::new("sh");

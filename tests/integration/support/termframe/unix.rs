@@ -18,6 +18,12 @@ use nix::{
 use super::Termframe;
 
 impl Termframe {
+    /// Use the ordinary logger even when the test runner enables debugging.
+    pub fn default_logging(mut self) -> Self {
+        self.command.env_remove("TERMFRAME_DEBUG_LOG");
+        self
+    }
+
     /// Runs the command in the directory at `path`.
     pub fn current_dir(mut self, path: impl AsRef<Path>) -> Self {
         self.command.current_dir(path);
@@ -123,4 +129,21 @@ impl Termframe {
         drop(master);
         output
     }
+}
+
+/// Keep the reader alive without draining it to block writes to the pipe.
+pub fn full_pipe() -> (File, File) {
+    use nix::{
+        fcntl::{FcntlArg, OFlag, fcntl},
+        unistd::pipe,
+    };
+
+    let (reader, writer) = pipe().unwrap();
+    fcntl(&writer, FcntlArg::F_SETFL(OFlag::O_NONBLOCK)).unwrap();
+    let mut stderr = File::from(writer);
+    while stderr.write(&[0; 4096]).is_ok() {}
+    while stderr.write(&[0]).is_ok() {}
+    fcntl(&stderr, FcntlArg::F_SETFL(OFlag::empty())).unwrap();
+
+    (File::from(reader), stderr)
 }

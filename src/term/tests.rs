@@ -1307,9 +1307,7 @@ fn test_alternate_screen_resets_to_terminal_startup_colors() {
     let mut frames = Vec::new();
     term.replay(events.into_iter(), Some, |_, _, foreground, background| {
         frames.push((foreground, background));
-        Ok(())
-    })
-    .unwrap();
+    });
     assert_eq!(frames, [changed, changed, initial, initial]);
     assert_eq!((term.foreground(), term.background()), initial);
 }
@@ -1369,16 +1367,13 @@ fn replay_preserves_separate_carriage_return_and_line_feed_events() {
         ..Default::default()
     });
     let mut positions = Vec::new();
-    terminal
-        .replay(
-            ["ABC", "\r", "\nX"].into_iter(),
-            Some,
-            |_, surface, _, _| {
-                positions.push(surface.cursor_position());
-                Ok(())
-            },
-        )
-        .unwrap();
+    terminal.replay(
+        ["ABC", "\r", "\nX"].into_iter(),
+        Some,
+        |_, surface, _, _| {
+            positions.push(surface.cursor_position());
+        },
+    );
     assert_eq!(positions, [(3, 0), (0, 0), (1, 1)]);
 }
 
@@ -1393,8 +1388,7 @@ fn replay_discards_scrollback_on_both_screens() {
     });
     let limit = term.state.scrollback_limit;
     for event in ["a\nb", "\x1b[?1049hc\nd", "\x1b[?1049le\nf"] {
-        term.replay([event].into_iter(), Some, |_, _, _, _| Ok(()))
-            .unwrap();
+        term.replay([event].into_iter(), Some, |_, _, _, _| {});
         assert!(term.state.scrollback.is_empty(), "{event:?}");
         if let Some((_, primary)) = &term.primary_screen {
             assert_eq!(primary.scrollback_limit, limit);
@@ -1402,4 +1396,21 @@ fn replay_discards_scrollback_on_both_screens() {
     }
     feed_str(&mut term, "\n");
     assert_eq!(term.state.scrollback.len(), 1);
+}
+
+#[test]
+fn try_replay_stops_at_the_first_visitor_error_and_restores_scrollback() {
+    let mut terminal = Terminal::new(Options::default());
+    let limit = terminal.state.scrollback_limit;
+    let mut visited = Vec::new();
+    let result = terminal.try_replay(["A", "B", "C"].into_iter(), Some, |index, _, _, _| {
+        visited.push(index);
+        if index == 1 {
+            return Err("capture failed");
+        }
+        Ok(())
+    });
+    assert_eq!(result, Err("capture failed"));
+    assert_eq!(visited, [0, 1]);
+    assert_eq!(terminal.state.scrollback_limit, limit);
 }

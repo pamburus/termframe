@@ -12,7 +12,7 @@ fn feed_failure_requests_child_cleanup() {
         let error = process_output(
             || {
                 assert!(!panics, "test feed panic");
-                Err(anyhow!("test feed failure"))
+                Err(anyhow!("test feed failure").into())
             },
             stop,
         )
@@ -88,7 +88,7 @@ fn shutdown_reports_response_transport_results_after_releasing_the_pty() {
         let (finished, feed) = channel();
         let outcome = thread::scope(|scope| {
             let processing = scope.spawn(move || {
-                feed.recv_timeout(Duration::from_secs(2))?;
+                feed.recv_timeout(Duration::from_secs(2)).unwrap();
                 Ok(())
             });
             finish(
@@ -96,7 +96,7 @@ fn shutdown_reports_response_transport_results_after_releasing_the_pty() {
                     writer.write_all(b"data").unwrap();
                     writer.flush().unwrap();
                     drop(writer);
-                    Ok(portable_pty::ExitStatus::with_exit_code(0))
+                    Ok(())
                 },
                 || {
                     release.send(()).unwrap();
@@ -109,7 +109,9 @@ fn shutdown_reports_response_transport_results_after_releasing_the_pty() {
         });
         assert_eq!(
             outcome.err().map(|error| {
-                let error = error.downcast::<io::Error>().unwrap();
+                let Error::Io(error) = error else {
+                    panic!("{error}")
+                };
                 (error.kind(), error.to_string())
             }),
             expected.map(|(kind, message)| (kind, message.to_owned()))
@@ -136,9 +138,9 @@ fn shutdown_handles_missing_response_results_and_preserves_wait_errors() {
             finish(
                 || {
                     if wait_fails {
-                        return Err(io::ErrorKind::Interrupted.into());
+                        return Err(io::Error::from(io::ErrorKind::Interrupted).into());
                     }
-                    Ok(portable_pty::ExitStatus::with_exit_code(0))
+                    Ok(())
                 },
                 || {},
                 scope.spawn(|| {
@@ -156,7 +158,7 @@ fn shutdown_handles_missing_response_results_and_preserves_wait_errors() {
         .unwrap_err();
         drop(finished);
         watchdog.join().unwrap();
-        assert_eq!(error.downcast_ref::<io::Error>().unwrap().kind(), expected);
+        assert!(matches!(error, Error::Io(e) if e.kind() == expected));
     }
 }
 
@@ -214,7 +216,8 @@ fn writer_acquisition_failure_reaps_the_spawned_child() {
             exit_on_second_poll: false,
             kill_result,
         };
-        let Err(error) = acquire_writer(&mut child, || Err(anyhow!("writer unavailable"))) else {
+        let Err(error) = acquire_writer(&mut child, || Err(anyhow!("writer unavailable").into()))
+        else {
             panic!("writer acquisition unexpectedly succeeded");
         };
         assert_eq!(error.to_string(), "writer unavailable");
@@ -280,10 +283,7 @@ fn response_failure_stops_a_child_waiting_for_a_reply() {
         "worker failed to request child stop"
     );
     assert_eq!(&child.calls[child.calls.len() - 2..], ["kill", "wait"]);
-    assert_eq!(
-        error.downcast_ref::<io::Error>().unwrap().kind(),
-        io::ErrorKind::ConnectionReset
-    );
+    assert!(matches!(error, Error::Io(e) if e.kind() == io::ErrorKind::ConnectionReset));
 }
 
 #[test]
@@ -345,8 +345,48 @@ fn exit_during_stop_wait_takes_precedence_over_signaling() {
             kill_result: Ok(()),
             exit_on_second_poll: true,
         };
-        let status = wait_for_child(&mut child, timeout, &requests).unwrap();
+        wait_for_child(&mut child, timeout, &requests).unwrap();
         assert_eq!(child.calls, ["try_wait", "try_wait"]);
-        assert!(status.success());
+    }
+}
+
+#[test]
+fn worker_stop_takes_precedence_over_an_expired_deadline() {
+    let (stop, requests) = channel();
+    stop.send(()).unwrap();
+    let mut child = ChildProbe {
+        calls: Vec::new(),
+        kill_result: Ok(()),
+        exit_on_second_poll: false,
+    };
+    wait_for_child(&mut child, Some(Duration::ZERO), &requests).unwrap();
+    assert_eq!(child.calls, ["try_wait", "try_wait", "kill", "wait"]);
+}
+
+#[test]
+fn worker_failures_take_precedence_over_command_timeout() {
+    use io::ErrorKind::{ConnectionReset, InvalidData};
+
+    for (processing, response, expected) in [
+        (Err(InvalidData), Ok(()), InvalidData),
+        (Ok(()), Err(ConnectionReset), ConnectionReset),
+    ] {
+        let (sender, received) = channel();
+        sender.send(response.map_err(io::Error::from)).unwrap();
+        let limit = Duration::from_secs(5);
+        let error = thread::scope(|scope| {
+            finish(
+                || Err(Error::Timeout { limit }),
+                || {},
+                scope.spawn(|| processing.map_err(|kind| Error::Io(kind.into()))),
+                received,
+                Duration::ZERO,
+            )
+        })
+        .unwrap_err();
+        assert!(
+            matches!(&error, Error::Io(e) if e.kind() == expected),
+            "expected {expected:?}, got {error:?}"
+        );
     }
 }

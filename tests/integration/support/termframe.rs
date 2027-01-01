@@ -149,4 +149,4 @@ pub fn has_line(output: &str, line: &str) -> bool {
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
-pub use unix::Recording;
+pub use unix::{Recording, full_pipe};

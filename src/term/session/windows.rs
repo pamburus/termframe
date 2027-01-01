@@ -1,9 +1,8 @@
 use std::io;
 
-use anyhow::Result;
 use portable_pty::{Child, CommandBuilder, ExitStatus, PtyPair};
 
-use super::{PtyIo, StartedPty};
+use super::{PtyIo, Result, StartedPty};
 
 pub(super) fn start(pair: PtyPair, cmd: CommandBuilder) -> Result<StartedPty> {
     let io = PtyIo::start(&pair, cmd)?;

@@ -57,6 +57,10 @@ changes since="auto":
 test-layout:
     @test-layout
 
+[doc('Evaluate advisory release-note checks against historical examples')]
+evaluate-release:
+    @evaluate-release
+
 [doc('Test release metadata validation')]
 test-release-metadata:
     @test-release-metadata

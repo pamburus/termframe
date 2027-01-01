@@ -1,0 +1,158 @@
+{
+  "capabilities": [
+    {
+      "pr": 877,
+      "new": false,
+      "title": "change: erase display and line sequences",
+      "body": "Closes #876.\n\n## Problem\n\n`CSI EraseInDisplay` and `CSI EraseInLine` were logged as unsupported and left the screen unchanged. Clearing and redrawing a screen therefore kept the previous content, producing merged or ghosted output. For example:\n\n```sh\nprintf 'OLDCONTENT\\n\\033[2J\\033[HNEW\\n' | termframe --config - -W 20 -H 5 --window false -o out.svg\n```\n\nrendered `NEWCONTENT` instead of `NEW`, and `CSI 1K` did not erase anything.\n\n## Fix\n\nHandle the six erasure variants through the existing surface changes:\n\n- `CSI 2J` clears the display and restores the cursor position.\n- `CSI 0J` clears to the end of the display.\n- `CSI 1J` clears the lines above the cursor and the current line up to the cursor.\n- `CSI 2K` clears the current line and restores the cursor position.\n- `CSI 0K` clears to the end of the line.\n- `CSI 1K` clears the current line up to the cursor.\n\nFor erase-to-start, write background-colored spaces only through the cursor. This leaves explicit cells and implicit trailing blanks untouched. After reflow, restore the active drawing attributes once the reconstructed rows have been applied.\n\n## Review follow-up\n\n- **Pending wrap:** a cursor at the terminal width is normalized to the last column before erasing, so `0J`/`0K` include the last cell and a following character stays on that line. All six variants use the same normalization.\n- **Active background:** cleared cell"
+    },
+    {
+      "pr": 863,
+      "new": false,
+      "title": "change: honor scheme-specific proxies for remote requests",
+      "body": "Prefer the proxy configured for the URL scheme for each schema-check and remote-font request, including redirects that change scheme. Keep ureq's fallback discovery, proxy credentials and redirect bypass rules, and preserve the CLI font cache.\n\nProxy selection on redirects requires a complete HTTP response header section.\n\nCloses #862\n\n## Verification\n\n- [x] Ran a cold `cargo build --locked -vv` with an HTTP `HTTPS_PROXY` and a competing SOCKS `ALL_PROXY`. The build logged `fetched …/window-style.schema.json in 0.23s`, `fetched …/config.schema.json in 0.32s`, and `fetched …/theme.schema.json in 0.10s`.\n- [x] Rendered an SVG with embedded Fira Code using a fresh CLI cache and `TERMFRAME_DEBUG_LOG=debug`. With ureq's default discovery selecting the SOCKS proxy, the diagnostic reported `Enable feature socks-proxy to use proxy` and `Failed to connect to any resolved address`. With the override, the trace showed `item not found in cache`, a connection to the HTTP proxy, and `item saved to cache`. The repeat render, with a URL fragment added, logged `item found in cache`.\n- [x] Followed a live HTTP-to-HTTPS font redirect. The initial hop selected the HTTP proxy authority and the subsequent hops selected the HTTPS proxy authority. A deterministic test also covers a scheme-changing redirect with separate configured proxies.\n- [x] Downloaded 113,088 font bytes using the library's defaul"
+    },
+    {
+      "pr": 861,
+      "new": true,
+      "title": "change: support prebuilt installs with Cargo Binstall",
+      "body": "Add a Git-based Cargo Binstall command that selects a matching GitHub release archive for Linux GNU and musl, macOS, and Windows. The command restricts Binstall to release artifacts. CI installs and runs a published release on Linux, macOS, and Windows and checks the Linux GNU and musl binaries for the expected ELF interpreter.\n\nCloses #860\n\n## Verification\n\n- [x] Binstall 1.29.0 selected and extracted all nine v0.10.3 assets with `--strategies crate-meta-data`. The x86-64 and ARM64 GNU assets use their respective glibc loaders, and both musl assets have no interpreter. The Windows assets extracted to `bin/termframe.exe` with the expected PE architecture.\n- [x] Intel, Apple Silicon and universal macOS binaries each reported `termframe 0.10.3`. The Git-based smoke test also installed and ran the Apple Silicon binary from a shallow detached checkout.\n- [x] An unsupported target returned exit 94 with `Fallback to cargo-install is disabled` and produced no executable.\n- [x] Workspace tests, `just uncovered`, manifest lint and README lint passed.\n- [x] Hosted smoke tests installed from GitHub and asserted `termframe 0.10.3` on [Linux GNU and musl](https://github.com/pamburus/termframe/actions/runs/47565704446/job/145816868730), [macOS](https://github.com/pamburus/termframe/actions/runs/47565704446/job/145816869244), and [Windows](https://github.com/pamburus/termframe/actions/runs/47"
+    },
+    {
+      "pr": 851,
+      "new": false,
+      "title": "change: report unknown syntax theme once",
+      "body": "Closes #846\n\nPrint the unknown syntax theme cause once while preserving the error chain.\n\nWith `TERMFRAME_DEBUG_LOG=debug` and the command from the issue:\n\n```text\nBefore: error: failed to parse theme 'no-such-theme': unknown theme: no_such_theme: unknown theme: no_such_theme\nAfter:  error: failed to parse theme 'no-such-theme': unknown theme: no_such_theme\n```\n\n- [x] Reproduced the duplicate and verified the corrected CLI output\n- [x] All 467 workspace tests passed\n- [x] Clippy and formatting checks passed\n- [x] `just uncovered` reported no uncovered changed lines\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n  * Theme parsing errors now display the theme name without including detailed parser text. The underlying cause remains available through the error’s source information.\n  * Error messages retain the original hyphenated theme name and identify the normalized name used when reporting an unknown theme.\n\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->"
+    },
+    {
+      "pr": 822,
+      "new": false,
+      "title": "change: stop retrying font downloads that cannot succeed",
+      "body": "Font downloads are now retried only for temporary failures. Errors that can never succeed on retry, such as an invalid or unsupported URL, fail immediately with a clear message.\n\nCloses #813\n\n## Verification\n\n- [x] Reproduced with the config from the issue (`files = ['C:\\fonts\\Iosevka.ttf']`) on macOS\n- [x] Covered by unit tests for the error classification and for an invalid URL failing immediately\n- [x] `just lint` passes\n- [x] `just uncovered` reports nothing\n\n### Before\n\n```\nDEBUG termframe::font] Retry in 1.19s due to Http(http::Error(InvalidUri(InvalidUriChar)))\nDEBUG termframe::font] Retry in 2.48s due to Http(http::Error(InvalidUri(InvalidUriChar)))\nDEBUG termframe::font] Retry in 4.72s due to Http(http::Error(InvalidUri(InvalidUriChar)))\n...\n```\n\n### After\n\n```\nINFO  termframe] resized terminal to 80x24\nerror: failed to load font C:\\fonts\\Iosevka.ttf: http: invalid uri character\n```\n\nRetrying of temporary failures was not exercised against a live failing server; it is covered by the unit tests only.\n"
+    },
+    {
+      "pr": 818,
+      "new": false,
+      "title": "change: draw block elements and box-drawing characters as shapes",
+      "body": "Block elements, sextants, octants and box-drawing characters are now drawn as shapes aligned to the cell grid instead of font glyphs, so they join without gaps regardless of the font and line height, also when the SVG is rasterized.\n\n* **Seamless joins:** adjacent characters of the same color merge into a single shape\n* **Box drawing:** light, heavy, double, dashed, rounded and diagonal lines, with proper junctions between weights\n* **Shades** are drawn as semi-transparent fills\n* No font is needed for these characters anymore\n* Use `rendering.builtin-glyphs = false` or `--builtin-glyphs false` to draw them with the font instead\n\nResults on the sample from the issue, rendered with Iosevka and `--line-height 1`:\n\n| | Before | After |\n|---|---|---|\n| Characters without a matching font | 283 | 0 |\n| Text spans stretched with `textLength` | 662 | 138 |\n\nLimitations:\n\n* Braille is still drawn with the font\n* Line thickness is fixed at 1/12 of the font size\n* Underline and strikethrough are not drawn on these characters\n\nCloses #808\n\n## Verification\n\n- [x] `cargo fmt` and `cargo clippy` are clean\n- [x] All tests pass, including a new golden test for these characters\n- [x] Existing golden outputs are unchanged\n- [x] `just check-schema` passes\n- [x] `just uncovered` reports nothing\n- [x] Rasterized with resvg: no seams between blocks, double-line junctions and arcs look right\n- [x] Che"
+    },
+    {
+      "pr": 815,
+      "new": false,
+      "title": "change: warn when the preferred font family is not configured",
+      "body": "When the preferred font family has no `[[fonts]]` entry, termframe now warns that its metrics are unknown, which font's metrics are used instead, and how to fix it, rather than silently producing misaligned text.\n\nCloses #810\n\n### Debug log\n\n`TERMFRAME_DEBUG_LOG=debug termframe --font-family Iosevka -- echo hello`\n\nBefore:\n\n```\nDEBUG termframe] font metrics: width=0.6 ascender=1.02 descender=-0.3\nWARN  termframe::render::svg] font not found for character h  ('h')\nWARN  termframe::render::svg] font not found for character e  ('e')\n```\n\nAfter:\n\n```\nWARN  termframe] font family \"Iosevka\" is not configured in [[fonts]], using generic metrics instead; add a [[fonts]] entry with its font files to avoid misaligned text\nDEBUG termframe] font metrics: width=0.6 ascender=1.02 descender=-0.3\nWARN  termframe::render::svg] font not found for character h  ('h')\n```\n\n`TERMFRAME_DEBUG_LOG=debug termframe --font-family Iosevka \"JetBrains Mono\" -- echo hello`\n\nBefore, no warning at all:\n\n```\nDEBUG termframe] font metrics: width=0.6 ascender=1.02 descender=-0.3\n```\n\nAfter:\n\n```\nWARN  termframe] font family \"Iosevka\" is not configured in [[fonts]], using metrics of font family \"JetBrains Mono\" instead; add a [[fonts]] entry with its font files to avoid misaligned text\nDEBUG termframe] font metrics: width=0.6 ascender=1.02 descender=-0.3\n```\n\n### Verification\n\n- [x] No warning when the preferred fa"
+    },
+    {
+      "pr": 814,
+      "new": false,
+      "title": "change: accept Windows drive-letter paths for font files",
+      "body": "On Windows, absolute font paths with a drive letter, such as `C:\\fonts\\font.ttf`, are now loaded as local files instead of being treated as URLs. Other platforms are unchanged.\n\nCloses #812\n\n### Debug log\n\nBefore, with `files = ['C:\\fonts\\Iosevka.ttf']` and `TERMFRAME_DEBUG_LOG=debug`, the path is treated as a URL and retried. Captured on macOS; URL parsing is the same on every platform, so Windows behaves identically:\n\n```\nDEBUG termframe::font] Retry in 1s due to Http(http::Error(InvalidUri(InvalidUriChar)))\nDEBUG termframe::font] Retry in 1.78s due to Http(http::Error(InvalidUri(InvalidUriChar)))\nDEBUG termframe::font] Retry in 4s due to Http(http::Error(InvalidUri(InvalidUriChar)))\n...\n```\n\n### Verification\n\n- [x] A drive-letter path is recognized as a file path on Windows and is unchanged elsewhere (unit test, passes in the `test (windows)` CI job)\n- [x] `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` pass on macOS\n- [x] `just uncovered` reports no uncovered changed lines\n- [ ] Debug log of font loading on Windows after the fix: not captured yet, no Windows machine available"
+    },
+    {
+      "pr": 811,
+      "new": false,
+      "title": "change: load fonts from local files",
+      "body": "Fonts listed in `[[fonts]].files` as a local path or a `file://` URL are now loaded instead of causing a panic. Percent-encoded `file://` URLs are decoded correctly.\n\nCloses #809\n\n### Debug log\n\nConfig with `files = [\"/Users/me/Library/Fonts/Iosevka.ttc\"]` or `files = [\"file:///Users/me/Library/Fonts/Iosevka.ttc\"]`, run with `TERMFRAME_DEBUG_LOG=debug`.\n\nBefore:\n\n```\nthread 'main' panicked at src/main.rs:294:45:\ncalled `Option::unwrap()` on a `None` value\n```\n\nAfter (same output for both forms):\n\n```\nDEBUG termframe] font face #00: weight=Fixed(100) style=Some(Normal) url=\"file:///Users/me/Library/Fonts/Iosevka.ttc\"\nDEBUG termframe] font face info #00: configured-family=\"Iosevka\" family=Some(\"Iosevka\") name=Some(\"Iosevka Thin\")\nDEBUG termframe] font metrics: width=0.5 ascender=0.965 descender=-0.215\nDEBUG termframe] prepare font faces: embed-fonts=false subset-fonts=false\n```\n\n### Verification\n\n- [x] Local path and `file://` URL both load the font, with and without `--embed-fonts`\n- [x] Non-embedded output references the font by its `file://` URL\n- [x] `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` pass\n- [x] `just uncovered` reports no uncovered changed lines"
+    },
+    {
+      "pr": 548,
+      "new": false,
+      "title": "change: preserve consistent layout when dimensions are fixed",
+      "body": ""
+    },
+    {
+      "pr": 547,
+      "new": false,
+      "title": "change: don't lose background-colored spaces in auto-size mode",
+      "body": ""
+    },
+    {
+      "pr": 546,
+      "new": false,
+      "title": "change: use natural text flow for tspan positioning",
+      "body": "Border rows and unstyled text render as a single tspan with natural text flow, so character positions follow the font's actual advance width. Styled runs split into multiple tspans with explicit x positioning in em units, assuming a fixed character width. When the assumed width doesn't match the font's actual advance width, styled tspans drift from unstyled ones, with the error accumulating across each column.\r\n\r\nReplace explicit x positioning on tspans with space-character padding so all text flows naturally, matching how single-tspan lines already work. After a textLength break, reset the text element to start from x=0 with space padding instead of em-based positioning."
+    },
+    {
+      "pr": 533,
+      "new": true,
+      "title": "change: add \"Cascadia Mono\" font",
+      "body": "Adds \"Cascadia Mono\" font to the default configuration, enabling Braille character support when using the `--embed-fonts` option.\r\n\r\n### Changes\r\n- Added \"Cascadia Mono\" to the default font family list\r\n- Added Cascadia Mono font configuration with 20 font file variants from Google Fonts\r\n\r\n### Benefits\r\n- Braille characters (U+2800–U+28FF) are now properly supported with the `--embed-fonts` option\r\n- Provides Microsoft's modern monospace font designed for terminal and code editors"
+    },
+    {
+      "pr": 532,
+      "new": false,
+      "title": "change: enforce monospace grid for unresolved characters",
+      "body": ""
+    },
+    {
+      "pr": 531,
+      "new": false,
+      "title": "change: prevent panic when embedding fonts",
+      "body": "Replace `u64` bitmap with `BitVec` to support 256+ fonts without overflow when using `--embed-fonts` option."
+    },
+    {
+      "pr": 504,
+      "new": true,
+      "title": "change: support adaptive syntax theme depending on dark/light mode",
+      "body": "## Summary\r\n\r\nThe `--syntax-theme` argument and config now support adaptive themes that vary depending on dark/light mode, matching the behavior already available for color themes.\r\n\r\n## Changes\r\n\r\n### Adaptive syntax theme\r\n\r\nThe syntax theme setting now uses the same `ThemeSetting` type as the color theme, supporting two forms:\r\n\r\n- **Fixed**: `--syntax-theme rosepine-dawn` -- uses the same syntax theme regardless of mode\r\n- **Adaptive**: `--syntax-theme \"dark:rosepine-moon,light:rosepine-dawn\"` -- selects the syntax theme based on the resolved mode\r\n\r\nPreviously, the syntax theme was a plain string that ignored the dark/light mode entirely.\r\n\r\n### Updated default config\r\n\r\nThe default configuration now specifies separate syntax themes for each mode:\r\n\r\n```toml\r\n[syntax.theme]\r\ndark = \"rosepine-moon\"\r\nlight = \"rosepine-dawn\"\r\n```\r\n\r\n### Syntax theme resolved through settings\r\n\r\nThe syntax theme is now resolved through `settings.syntax.theme` using the current mode, instead of being read directly from the CLI option. This ensures the config file's adaptive syntax theme is respected when `--syntax-theme` is not explicitly provided.\r\n\r\n## Links\r\nExtends #499 "
+    },
+    {
+      "pr": 503,
+      "new": true,
+      "title": "change: support adaptive theme syntax in --theme argument",
+      "body": "## Summary\r\n\r\nThe `--theme` argument now supports adaptive theme syntax, allowing different themes for dark and light modes directly from the command line.\r\n\r\n## Changes\r\n\r\n### Adaptive theme syntax for `--theme`\r\n\r\nThe `--theme` flag now accepts two forms:\r\n\r\n- **Fixed**: `--theme my-theme` — uses the same theme regardless of mode\r\n- **Adaptive**: `--theme \"dark:one-dark,light:one-light\"` — uses different themes depending on the resolved mode\r\n\r\nPreviously, the `--theme` flag only accepted a plain theme name and always overrode the config with a fixed theme. Adaptive themes configured in `config.toml` were lost when `--theme` was specified. Now, the CLI argument supports the same expressiveness as the config file.\r\n\r\nThe default value from the config is now shown in `--help` output."
+    },
+    {
+      "pr": 502,
+      "new": true,
+      "title": "change: allow boolean flags without explicit values",
+      "body": "The following boolean flags can now be used without specifying explicit `true` or `false` value:\r\n* `--embed-fonts`\r\n* `--subset-fonts`\r\n* `--bold-is-bright`\r\n* `--window`\r\n* `--window-shadow`"
+    },
+    {
+      "pr": 499,
+      "new": true,
+      "title": "change: add command display with syntax highlighting",
+      "body": "Adds the ability to show executed commands in terminal screenshots with optional syntax highlighting.\r\n\r\nNew Features:\r\n- Show commands in terminal output using `--show-command` flag\r\n- Customize command prompt with `--command-prompt` option\r\n- Apply syntax highlighting with `--syntax-theme` option\r\n- List available syntax themes with `--list-syntax-themes`\r\n- Filter themes by appearance (`dark`/`light`) using tags\r\n- Configure defaults in [cargo.toml](https://github.com/pamburus/termframe/blob/7abc5b8d3ad4f54869ee9988fda384b489a9c88d/assets/config.toml#L86-L97) `[command]` and `[syntax]` sections\r\n\r\nThis allows including syntax-highlighted command prompts in terminal screenshots, making them more informative and visually appealing.\r\n\r\nCloses #498 "
+    },
+    {
+      "pr": 500,
+      "new": true,
+      "title": "change: add verbosity levels to --help flag",
+      "body": "The `--help` flag now accepts an optional value to control verbosity:\r\n- `--help` or `--help=short` displays concise help\r\n- `--help=long` displays detailed help with additional information\r\n\r\nHelp output styling has been enhanced with improved colors and formatting."
+    },
+    {
+      "pr": 1155,
+      "new": true,
+      "title": "change: let users override the configuration directory",
+      "body": "Set `TERMFRAME_CONFIG_DIR` to an absolute path to select the folder containing user settings, themes and window styles. The integration helper points it at a missing folder so local assets cannot replace bundled ones on Windows, where the system ignores `XDG_CONFIG_HOME`.\n\nCloses #926\n\n## Verification\n\n- [x] macOS `just fmt-check-rust` and `just uncovered` passed with no uncovered lines.\n- [x] `cargo test --locked --test integration config_directory` on macOS\n- [ ] Windows execution pending CI\n\nBefore the change the custom theme listing probe failed. Final output follows.\n\n```\ntest errors::config_directory_selects_user_settings ... ok\ntest themes::config_directory_selects_custom_themes_and_window_styles ... ok\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 122 filtered out; finished in 0.70s\n```\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Added support for choosing a user configuration folder with `TERMFRAME_CONFIG_DIR`. It must be an absolute path; empty or relative values use the default location.\n  * Configuration files, themes, and window styles can be loaded directly from the selected folder.\n* **Documentation**\n  * Documented the configuration folder setting, its expected contents, and how to use built-in settings and assets.\n* **Chores**\n  "
+    },
+    {
+      "pr": 1166,
+      "new": false,
+      "title": "change: match the macOS Preview title bar divider",
+      "body": "Match the divider in macOS Preview. The half-point stroke sits just inside the title bar so it covers one pixel row at Retina scale. Dark mode brightens that row slightly. Light mode keeps the native gray.\n\nThe bundled `macos` style opts into `window.header.border.inset`. Omitting the setting keeps existing styles centered on the boundary.\n\n## Verification\n\n- [x] Rendered PNGs at 1×, 2×, 3× and 4× in both modes. At 2× the dark header goes from `#2a2a2d` to `#313134` for one row, matching Preview’s seven-level increase. The light header goes from `#ffffff` to `#e5e5e5` for one row.\n- [x] Checked SVG output. The divider moved from y=32 to y=31.75 with stroke width 0.5. Header height, buttons and title stay unchanged.\n- [x] Ran `just test`, `just lint`, `just fmt-check-rust`, `just check-schema` and `just uncovered`.\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai -->\n\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n  * Added an option to inset the window header border, with existing styles retaining their previous positioning by default.\n* **Bug Fixes**\n  * Adjusted the macOS header divider’s placement and dark-mode color for clearer rendering.\n* **Chores**\n  * Updated the package to version 0.14.0-alpha.4 and switched window-style schema references to the local schema.\n\n<!-- end of auto-generated comment: release notes b"
+    }
+  ],
+  "headlines": [
+    "Export options",
+    "Record playback",
+    "Support for animated SVGs",
+    "Change history",
+    "Update notifications",
+    "Save dialog",
+    "Help text for --cast",
+    "Display settings",
+    "Show command option",
+    "Crash on terminal resize",
+    "Duplicate rows after widening the terminal",
+    "Missing glyphs in PNG exports",
+    "Incorrect colors after reset",
+    "Reset sequence ignored",
+    "Output truncated on Windows",
+    "SVG export fails on Windows",
+    "termframe --help hangs",
+    "PNG export",
+    "CLI completion",
+    "Build artifacts missing from release archive"
+  ]
+}

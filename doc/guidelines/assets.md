@@ -51,9 +51,11 @@ Each screenshot embeds only the font subsets it needs.
 
 Run `just generate-integration-fonts` when changing the font sources or the characters
 used by the golden screenshots. This recipe downloads pinned revisions and
-writes renamed WOFF2 subsets and their licenses to `assets/test/input/fonts`.
+writes renamed WOFF2 and TrueType subsets and their licenses to `assets/test/input/fonts`.
 FixtureText uses JetBrains Mono, FixtureBraille uses Cascadia Mono and the
-FixtureIcons files use Symbols Nerd Font Mono. Keep the synthetic fonts from
+FixtureIcons files use Symbols Nerd Font Mono. TestColor and TestBitmap use
+Noto Color Emoji from Google Fonts and the Noto Emoji project, respectively.
+Keep the synthetic fonts from
 `just generate-fonts` for tests of font internals.
 
 Run the recipe twice and check that the second run leaves the diff unchanged.

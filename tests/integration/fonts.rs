@@ -1,7 +1,9 @@
 use base64::prelude::*;
+use harfrust::{Buffer, Font, ShapeOptions, ShaperFont};
 use png::{ColorType, Decoder, OutputInfo};
 use termframe::font::{FontFile, Location};
 use tiny_skia::Pixmap;
+use ttf_parser::{Face, GlyphId};
 use url::Url;
 
 use crate::support::termframe::{Termframe, has_line, repo_file};
@@ -72,6 +74,68 @@ fn font_glyphs_replace_builtin_glyphs() {
     assert!(font.contains('█'), "{font}");
     assert!(font.contains("font-family=\"Fixture Mono\""), "{font}");
     assert!(font.contains("data:font/"), "{font}");
+}
+
+#[test]
+fn embedded_color_fonts_keep_emoji_and_ligatures() {
+    for fixture in ["TestColor.woff2", "TestBitmap.ttf"] {
+        let dir = tempfile::tempdir().unwrap();
+        let config = local_font_config(
+            dir.path(),
+            &repo_file(format!("assets/test/input/fonts/{fixture}")),
+        );
+        let input = dir.path().join("input.txt");
+        std::fs::write(&input, "😀👩‍💻❤️").unwrap();
+        let svg = Termframe::new([
+            "--embed-fonts",
+            "true",
+            "--subset-fonts",
+            "true",
+            "--font-family",
+            "Fixture Mono",
+            "--config",
+        ])
+        .arg(config)
+        .stdin_file(input)
+        .stdout();
+        let bytes = embedded_font_bytes(&svg);
+        let face = Face::parse(&bytes, 0).unwrap();
+        assert!(face.glyph_index('🦊').is_none());
+        assert!(
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"vmtx"))
+                .is_none()
+        );
+        for text in ["😀", "👩‍💻", "❤️"] {
+            let glyph = shaped_glyph(&bytes, text);
+            if fixture.ends_with(".woff2") {
+                assert!(face.is_color_glyph(glyph));
+                assert!(face.color_palettes().is_some());
+            } else {
+                let image = face.glyph_raster_image(glyph, u16::MAX).unwrap();
+                let original = include_bytes!("../../assets/test/input/fonts/TestBitmap.ttf");
+                let source = Face::parse(original, 0).unwrap();
+                let expected = source
+                    .glyph_raster_image(shaped_glyph(original, text), u16::MAX)
+                    .unwrap();
+                assert_eq!(image.data, expected.data, "{text}");
+            }
+        }
+    }
+}
+
+fn shaped_glyph(bytes: &[u8], text: &str) -> GlyphId {
+    let font = Font::new(bytes.to_vec(), 0).unwrap();
+    let instance = font.instance_builder().build();
+    let shaper = ShaperFont::new(&instance);
+    let mut buffer = Buffer::new();
+    buffer.push_str(text);
+    buffer.guess_segment_properties();
+    harfrust::shape(&shaper, &mut buffer, ShapeOptions::new()).unwrap();
+    assert_eq!(buffer.glyph_infos().len(), 1, "{text}");
+    let glyph = GlyphId(buffer.glyph_infos()[0].glyph_id.try_into().unwrap());
+    assert_ne!(glyph.0, 0);
+    glyph
 }
 
 #[test]

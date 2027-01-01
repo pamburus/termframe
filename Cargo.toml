@@ -1,6 +1,6 @@
 [package]
 name = "termframe"
-version = "0.14.0-alpha.25"
+version = "0.14.0-alpha.26"
 edition = "2024"
 rust-version = "1.95.0"
 description = "Terminal screenshots in SVG and PNG, and animated SVGs"
@@ -74,6 +74,8 @@ enumset-ext = { version = "0.1.0", features = ["clap", "serde"] }
 env_logger = "0.11"
 exponential-backoff = "2"
 finl_unicode = "1.5"
+fontcull-klippa = "0.1.2"
+fontcull-read-fonts = "0.38"
 fontdb = "0.24.0"
 harfrust = "0.16.2"
 http = "1"

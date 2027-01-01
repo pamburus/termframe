@@ -48,6 +48,12 @@ Embed fonts for readers without network access. Subsetting includes only the gly
 termframe --embed-fonts --subset-fonts -o version.svg -- termframe --version
 ```
 
+Subsetting keeps color layers and palettes (COLR/CPAL), PNG bitmap strikes
+(CBDT/CBLC with index formats 1 and 3 and image formats 17–19) and the
+substitutions that form emoji sequences. The SVG viewer must support the embedded color format. For color
+fonts with other bitmap formats, SVG or sbix glyphs, CFF outlines, AAT substitutions
+or variable axes, termframe embeds the complete face, which can increase the file size.
+
 When embedded fonts cover the terminal text, termframe can omit unused font
 families from the SVG. It keeps the configured `monospace` fallback. If your
 viewer blocks embedded fonts, keep the full fallback list in its original

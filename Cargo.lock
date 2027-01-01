@@ -26,7 +26,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -1376,7 +1375,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2330,9 +2329,9 @@ dependencies = [
 
 [[package]]
 name = "lumis"
-version = "0.19.9"
+version = "0.19.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "163b71a88394194e0c91222286081e7e8335e468160adf921f03f640ea685fc5"
+checksum = "522dff08e02c866d694a7c471f8639b7734352ace05c6a90ce8f719ba9e74a29"
 dependencies = [
  "cc",
  "lumis-core",
@@ -2355,9 +2354,9 @@ dependencies = [
 
 [[package]]
 name = "lumis-core"
-version = "6.6.0"
+version = "6.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a36656b3077959e90e850d0a10264786044f59ed02f890963a5165b54bee27c"
+checksum = "caa8394cc69e6aa79de11068d8761adbdd5f98423e57aa906dc26a5996a19563"
 dependencies = [
  "derive_builder",
  "glob",
@@ -2372,9 +2371,9 @@ dependencies = [
 
 [[package]]
 name = "lumis-wasm-runtime"
-version = "0.6.8"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e9cb57ae4df5f06a5f9026091fb85cd4ae6cef3185ed2fecc7a41e0aefe4ea4"
+checksum = "fbd3aa2920e24a62fe34963aeb0bd4ffc012bde0631516011a5829b60716e324"
 dependencies = [
  "etcetera",
  "lumis-core",
@@ -3474,7 +3473,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3531,7 +3530,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4116,10 +4115,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4134,7 +4133,7 @@ dependencies = [
 
 [[package]]
 name = "termframe"
-version = "0.14.0-alpha.23"
+version = "0.14.0-alpha.24"
 dependencies = [
  "allsorts",
  "anyhow",
@@ -4985,7 +4984,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

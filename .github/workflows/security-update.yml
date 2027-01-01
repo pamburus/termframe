@@ -53,7 +53,7 @@ jobs:
           token: ${{ steps.generate-token.outputs.token }}
 
       - name: Install cargo-audit
-        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-audit@${{ env.CARGO_AUDIT_VERSION }}
 
@@ -72,7 +72,7 @@ jobs:
 
       - name: Install cargo-edit
         if: steps.update.outputs.resolved == 'true' && steps.update.outputs.lockfile == 'Cargo.lock'
-        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-edit@${{ env.CARGO_EDIT_VERSION }}
 

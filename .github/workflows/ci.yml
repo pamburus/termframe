@@ -145,7 +145,7 @@ jobs:
 
       - name: Setup tombi
         if: env.RUN_BUILD_CHECKS == 'true' && matrix.platform == 'linux'
-        uses: tombi-toml/setup-tombi@ed065f9e34ef4fe60e4d8892f5acdfe94a6ef818 # v1.12.2
+        uses: tombi-toml/setup-tombi@7354b83f5c3d7844eec6f38bfa48100a554fec52 # v1.12.6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
